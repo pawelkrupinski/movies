@@ -145,6 +145,31 @@ class VistaAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     calls shouldBe 3
   }
 
+  // The refresh margin is inclusive: exactly `margin` before its exp the token is due, a millisecond earlier it is not.
+  "token()" should "re-harvest exactly when the token comes within the refresh margin of its exp" in {
+    var calls = 0
+    var nowMs = 1_000_000_000_000L
+    val expMs = nowMs + 12.hours.toMillis
+    val h = new VistaAuthHarvester(VistaChain.Odeon, fetchPage = () => { calls += 1; Some(s"""x"authToken":"${jwt(expMs / 1000)}"x""") },
+      now = () => nowMs, refreshMargin = 2.hours)
+    h.token()
+    nowMs = expMs - 2.hours.toMillis - 1
+    h.token()
+    calls shouldBe 1
+    nowMs = expMs - 2.hours.toMillis
+    h.token()
+    calls shouldBe 2
+  }
+
+  // A refusal of a token the harvester does not hold (another chunk's, long replaced, or none held yet) changes nothing.
+  "refused" should "not blacklist a token it does not hold" in {
+    val nowMs = 1_000_000_000_000L
+    val token = jwt(nowMs / 1000 + 12 * 3600)
+    val h = new VistaAuthHarvester(VistaChain.Odeon, fetchPage = () => Some(s"""x"authToken":"$token"x""""), now = () => nowMs)
+    h.refused(token)
+    h.token() shouldBe Some(token)
+  }
+
   // The token harvest is a paid Zyte request like any other, and was the one Zyte
   // call the paid-egress counter could not see. Its answer's shape is the one a real extract returned for
   // www.odeon.co.uk (2026-01-01: url, statusCode, browserHtml -- 757 KB with a live JWT, so a short page stands in).

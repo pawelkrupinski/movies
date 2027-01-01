@@ -9,7 +9,7 @@ import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.uk.TivoliWimborneClient
+import services.cinemas.uk.{TivoliWimborneClient, TivoliWimborneParser}
 
 import scala.jdk.CollectionConverters.*
 
@@ -90,5 +90,38 @@ class TivoliWimborneSpec extends AnyFlatSpec with Matchers with OptionValues {
     byTitle("I Play Rocky").director shouldBe empty
     byTitle("I Play Rocky").movie.releaseYear shouldBe None
     byTitle("I Play Rocky").movie.genres shouldBe empty
+  }
+
+  // Shapes the captured events never show, built from the page's own markup.
+  private val cinema = UkRoster("TivoliTheatreWimborne")
+  private val today  = java.time.LocalDate.of(2026, 12, 6)
+  private def eventOf(name: String) =
+    TivoliWimborneParser.Event(name, s"$base/events/odd/", None, LocalDateTime.of(2027, 1, 8, 19, 30), java.time.LocalDate.of(2027, 1, 10))
+  private def pageOf(divs: String*) = s"""<div class="mec-single-event-description">${divs.map(d => s"<div>$d</div>").mkString}</div>"""
+
+  "an event page" should "keep a line that only looks like a screening, and drop notes, credits, the title and a bare running time" in {
+    val odd = TivoliWimborneParser.film(eventOf("Odd"), pageOf(
+      "Friday 8th at 7.30pm", "Saturday 9 doors open", "Film starts 8pm sharp", "Starring Ann Lee, Bo Ray (95 mins)",
+      "Directed by Cy Dee", "odd", "(95 mins)", "First line.", "Second line."), cinema, today).value
+    odd.synopsis.value shouldBe "Saturday 9 doors open\nFilm starts 8pm sharp\nFirst line.\nSecond line."
+    odd.cast shouldBe Seq("Ann Lee", "Bo Ray")
+    odd.movie.runtimeMinutes shouldBe Some(95)
+    odd.director shouldBe Seq("Cy Dee")
+    odd.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2027, 1, 8, 19, 30))
+  }
+
+  it should "offer no running time of zero minutes" in {
+    TivoliWimborneParser.film(eventOf("Odd"), pageOf("Starring Ann Lee", "(0 mins)"), cinema, today).value.movie.runtimeMinutes shouldBe None
+  }
+
+  it should "screen on the event's first day when the typed weekday and day of the month name no day of it, keeping that line" in {
+    val odd = TivoliWimborneParser.film(eventOf("Odd"), pageOf("Saturday 10 at 7pm", "Body."), cinema, today).value
+    odd.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2027, 1, 8, 19, 30))
+    odd.synopsis.value shouldBe "Saturday 10 at 7pm\nBody."
+  }
+
+  "the category page" should "accept an event whose start is exactly the 19 characters of a local date-time" in {
+    val page = """<script type="application/ld+json">{"@context":"https://schema.org","@type":"Event","name":"Odd","url":"https://x.test/e/","startDate":"2027-01-08T19:30:00","endDate":"2027-01-09"}</script>"""
+    TivoliWimborneParser.events(page).map(_.first) shouldBe Seq(LocalDateTime.of(2027, 1, 8, 19, 30))
   }
 }

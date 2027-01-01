@@ -9,7 +9,7 @@ import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.uk.VillagePictureHouseCuddingtonClient
+import services.cinemas.uk.{VillagePictureHouseCuddingtonClient, VillagePictureHouseCuddingtonParser}
 
 import scala.jdk.CollectionConverters.*
 
@@ -17,7 +17,7 @@ import scala.jdk.CollectionConverters.*
  * The Village Picture House, Cuddington, moved off the retired flicks.co.uk onto the village's own cinema page, replayed from a REAL
  * capture (2026-12-07) with its scripts, styles and comments removed. NEVER hits the network.
  */
-class VillagePictureHouseCuddingtonSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
+class VillagePictureHouseCuddingtonSpec extends AnyFlatSpec with Matchers with OptionValues with org.scalatest.LoneElement with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://cuddingtonvillage.com"
   private val http  = new AskedHttpFetch("village-picture-house-cuddington")
@@ -83,6 +83,30 @@ class VillagePictureHouseCuddingtonSpec extends AnyFlatSpec with Matchers with O
 
   it should "fail the scrape on a page with no film articles" in {
     val shell = new FakeHttpFetch("village-picture-house-cuddington") { override def get(url: String): String = "<html><body>maintenance</body></html>" }
-    an[IllegalArgumentException] should be thrownBy new VillagePictureHouseCuddingtonClient(shell, base, UkRoster("VillagePictureHouseCuddington"), () => Instant.parse("2026-12-07T10:00:00Z")).fetch()
+    (the[IllegalArgumentException] thrownBy new VillagePictureHouseCuddingtonClient(shell, base, UkRoster("VillagePictureHouseCuddington"), () => Instant.parse("2026-12-07T10:00:00Z")).fetch())
+      .getMessage should include (s"$base/view-page has no film articles")
+  }
+
+  it should "keep every synopsis paragraph, a blank line between them" in {
+    film("Midwinter Break").synopsis.value should include ("add some adventure.\n\nBut from underneath the surface")
+  }
+
+  // The article's own shapes the capture never shows: two days in one paragraph split by a line break, a meta line broken over two lines,
+  // a director on the first line (no cast line before it), and the doors and content notes with no review stars to end the synopsis first.
+  private val oddArticle =
+    """<table><tr><td><h1>Odd</h1><div class="articlebody">
+      <p>Thursday 10th December&nbsp;&nbsp; 8.00 pm<br />Friday 11th December&nbsp;&nbsp; 8.00 pm</p>
+      <p>2026&nbsp; Cert. 12A<br />88 min.</p><p>Director: Cy Dee</p><p>Synopsis one.</p><p>Synopsis two.</p>
+      <p>Doors open 7.30 pm</p><p>Contains strong language</p></div><a href="book-tickets.php?articleid=1" id="bookings">Book</a></td></tr></table>"""
+
+  it should "read days split by a line break, a meta line over two lines and a director with no cast before it, ending the synopsis before the notes" in {
+    val odd = VillagePictureHouseCuddingtonParser.films(oddArticle, base, UkRoster("VillagePictureHouseCuddington"), LocalDate.of(2026, 12, 7)).loneElement
+    odd.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2026, 12, 10, 20, 0), LocalDateTime.of(2026, 12, 11, 20, 0))
+    odd.movie.releaseYear shouldBe Some(2026)
+    odd.ageRating shouldBe Some("12A")
+    odd.movie.runtimeMinutes shouldBe Some(88)
+    odd.director shouldBe Seq("Cy Dee")
+    odd.cast shouldBe Nil
+    odd.synopsis.value shouldBe "Synopsis one.\n\nSynopsis two."
   }
 }

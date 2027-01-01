@@ -104,6 +104,51 @@ class ModernEventsCalendarClientSpec extends AnyFlatSpec with Matchers with Opti
     runtime("Czas trwania: 1 GODZ. 30 MIN").value shouldBe 90
   }
 
+  it should "post each month load as a form and stop walking once a month's own load carries no slot in it" in {
+    // Every load answers October's, so each later month carries slots (an edge week of another month's) but none in itself.
+    val loads = new java.util.concurrent.ConcurrentLinkedQueue[String]
+    val replay = new FakeHttpFetch("kino-ck-zambrow") {
+      override def post(url: String, body: String, contentType: String): String = {
+        loads.add(contentType)
+        super.post(url, body.replaceAll("mec_month=\\d+", "mec_month=10"), contentType)
+      }
+    }
+    new ModernEventsCalendarClient(replay, ModernEventsCalendarPage("https://kino.mokzambrow.pl/"), KinoCKZambrow, today).fetch()
+    loads.toArray.toSeq.distinct shouldBe Seq("application/x-www-form-urlencoded")
+    loads.size shouldBe 4
+  }
+
+  it should "refuse a page with no calendar skin, naming the page" in {
+    val bare = new ScriptedByUrlHttpFetch(_ => "<html></html>")
+    (the [IllegalStateException] thrownBy new ModernEventsCalendarClient(bare, ModernEventsCalendarPage("https://kino.mokzambrow.pl/"), KinoCKZambrow, today).fetch())
+      .getMessage should include ("no Modern Events Calendar skin initialised on https://kino.mokzambrow.pl/")
+  }
+
+  // The labelled fields and the embeds the captured pages do not use.
+  private def detailOf(body: String) = {
+    val page = new ScriptedByUrlHttpFetch(_ => s"""<div class="entry-content">$body</div>""")
+    new ModernEventsCalendarClient(page, ModernEventsCalendarPage("https://kino.mokzambrow.pl/"), KinoCKZambrow, today)
+      .fetchFilmDetail("https://kino.mokzambrow.pl/odd/").value
+  }
+
+  it should "read the director and the production off each label the venue writes them under" in {
+    detailOf("<p>Reżyseria: Ann Lee, Bo Ray</p>").director shouldBe Seq("Ann Lee", "Bo Ray")
+    detailOf("<p>Reżyser: Cy Dee</p>").director shouldBe Seq("Cy Dee")
+    detailOf("<p>Kraj produkcji: Polska, 2026</p>").countries shouldBe Seq("Polska")
+    detailOf("<p>Kraj i rok produkcji: Polska, 2025</p>").releaseYear shouldBe Some(2025)
+    detailOf("<p>Produkcja: Belgia, Francja(2026)</p>").countries shouldBe Seq("Belgia", "Francja")
+    detailOf("<p>Produkcja: Belgia, Francja(2026)</p>").releaseYear shouldBe Some(2026)
+  }
+
+  it should "keep a paragraph of exactly the minimum synopsis length, and a blank line between paragraphs" in {
+    val sixty = "a" * 59 + "b"
+    detailOf(s"<p>$sixty</p><p>${"c" * 59}</p><p>$sixty</p>").synopsis.value shouldBe s"$sixty\n\n$sixty"
+  }
+
+  it should "read a trailer off a video embed that carries only its id" in {
+    detailOf("""<div data-video_id="LluTt_12yDM"></div>""").trailerUrl.value shouldBe "https://www.youtube.com/watch?v=LluTt_12yDM"
+  }
+
   "ModernEventsCalendarClient on the monthly skin (Nisko)" should "read the category-filtered calendar, tags peeled into badges" in {
     niskoMovies.map(_.cinema).toSet shouldBe Set(KinoSokolNisko)
     niskoMovies.map(_.movie.title) should contain theSameElementsAs Seq("Lalka", "Obcy", "Tedi i magiczna lampa")

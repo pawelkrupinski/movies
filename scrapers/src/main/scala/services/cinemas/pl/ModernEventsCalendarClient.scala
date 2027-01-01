@@ -84,8 +84,8 @@ class ModernEventsCalendarClient(
     // as live by slots IN it — a load also carries the edge weeks of its neighbours.
     val later = Seq.newBuilder[Slot]
     ScrapeHorizon.liveMonths(calendar.month.plusMonths(1)) { month =>
-      val slots = slotsIn(monthFragments(HttpRead.postPage(http, calendar.ajaxUrl, calendar.loadMonthBody(month),
-        "application/x-www-form-urlencoded")))
+      val slots = monthFragments(HttpRead.postPage(http, calendar.ajaxUrl, calendar.loadMonthBody(month),
+        "application/x-www-form-urlencoded")).flatMap(slotsIn)
       later ++= slots
       slots.exists(slot => YearMonth.from(slot.dateTime) == month)
     }: Unit // the months walked are not read: `later` holds what they carried
@@ -129,10 +129,10 @@ object ModernEventsCalendarClient {
       yield Calendar(skin, atts, ajax, YearMonth.of(year, month))
     }
 
-  /** The HTML fragments of a `mec_<skin>_load_month` answer, joined — which
-   *  field carries the day lists differs by skin, and the others hold none. */
-  private def monthFragments(json: String): String =
-    Json.parse(json).asOpt[ModernEventsWire.Month].toSeq.flatMap(_.fragments).mkString("\n")
+  /** The HTML fragments of a `mec_<skin>_load_month` answer -- which field carries the day lists differs by skin,
+   *  and the others hold none; each is a whole piece of markup, read on its own. */
+  private def monthFragments(json: String): Seq[String] =
+    Json.parse(json).asOpt[ModernEventsWire.Month].toSeq.flatMap(_.fragments)
 
   private def slotsIn(html: String): Seq[Slot] =
     Jsoup.parse(html).select("article.mec-event-article").asScala.toSeq.flatMap(slotOf)

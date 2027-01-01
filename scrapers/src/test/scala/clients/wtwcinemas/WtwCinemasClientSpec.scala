@@ -19,7 +19,7 @@ import scala.jdk.CollectionConverters.*
  * cinema-id and date filter of its what's-on page (the rest of the page removed) and the plugin's full-schedule answer to
  * `admin-ajax.php`, untouched. NEVER hits the network.
  */
-class WtwCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class WtwCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues with org.scalatest.LoneElement {
 
   private val at    = Instant.parse("2026-12-03T23:10:00Z")
   private val today = LocalDate.of(2026, 12, 3)
@@ -30,14 +30,14 @@ class WtwCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val posts = new ConcurrentLinkedQueue[String]
   private val counting = new FakeHttpFetch("wtw-cinemas") {
     override def get(url: String): String = { gets.add(url); super.get(url) }
-    override def post(url: String, body: String, contentType: String): String = { posts.add(s"$url $body"); super.post(url, body, contentType) }
+    override def post(url: String, body: String, contentType: String): String = { posts.add(s"$url $body $contentType"); super.post(url, body, contentType) }
   }
   private val films: Seq[CinemaMovie] = new WtwCinemasClient(counting, site, venue, () => at).fetch()
   private val days: Seq[LocalDate]    = films.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted
 
   "a WTW Cinemas venue" should "read its cinema id and then its full schedule: two requests, never one for a day or a film" in {
     gets.asScala.toSeq shouldBe Seq(s"$site/whats-on/")
-    posts.asScala.toSeq shouldBe Seq(s"$site/wp-admin/admin-ajax.php action=jacro_filter_result&film_date=moredates&film_type=Now%20Showing&cinema_id=3")
+    posts.asScala.toSeq shouldBe Seq(s"$site/wp-admin/admin-ajax.php action=jacro_filter_result&film_date=moredates&film_type=Now%20Showing&cinema_id=3 application/x-www-form-urlencoded")
     WtwCinemasParser.cinemaId(counting.get(s"$site/whats-on/")) shouldBe JacroCinemaId("3")
   }
 
@@ -56,6 +56,7 @@ class WtwCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     avengers.cast should contain ("Robert Downey Jr.")
     avengers.filmUrl.value should startWith (s"$site/film/")
     avengers.synopsis should not be empty
+    avengers.posterUrl.value should startWith ("http")
     val first = avengers.showtimes.minBy(_.dateTime)
     first.dateTime shouldBe LocalDateTime.of(2026, 12, 16, 15, 45)
     first.room shouldBe Some("Screen 1")
@@ -74,8 +75,21 @@ class WtwCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "refuse a page or answer that is no longer the WTW plugin's" in {
-    an [IllegalStateException] should be thrownBy WtwCinemasParser.cinemaId("<html></html>")
-    an [IllegalStateException] should be thrownBy WtwCinemasParser.films("""{"x":1}""", site, venue, today)
-    an [IllegalArgumentException] should be thrownBy WtwCinemasParser.films("""{"html":"<p>no films</p>"}""", site, venue, today)
+    (the [IllegalStateException] thrownBy WtwCinemasParser.cinemaId("<html></html>")).getMessage should include ("no 'cinema_id' on the WTW what's-on page")
+    (the [IllegalStateException] thrownBy WtwCinemasParser.films("""{"x":1}""", site, venue, today)).getMessage should include ("no 'html' in the WTW full-schedule answer")
+    (the [IllegalArgumentException] thrownBy WtwCinemasParser.films("""{"html":"<p>no films</p>"}""", site, venue, today)).getMessage should include ("no 'poster-case' in the WTW full schedule of " + site)
+  }
+
+  // Shapes the captured week never shows: an empty poster src, a zero runtime, blank cast entries, a booking link that is not a booknow page.
+  it should "drop an empty poster, a zero runtime and blank cast names, and list a screening whose link is no booknow page without one" in {
+    val card = """<div class="poster-case"><a class="poster-img" href="https://x.test/film/1"><img class="poster-img" src=""><span class="poster-title">Odd</span></a>
+      <div class="running-time"><ul><li><strong>Running Time:</strong> 0 minutes</li><li><strong>Starring:</strong> Ann Lee, ,Bo Ray</li></ul></div>
+      <span class="firstdateshow">04 December 2026</span>
+      <div class="singlefilmperfs"><div class="perfbtn"><a href="https://x.test/elsewhere">19:30</a><ul class="hiddenbox-items"><li>Start time:<span>19:30</span></li></ul></div></div></div>"""
+    val odd = WtwCinemasParser.films(play.api.libs.json.Json.obj("html" -> card).toString, site, venue, today).loneElement
+    odd.posterUrl shouldBe None
+    odd.movie.runtimeMinutes shouldBe None
+    odd.cast shouldBe Seq("Ann Lee", "Bo Ray")
+    odd.showtimes.loneElement.bookingUrl shouldBe None
   }
 }
