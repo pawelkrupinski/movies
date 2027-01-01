@@ -267,6 +267,32 @@ class MongoTtlIndexIntegrationSpec extends AnyFlatSpec with Matchers with Before
     sent("dropIndexes") shouldBe 0
   }
 
+  it should "change nothing under `ensure` when the index already agrees" in {
+    val collection = sentinel("ensure-agrees")
+    MongoTtlIndex.reconcile(collection, "at", 86400L, "spec", mismatches)
+
+    forget()
+    MongoTtlIndex.ensure(collection, "at", 86400L, "spec")
+
+    sent("createIndexes") shouldBe 0
+    sent("dropIndexes") shouldBe 0
+    expiryOf(collection, "at") shouldBe Some(86400L)
+  }
+
+  it should "leave the index as it is under `ensure` when the server cannot list the indexes" in {
+    val collection = sentinel("ensure-unreadable")
+    Await.result(collection.createIndex(
+      Indexes.ascending("at"),
+      new com.mongodb.client.model.IndexOptions().expireAfter(100L, TimeUnit.SECONDS)
+    ).toFuture(), SpecTimeouts.Io)
+
+    _root_.tools.FaultyDatabase.over(mongoTarget.uri.value, database.name, _ == "listIndexes", new com.mongodb.MongoException("listIndexes boom")) { faulty =>
+      MongoTtlIndex.ensure(faulty.getCollection[Document](collection.namespace.getCollectionName), "at", 86400L, "spec")
+    }
+
+    expiryOf(collection, "at") shouldBe Some(100L)
+  }
+
   /** A create the server refuses (a plain index on the field, which a TTL one cannot sit beside) is the owner's to fix on its
    *  own construction -- its failure there is `reconcile`'s ERROR and the mismatch gauge -- so the read tier's `ensure`
    *  never logs it at ERROR, and never raises the gauge. `ensure` runs once per process, so there is no retry run to give up on. */
