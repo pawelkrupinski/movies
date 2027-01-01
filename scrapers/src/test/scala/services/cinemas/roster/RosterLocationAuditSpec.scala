@@ -209,4 +209,26 @@ class RosterLocationAuditSpec extends AnyFlatSpec with Matchers {
     RosterLocationAudit.streetKey("ul. Siennieńska 54") shouldBe RosterLocationAudit.streetKey("Siennieńska 54")
     RosterLocationAudit.streetKey("Siennieńska 54") shouldBe "siennienska-54"
   }
+
+  "a throttled source page" should "be thrown back for the pool to slow down on, never recorded as the venue's answer" in {
+    val venue = AuditedVenue(CitySlug("elblag"), "Baszta", "https://www.filmweb.pl/cinema/-2352", Seq("Braniewo"))
+    Seq(429, 503).foreach { code =>
+      val throttled: String => FetchedPage = url => throw new HttpStatusException(code, "GET", url, None)
+      (the [HttpStatusException] thrownBy RosterSourceReader.read(throttled)(venue)).code shouldBe code
+      RosterSourceReader.isThrottle(new HttpStatusException(code, "GET", venue.sourceUrl, None)) shouldBe true
+    }
+    RosterSourceReader.isThrottle(new HttpStatusException(500, "GET", venue.sourceUrl, None)) shouldBe false
+    RosterSourceReader.isThrottle(new IllegalStateException("429")) shouldBe false
+  }
+
+  "the audited venues of a country" should "be the scrapers' venues whose source page names a town, each filed under a city of the country with that city's centre as its hub" in {
+    val today   = java.time.LocalDate.of(2026, 9, 23)
+    val catalog = new services.cinemas.CinemaScraperCatalog(new clients.tools.FakeHttpFetch("does-not-exist"), models.VenueClock.fixedOn(today), tools.SpecClock.Pinned)
+    val cities  = models.Country.Poland.cities
+    val venues  = RosterSourceReader.venuesOf(cities, city => catalog.byCity.getOrElse(city, Nil))
+    venues should not be empty
+    venues.map(_.sourceUrl).foreach(url => VenueSourcePage.forUrl(url) should not be empty)
+    venues.map(_.citySlug).toSet.subsetOf(cities.map(_.slug).toSet) shouldBe true
+    venues.foreach(_.hub should not be empty)
+  }
 }
