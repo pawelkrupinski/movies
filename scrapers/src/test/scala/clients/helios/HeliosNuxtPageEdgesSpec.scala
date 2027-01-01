@@ -96,10 +96,46 @@ class HeliosNuxtPageEdgesSpec extends AnyFlatSpec with Matchers with OptionValue
     movies("window.__NUXT__=(function(a,b") shouldBe empty
     movies("window.__NUXT__=(function(a){return 1") shouldBe empty
     movies("<html></html>") shouldBe empty
+    movies("window.__NUXT__=(a){x}(1)") shouldBe empty
+    movies("window.__NUXT__=(function(a)}(1))") shouldBe empty
+    movies("window.__NUXT__=(function(a){x}") shouldBe empty
   }
 
   it should "read what a truncated page still holds without running past its end" in {
     val truncated = s"window.__NUXT__=(function(a){return {screenings:{" + """"2026-06-08":{m1:{screenings:[{timeFrom:"2026-06-08 13:00:00",saleTimeTo:z,sourceId:"s1",""" + "}(1))"
     noException should be thrownBy movies(truncated)
+  }
+  // x1 = a numeric id named by a parameter whose own name holds a digit, x2 = an id parameter that is half digits
+  private val eventPage = page("a,b,z,x1,x2",
+    """return {data:[{movies:[{x:1,id:4321,sourceId:"s3",title:"Film X",titleOriginal:"",slug:"film-x",duration:90},""" +
+      """{x:2,name:a,slug:b,duration:100,_id:"e55"},{x:3,name:a,slug:b,_id:"m4321"},""" +
+      """{x:4,id:x1,sourceId:"s4",title:"Film N",titleOriginal:"",slug:"film-n"},""" +
+      """{x:5,id:x2,sourceId:"s5",title:"Film H",titleOriginal:"",slug:"film-h"}],""" +
+      """screenings:{"2026-06-08":{""" +
+      """m4321:{screenings:[{timeFrom:"2026-06-08 13:00:00",saleTimeTo:z,sourceId:"scr1",moviePrint:{printRelease:"2D"}}]},""" +
+      """e55:{screenings:[{timeFrom:"2026-06-08 15:00:00",saleTimeTo:z,sourceId:"scr2",moviePrint:{printRelease:"2D"}}]},""" +
+      """m5678:{screenings:[{timeFrom:"2026-06-08 17:00:00",saleTimeTo:z,sourceId:"scr3",moviePrint:{printRelease:"2D"}}]},""" +
+      """m7777:{screenings:[{timeFrom:"2026-06-08 19:00:00",saleTimeTo:z,sourceId:"scr4",""" +
+      """movie:{duration:95,id:x2,title:"Half",titleOriginal:"",slug:"half"},moviePrint:{printRelease:"2D"}}]},""" +
+      """m7778:{screenings:[{timeFrom:"2026-06-08 21:00:00",saleTimeTo:z,sourceId:"scr5",""" +
+      """movie:{duration:95,id:7778,title:"Lead",titleOriginal:"",slug:"lead"},moviePrint:{printRelease:"2D"}}]}}}}]}""",
+    """"Evt","evt","t","5678","12ab"""")
+
+  it should "link an event by its own id from its entry, leaving a film whose id a later entry repeats as a film" in {
+    val all = byTitle(movies(eventPage))
+    all("Evt").filmUrl      shouldBe Some(s"$baseUrl/wydarzenie/evt-55")
+    all("Film X").filmUrl   shouldBe Some(s"$baseUrl/filmy/film-x-4321")
+    all("Evt").movie.runtimeMinutes shouldBe Some(100)
+  }
+
+  it should "name a film by the digits an id parameter holds, and by no id a parameter of half digits" in {
+    val all = byTitle(movies(eventPage))
+    all("Film N").filmUrl  shouldBe Some(s"$baseUrl/filmy/film-n-5678")
+    all.keySet should not contain "Film H"
+    all("Half").filmUrl    shouldBe Some(s"$baseUrl/filmy/half")
+  }
+
+  it should "link an embedded film by the id its own block states, not by the first value after a colon" in {
+    byTitle(movies(eventPage))("Lead").filmUrl shouldBe Some(s"$baseUrl/filmy/lead-7778")
   }
 }

@@ -132,7 +132,7 @@ object HeliosNuxt {
   )
 
   // Reused patterns. Hoisted so the structural anchors live in one place.
-  private val ScreeningsStart   = """screenings:\{"\d{4}-\d{2}-\d{2}"""".r
+  private val ScreeningsStart   = """screenings:(\{"\d{4}-\d{2}-\d{2}")""".r
   private val MovieGroupStart   = """([em]\d+):\{screenings:\[""".r
   private val DayMarker         = """"(\d{4}-\d{2}-\d{2})"\s*:\s*\{""".r
   private val EmbeddedMovieBlk  = """movie:\{(.*?)\},moviePrint:""".r
@@ -155,22 +155,25 @@ object HeliosNuxt {
 
   // Locate the `(function(parameters){body}(values))` IIFE and return (parameterMap, body).
   private def extractIifeBody(html: String): Option[(Map[String, Option[String]], String)] =
-    Some(html.lastIndexOf("window.__NUXT__")).filter(_ >= 0).map(html.substring).flatMap { script =>
-      val parametersStart = script.indexOf("(function(") + "(function(".length
-      val parametersEnd   = script.indexOf("){", parametersStart)
-      val bodyEnd         = script.indexOf("}(")
-      Option.unless(parametersStart < "(function(".length || parametersEnd < 0 || bodyEnd < 0) {
+    found(html.lastIndexOf("window.__NUXT__")).map(html.substring).flatMap { script =>
+      for
+        opening         <- found(script.indexOf("(function("))
+        parametersStart  = opening + "(function(".length
+        parametersEnd   <- found(script.indexOf("){", parametersStart))
+        bodyEnd         <- found(script.indexOf("}("))
+      yield {
         val parameterNames = script.substring(parametersStart, parametersEnd).split(",").toSeq
         (parameterValues(parameterNames, script.substring(bodyEnd + 2)), script.substring(parametersEnd + 2, bodyEnd))
       }
     }
 
+  /** `indexOf`'s answer as an Option: absent is -1, and no other index is absent. */
+  private def found(index: Int): Option[Int] = Option.unless(index == -1)(index)
+
   /** The IIFE's `parameterNames` bound to the values list `valuesRaw` opens with. A values list that is no JSON array
    *  (the page's format changed) leaves every parameter unresolved. */
   private def parameterValues(parameterNames: Seq[String], valuesRaw: String): Map[String, Option[String]] = {
-    val valuesEnd = valuesRaw.lastIndexOf("))")
-    if valuesEnd < 0 then Map.empty[String, Option[String]]
-    else {
+    found(valuesRaw.lastIndexOf("))")).fold(Map.empty[String, Option[String]]) { valuesEnd =>
       val clean = valuesRaw.substring(0, valuesEnd)
         .replaceAll("""Array\(\d+\)""", "null")
         .replace("undefined", "null")
@@ -194,7 +197,7 @@ object HeliosNuxt {
   private def splitBody(body: String, resolve: String => Option[String], baseUrl: String): Option[NuxtContext] =
     ScreeningsStart.findFirstMatchIn(body).map(m => NuxtContext(
       movieBody      = body.substring(0, m.start),
-      screeningsBody = body.substring(m.start + "screenings:".length),
+      screeningsBody = body.substring(m.start(1)),
       resolve        = resolve,
       baseUrl        = baseUrl
     ))
@@ -243,8 +246,7 @@ object HeliosNuxt {
 
   private def parseNormalNuxtMovies(context: NuxtContext): Map[String, NuxtMovie] =
     TopLevelMovie.findAllMatchIn(context.movieBody).flatMap { m =>
-      val numericId = Some(m.group(1).nn).flatMap(id => // `.nn`: the group is mandatory
-        if id.forall(_.isDigit) then Some(id) else context.resolve(id).filter(_.forall(_.isDigit)))
+      val numericId = digitsOf(m.group(1).nn, context.resolve) // `.nn`: the group is mandatory
       val title     = Option(m.group(2)).orElse(context.resolve(m.group(3).nn)) // `.nn`: group 3 is the alternative taken when group 2 is unset
       // titleOriginal may be a "literal" (group 4) or a reference token (group 5).
       val original  = Option(m.group(4)).orElse(Option(m.group(5)).flatMap(context.resolve))
@@ -300,7 +302,7 @@ object HeliosNuxt {
         ScreeningEntry.findAllMatchIn(array).flatMap { sm =>
           for
             timeStr <- context.resolve(sm.group(1).nn) if timeStr.length == 19 // `.nn`: the group is mandatory
-            sid     <- resolveSourceId(sm.group(2).nn, context.resolve) // `.nn`: the group is mandatory
+            sid     <- context.resolve(sm.group(2).nn) // `.nn`: the group is mandatory
           yield {
             // printRelease lives inside `moviePrint:{…}`. For regular film entries it's
             // a few fields after sourceId; for event entries it's deeper because of the
@@ -325,10 +327,6 @@ object HeliosNuxt {
     cuts.lazyZip(ends).map((s, e) => screeningsBody.substring(s, e)).toSeq
   }
 
-  private def resolveSourceId(raw: String, resolve: String => Option[String]): Option[String] =
-    if raw.startsWith("\"") then Some(raw.stripPrefix("\"").stripSuffix("\""))
-    else resolve(raw)
-
   // ── NUXT field extraction helpers ─────────────────────────────────────────
   //
   // NUXT IIFE values come in two flavours: literal `"strings"` or single-token
@@ -340,8 +338,13 @@ object HeliosNuxt {
 
   private def nuxtDigits(block: String, field: String, resolve: String => Option[String]): Option[String] =
     s"""$field:(\\d{3,}|[\\w$$]+)""".r.findFirstMatchIn(block)
-      .flatMap(m => Some(m.group(1).nn).flatMap(s => // `.nn`: the group is mandatory
-        if s.forall(_.isDigit) then Some(s) else resolve(s).filter(_.forall(_.isDigit))))
+      .flatMap(m => digitsOf(m.group(1).nn, resolve)) // `.nn`: the group is mandatory
+
+  /** `token` as a number: its own digits, or the digits of the parameter it names. */
+  private def digitsOf(token: String, resolve: String => Option[String]): Option[String] =
+    Some(token).filter(isDigits).orElse(resolve(token).filter(isDigits))
+
+  private def isDigits(text: String): Boolean = text.forall(_.isDigit)
 
   private def nuxtPoster(block: String, resolve: String => Option[String]): Option[String] =
     """posterPhoto:\{[^}]*?url:(?:"([^"]+)"|([\w$]+))""".r.findFirstMatchIn(block)
