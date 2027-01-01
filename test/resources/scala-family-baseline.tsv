@@ -57,6 +57,7 @@ family	services.readmodel.ReadModelWriter	0
 family	services.readmodel.ShareCardLedger	0
 family	services.review.ReviewSource	0
 family	services.schedule.ScheduledRunStore	0
+family	services.scrapes.BestEffortVenueStore	0
 family	services.scrapes.ScrapeArchiveReader	0
 family	services.scrapes.ScrapeGuardLedger	0
 family	services.sharecards.PosterDownload	0
