@@ -4,7 +4,7 @@ package adapters
 import models.{FilmId, ImdbId, ListingKey, MovieRecord, StoredMovieRecord}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identityprojection.{IdentityProjectionMetrics, ProjectionDrift, ProjectionTick}
+import services.identityprojection.{ProjectionDrift, ProjectionTick, SilentProjectionMetrics}
 
 /** A reconciling projection's drift: the films it wrote or retired outside the scope its changes gave it, counted and
  *  named — a film new to the store, one whose fields moved, one that moved its key alone, one retired. */
@@ -15,7 +15,7 @@ class ProjectionDriftSpec extends AnyFlatSpec with Matchers {
   private def film(id: String, title: String, record: MovieRecord, members: Seq[ListingKey] = Nil) =
     ProjectedFilm(FilmId(id), 1L, title, Some(2020), s"${title.toLowerCase(java.util.Locale.ROOT)}|2020", record, members)
 
-  private final class Counted extends IdentityProjectionMetrics.Silent {
+  private final class Counted extends SilentProjectionMetrics {
     val drifts = scala.collection.mutable.ListBuffer.empty[Int]
     override def drifted(films: Int): Unit = { drifts += films; () }
   }

@@ -87,7 +87,7 @@ trait IdentityProjectionMetrics {
    *  changes — and those it decided first, each with its basis. */
   def takesChanged(changes: Seq[TakeChange]): Unit
   /** The match changes of a written projection that undid the listing's last film change ([[TakeReversals]]). */
-  def takesReversed(reversals: Seq[TakeReversals.Reversal]): Unit = ()
+  def takesReversed(reversals: Seq[TakeReversals.Reversal]): Unit
   /** One projection's agreement phase, by its mode ([[IdentityProjection.Mode]]'s label): what it took and allocated on the
    *  projecting thread — the cost the `IdentityAgreementCostRegression` alert compares with its week. */
   def agreementPhase(mode: String, phase: ProjectionPhase): Unit
@@ -111,16 +111,6 @@ object IdentityProjectionMetrics {
       case NotReconciling => None
     }
   }
-  /** A report that says nothing: what [[noop]] is, and what a spec records from by overriding only the calls it reads. */
-  abstract class Silent extends IdentityProjectionMetrics {
-    def projected(films: Int, listings: Int, regroupings: Regroupings, seconds: Double): Unit = ()
-    def refused(reason: Refusal): Unit = ()
-    def drifted(films: Int): Unit = ()
-    def reconciled(reconciliation: Reconciliation): Unit = ()
-    def takesChanged(changes: Seq[TakeChange]): Unit = ()
-    def agreementPhase(mode: String, phase: ProjectionPhase): Unit = ()
-  }
-  val noop: IdentityProjectionMetrics = new Silent {}
 }
 
 /**

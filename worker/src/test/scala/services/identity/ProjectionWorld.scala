@@ -2,7 +2,7 @@ package services.identity
 
 import models.{CacheKey, StringPool, TmdbId}
 
-import services.identityprojection.{IdentityProjection, IdentityProjectionMetrics}
+import services.identityprojection.{IdentityProjection, IdentityProjectionMetrics, SilentProjectionMetrics}
 
 import models.{Cinema, CinemaMovie, CinemaShowing, Country, MovieRecord, ScrapeAttempt}
 import services.movies.{CaffeineMovieCache, CinemaSlotBuilder, ScreeningTokens, SingleCountryNormalizer, VenuePageFacts}
@@ -65,7 +65,7 @@ private[identity] final class ProjectionWorld(
   val announced  = scala.collection.mutable.ListBuffer.empty[CacheKey]
   /** Every venue whose rows the projection read back, showtimes and all, to build its slots. */
   val rowsRead   = scala.collection.mutable.ListBuffer.empty[Cinema]
-  private val metrics = new IdentityProjectionMetrics.Silent {
+  private val metrics = new SilentProjectionMetrics {
     override def projected(films: Int, listings: Int, regroupings: Regroupings, seconds: Double): Unit =
       reported = Some(films)
     override def refused(reason: IdentityProjectionMetrics.Refusal): Unit = { refusals += reason; () }
