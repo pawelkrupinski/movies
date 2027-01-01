@@ -8,6 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.Instant
+import scala.concurrent.duration.*
 import models.EnqueueResult
 
 /**
@@ -57,6 +58,42 @@ class MongoTaskQueueUnreachableSpec extends AnyFlatSpec with Matchers with Befor
   // reap, and no lost lease ever came back with no alert to say so.
   "MongoTaskQueue.reapExpiredLeases" should "throw on a Mongo failure rather than answer that none expired" in {
     an[Exception] should be thrownBy queue.reapExpiredLeases(t0)
+  }
+
+  // A write that cannot be made is answered as not done, never as done: the caller retries or gives up on a false.
+  "MongoTaskQueue.raise" should "answer false when Mongo cannot be reached" in {
+    queue.raise("scrape|kino-x", t0) shouldBe false
+  }
+
+  "MongoTaskQueue.amendWaiting" should "answer false when Mongo cannot be reached, and when there is nothing to amend" in {
+    queue.amendWaiting("scrape|kino-x", Map("city" -> "poznan")) shouldBe false
+    queue.amendWaiting("scrape|kino-x", Map.empty) shouldBe false
+  }
+
+  // The lease cycle survives a failed store call: a claim claims nothing; a complete and a release leave the task for the reaper.
+  "The lease cycle" should "claim nothing, and complete and release quietly, when Mongo cannot be reached" in {
+    val worker = WorkerId("worker-1")
+    queue.claim(worker, 60.seconds, t0) shouldBe None
+    noException should be thrownBy queue.complete("task-1", worker)
+    noException should be thrownBy queue.release("task-1", worker, Some("boom"), Some(t0), AttemptRefund.Keep)
+  }
+}
+
+/** A queue with no database (no MONGODB_URI) holds nothing, and says so in each answer. */
+class MongoTaskQueueAbsentSpec extends AnyFlatSpec with Matchers {
+  private val queue = new MongoTaskQueue()
+  private val t0    = Instant.parse("2026-06-07T12:00:00Z")
+  private val worker = WorkerId("worker-1")
+
+  "A queue with no database" should "take no task and hold none" in {
+    queue.enqueue(TaskType.ScrapeCinema, "scrape|kino-x", submittedAt = t0) shouldBe EnqueueResult.Duplicate
+    queue.raise("scrape|kino-x", t0) shouldBe false
+    queue.amendWaiting("scrape|kino-x", Map("city" -> "poznan")) shouldBe false
+    queue.waitingCount(TaskType.ScrapeCinema) shouldBe 0
+    queue.reapExpiredLeases(t0) shouldBe 0
+    queue.claim(worker, 60.seconds, t0) shouldBe None
+    queue.countByState() shouldBe Map.empty
+    queue.monitor(10).active shouldBe Nil
   }
 }
 
