@@ -146,15 +146,11 @@ object MovieRecordPatch {
     before: Map[Source, SourceData],
     after:  Map[Source, SourceData]
   ): Map[Source, FieldUpdate[SourceData]] =
-    (before.keySet ++ after.keySet).flatMap { source =>
-      (before.get(source), after.get(source)) match {
-        case (Some(b), Some(a)) if (b eq a) || b == a => None
-        case (Some(_), Some(a))           => Some(source -> FieldUpdate.SetTo(a))
-        case (None,    Some(a))           => Some(source -> FieldUpdate.SetTo(a))
-        case (Some(_), None)              => Some(source -> FieldUpdate.Unset)
-        case (None,    None)              => None
-      }
-    }.toMap
+    val changed: Map[Source, FieldUpdate[SourceData]] = after.flatMap { (source, a) =>
+      if before.get(source).exists(b => (b eq a) || b == a) then None else Some(source -> FieldUpdate.SetTo(a))
+    }
+    val removed: Map[Source, FieldUpdate[SourceData]] = (before.keySet -- after.keySet).map(_ -> FieldUpdate.Unset).toMap
+    changed ++ removed
 }
 
 enum FieldUpdate[+A] derives CanEqual:
