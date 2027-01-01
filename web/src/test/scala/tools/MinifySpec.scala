@@ -107,4 +107,21 @@ class MinifySpec extends AnyFlatSpec with Matchers {
     val twice = Minify.process(once)
     twice shouldBe once
   }
+
+  it should "copy an opening tag with no closing '>' through unchanged" in {
+    Minify.process("<p>a</p><script src=\"x.js\"") shouldBe "<p>a</p><script src=\"x.js\""
+  }
+
+  it should "leave a self-closing script tag, and the markup after it, alone" in {
+    Minify.process("<script src=\"x.js\"/>  <p>  kept  </p>") shouldBe "<script src=\"x.js\"/>  <p>  kept  </p>"
+  }
+
+  it should "copy a script body with no closing tag through unchanged" in {
+    Minify.process("<script>  var a = 1; // open") shouldBe "<script>  var a = 1; // open"
+  }
+
+  "minifyJs" should "trim the spaces before a line break and keep a leading one" in {
+    Minify.minifyJs("a = 1;   \nb = 2;") shouldBe "a = 1;\nb = 2;"
+    Minify.minifyJs("\n\na = 1;") shouldBe "a = 1;"
+  }
 }

@@ -34,6 +34,13 @@ class FacebookUsageReportingSpec extends AnyFlatSpec with Matchers {
     f.held shouldBe Seq(Now.plusMillis(FacebookUsageBrake.UsageHold.toMillis))
   }
 
+  "A POST or a GET with headers at the ceiling" should "answer the body and hold the fleet's re-scrapes too" in {
+    val f = new Fixture(200, "{}", usageHeader(AtCeiling))
+    f.fetch.post("https://graph.facebook.com/oauth/access_token", "code=1", "application/x-www-form-urlencoded") shouldBe "{}"
+    f.fetch.get("https://graph.facebook.com/me", Map("Authorization" -> "Bearer t")) shouldBe "{}"
+    f.held should have size 2
+  }
+
   "One under the ceiling" should "hold nothing" in {
     val f = new Fixture(200, "{}", usageHeader("""{"call_count":10}"""))
     f.fetch.get("https://graph.facebook.com/me")

@@ -151,6 +151,17 @@ class ReviewPagesIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAn
       ListingKey.serialised(Held) -> Some(TmdbId(1157322)), ListingKey.serialised(Vetoed) -> None)
   }
 
+  "a listing's stored trace" should "be read back by its key, none for a listing without one" in {
+    val trace = services.identity.ListingTrace(Held, services.identity.StoredFamilyId("f1"), Some(TmdbId(1157322)), "Agreed",
+      Seq(services.identity.vocabulary.RuleId("title-year")), None)
+    val store = new services.identity.MongoIdentityTraceStore(mirror.database, tools.ThreadPools.Unmanaged)
+    store.replace(Set.empty, Seq(services.identity.FamilyTraces(services.identity.StoredFamilyId("f1"), () => Seq(trace))))
+    store.flush()
+    store.close()
+    source.traces(Seq(ListingKey.serialised(Held), ListingKey.serialised(Held), ListingKey.serialised(Matched))) shouldBe
+      Map(ListingKey.serialised(Held) -> trace)
+  }
+
   "the stored history" should "run in the order of the answers' own times, not the wall clock's" in {
     val store  = new MongoReviewAnswerStore(ordered.database)
     val member = ReviewMember("Kino A", "Film", None)

@@ -38,4 +38,12 @@ class MemoisedMessagesSpec extends AnyFlatSpec with Matchers {
     (1 to 5).foreach(_ => memoised("poster.missing"))
     lookups shouldBe 1
   }
+
+  it should "pass the multi-key, translate and java views straight through" in {
+    val underlying = api.preferred(Seq(Lang("pl")))
+    val memoised   = new MemoisedMessages(underlying)
+    memoised(Seq("no.such.key", "poster.missing"), 1) shouldBe underlying(Seq("no.such.key", "poster.missing"), 1)
+    memoised.translate("poster.missing", Nil) shouldBe underlying.translate("poster.missing", Nil)
+    memoised.asJava.lang shouldBe underlying.asJava.lang
+  }
 }

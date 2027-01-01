@@ -97,4 +97,22 @@ class FacebookFetchRecorderSpec extends AnyFlatSpec with Matchers {
     tick()
     ticks.completedRuns should have size 1
   }
+
+  "Starting" should "write the held batch every flush interval until stopped" in {
+    val store     = new InMemoryFacebookFetches
+    val clock     = new MutableClock(T0)
+    val scheduler = new _root_.tools.ManualScheduler(clock)
+    val ticks     = new _root_.tools.RecordingTickRecorder
+    val recorder  = new FacebookFetchRecorder(store, clock, _root_.tools.SpecStopwatch.Frozen, ticks,
+      _root_.tools.SpecThreadPools.scheduling(scheduler))
+    recorder.start()
+    recorder.served(Crawler, Page)
+    store.recorded shouldBe empty
+    clock.advanceSeconds(FacebookFetchRecorder.FlushEvery.toSeconds)
+    scheduler.runDue()
+    store.recorded.keySet shouldBe Set(Page)
+    ticks.completedRuns shouldBe Seq("facebook-fetch-flush" -> FacebookFetchRecorder.FlushEvery)
+    recorder.stop()
+    scheduler.isShutdown shouldBe true
+  }
 }
