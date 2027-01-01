@@ -35,6 +35,14 @@ class CiRowTimeoutSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  it should "cut a checkout that stalls long before the row's own bound, so it is fetched again" in {
+    val env = RepoFile.withoutComments(RepoFile.read(".github/workflows/ci.yml")).linesIterator
+      .dropWhile(_ != "env:").drop(1).takeWhile(line => line.isBlank || line.startsWith(" ")).map(_.trim).toList
+    def set(name: String): Int = env.collectFirst { case s"$key: $value" if key == name => value.toInt }.getOrElse(fail(s"ci.yml's env sets no $name"))
+    set("GIT_HTTP_LOW_SPEED_LIMIT") should be >= 1000
+    set("GIT_HTTP_LOW_SPEED_TIME") should (be >= 30 and be <= 120)
+  }
+
   private lazy val identityRun = RepoFile.jobs(RepoFile.read(".github/workflows/identity-run.yml"))("run")
   private def beforeSteps(job: String) = job.linesIterator.takeWhile(!_.trim.startsWith("steps:")).mkString("\n")
   /** The longest green no-recording run (scripts/ci-sbt's measure lane: testUnit, fail-before proofs): job 39.1 min, its
