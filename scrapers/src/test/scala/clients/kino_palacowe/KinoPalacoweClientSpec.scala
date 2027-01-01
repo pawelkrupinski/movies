@@ -1,7 +1,7 @@
 package clients.kino_palacowe
 
 import tools.RoutingHttpFetch
-import clients.tools.{ConstantHttpFetch, FakeHttpFetch}
+import clients.tools.{ConstantHttpFetch, FakeHttpFetch, PatchedHttpFetch}
 import models.{KinoPalacowe, Showtime}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
@@ -344,6 +344,13 @@ class KinoPalacoweClientSpec extends AnyFlatSpec with Matchers with OptionValues
     runtimeOf("czas trwania: 2 godziny")            shouldBe Seq(120)
     runtimeOf("Czas trwania: 1godzina i 56minuty")  shouldBe Seq(116)
     runtimeOf("Czas trwania: 1 godzina, bez minut") shouldBe Seq(60)
+  }
+
+  it should "read the next calendar page while the page before it says there is one" in {
+    val recorded = new FakeHttpFetch("kino-palacowe")
+    val twoPages = new PatchedHttpFetch(recorded)({ case url if url.endsWith("&page=1") => recorded.get(url).replace("\"next\":false", "\"next\":true") })
+    val paged    = new KinoPalacoweClient(twoPages, titles = titleNormalizer).fetch()
+    paged.flatMap(_.showtimes) should have size (2 * results.flatMap(_.showtimes).size)   // the recorded page, read again as the second
   }
 
   it should "expose its detail group" in {

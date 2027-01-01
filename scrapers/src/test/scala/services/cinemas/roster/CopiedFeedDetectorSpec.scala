@@ -114,6 +114,7 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
     CopiedFeedDetector.sessionOf("https://t.mirror.example.co.uk/a.longname") shouldBe "t.example.co.uk/a.longname"
     CopiedFeedDetector.sessionOf("https://t.a.b.example.com?x=y.zzzz") shouldBe "t.example.com?x=y.zzzz"
     CopiedFeedDetector.sessionOf("https://host/a.b.cdef.g") shouldBe "host/a.b.cdef.g"
+    CopiedFeedDetector.sessionOf("https://host") shouldBe "host"
   }
 
   "a session's hash" should "be what hashing its cut-out string gives, a label dropped or not" in {

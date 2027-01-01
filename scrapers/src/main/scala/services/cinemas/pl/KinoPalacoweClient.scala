@@ -113,7 +113,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
 
   private val EmptyMeta = FilmMeta(Seq.empty, Seq.empty, None, None, Seq.empty, None)
 
-  private def parseFilmMeta(html: String): Option[FilmMeta] = {
+  private def parseFilmMeta(html: String): FilmMeta = {
     val trailer = parseTrailer(html)
     val genres  = parseGenres(html)
     val metaFromLine =
@@ -122,8 +122,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     // which makes `[^<]+?` in MetaPat fail to cross the tag boundary. Also
     // normalise U+00A0 (non-breaking space) which Java's `\s` doesn't match.
     MetaPat.findFirstMatchIn(Jsoup.parse(html).text()).map { m =>
-      val parts = m.group(1).nn.trim.stripSuffix(",").trim // `.nn`: the group is mandatory
-        .split(",").map(_.trim).filter(_.nonEmpty).toList
+      val parts = m.group(1).nn.split(",").map(_.trim).filter(_.nonEmpty).toList // `.nn`: the group is mandatory
       val (countries, others) = parts.partition(CountryNames.isPolish)
       val (directorParts, countryParts) =
         if countries.nonEmpty then (others, countries)
@@ -143,11 +142,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     // still carry a trailer and/or a genre without it (some pages truncate the
     // meta block). Surface a meta carrying whichever of those parsed so they
     // reach the cache anyway.
-    metaFromLine.orElse(
-      if trailer.isDefined || genres.nonEmpty then
-        Some(EmptyMeta.copy(genres = genres, trailerUrl = trailer))
-      else None
-    )
+    metaFromLine.getOrElse(EmptyMeta.copy(genres = genres, trailerUrl = trailer))
   }
 
   /** Genres from the `Gatunek[:] <list>` marker in the metadata blob, when
@@ -201,7 +196,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     DetailFetchOutcome.page(http, ref).map { html =>
       // A page with no parseable meta block still LOADED, so it is a detail of
       // whatever else it states rather than a failure — see the note above.
-      val meta = parseFilmMeta(html).getOrElse(EmptyMeta)
+      val meta = parseFilmMeta(html)
       FilmDetail(
         synopsis       = pageSynopsis(html),
         director       = meta.director,
@@ -293,7 +288,10 @@ object KinoPalacoweClient {
    *  it, for the resolver to read. */
   def billedTitle(rawTitle: String): String =
     if rawTitle.startsWith(LectureSeriesBanner) then rawTitle
-    else rawTitle.split(" \\| ").headOption.getOrElse("").trim
+    else rawTitle.indexOf(" | ") match {
+      case -1 => rawTitle.trim
+      case at => rawTitle.substring(0, at).trim
+    }
 
   /** Strip cycle decoration so a decorated screening collapses onto the same
    *  canonical row — and enriches off the same clean title — as the regular
