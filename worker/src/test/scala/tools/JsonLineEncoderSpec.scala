@@ -5,7 +5,7 @@ import ch.qos.logback.classic.{Level, LoggerContext}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.slf4j.event.KeyValuePair
-import play.api.libs.json.{JsNumber, JsObject, JsString, Json}
+import play.api.libs.json.{JsBoolean, JsNumber, JsObject, JsString, Json}
 
 import java.nio.charset.StandardCharsets
 import ratchets.testsupport.ThePoint.thePoint
@@ -90,6 +90,30 @@ class JsonLineEncoderSpec extends AnyFlatSpec with Matchers {
   it should "escape control characters and keep non-ASCII text as it is" in {
     val json = encoded() { context => event(context, "Łódź \u0001 \\ end") }
     json("message") shouldBe JsString("Łódź \u0001 \\ end")
+  }
+
+  it should "write a float and a boolean as bare JSON literals and a carriage return escaped" in {
+    val json = encoded() { context =>
+      val e = event(context, "a\rb")
+      e.addKeyValuePair(new KeyValuePair("ratio", Float.box(0.5f)))
+      e.addKeyValuePair(new KeyValuePair("settled", Boolean.box(true)))
+      e
+    }
+    json("ratio") shouldBe JsNumber(0.5)
+    json("settled") shouldBe JsBoolean(true)
+    json("message") shouldBe JsString("a\rb")
+  }
+
+  it should "read an event whose context, MDC and key-value pairs are all null, which logback's contract allows" in {
+    val json = encoded() { context =>
+      val logger = context.getLogger("services.identityprojection.IdentityProjection")
+      new LoggingEvent("fqcn", logger, Level.INFO, "bare", null, null) {
+        override def getLoggerContextVO: ch.qos.logback.classic.spi.LoggerContextVO = null
+        override def getMDCPropertyMap: java.util.Map[String, String] = null
+        override def getKeyValuePairs: java.util.List[KeyValuePair] = null
+      }
+    }
+    json.fields.map(_._1) shouldBe Seq("level", "logger", "thread", "message")
   }
 
   it should "leave out a pair whose value is null" in {
