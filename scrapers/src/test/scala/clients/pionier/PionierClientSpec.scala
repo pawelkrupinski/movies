@@ -125,4 +125,11 @@ class PionierClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     PionierClient.synopsisOf(Seq("a" * 80)) shouldBe None
     PionierClient.synopsisOf(Nil) shouldBe None
   }
+
+  "PionierClient.parseRuntime" should "read minutes, hours, and hours with minutes, spaced or not" in {
+    PionierClient.parseRuntime("108 min.") shouldBe Some(108)
+    PionierClient.parseRuntime("2h") shouldBe Some(120)
+    PionierClient.parseRuntime("1h 22min") shouldBe Some(82)
+    PionierClient.parseRuntime("1 h 22 min") shouldBe Some(82)
+  }
 }

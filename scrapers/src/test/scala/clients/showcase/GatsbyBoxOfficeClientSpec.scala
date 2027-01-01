@@ -133,6 +133,35 @@ class GatsbyBoxOfficeClientSpec extends AnyFlatSpec with Matchers with OptionVal
       List("2D", "IMAX")
   }
 
+  it should "read dubbed from either tag, and subtitled or open caption as SUB before it" in {
+    GatsbyBoxOfficeParser.formatTokens(Seq("Accessibility.Dubbed")) shouldBe List("DUB")
+    GatsbyBoxOfficeParser.formatTokens(Seq("Localization.Dubbed")) shouldBe List("DUB")
+    GatsbyBoxOfficeParser.formatTokens(Seq("Accessibility.Dubbed", "Accessibility.OpenCaption")) shouldBe List("SUB")
+    GatsbyBoxOfficeParser.formatTokens(Seq("Accessibility.Audiodescription")) shouldBe Nil
+  }
+
+  it should "name each premium format by its own tag and none by an unrelated one" in {
+    WebediaBoxOffice.premiumTokens(Seq("Accessibility.Subtitled")) shouldBe Nil
+    WebediaBoxOffice.premiumTokens(Seq("Format.Projection.HFR")) shouldBe List("HFR")
+    WebediaBoxOffice.premiumTokens(Seq("Format.Projection.35mm")) shouldBe List("35MM")
+    WebediaBoxOffice.premiumTokens(Seq("Auditorium.Experience.DolbyAtmos")) shouldBe List("ATMOS")
+  }
+
+  it should "close a title's dangling trailing parenthesis, and leave any other title as billed" in {
+    GatsbyBoxOfficeParser.closeDanglingParenthesis("Throwback: Casino Royale (20th Anniversary") shouldBe "Throwback: Casino Royale (20th Anniversary)"
+    GatsbyBoxOfficeParser.closeDanglingParenthesis("(A) (B") shouldBe "(A) (B)"
+    GatsbyBoxOfficeParser.closeDanglingParenthesis("Dracula (4K Restoration)") shouldBe "Dracula (4K Restoration)"
+    GatsbyBoxOfficeParser.closeDanglingParenthesis("((A)") shouldBe "((A)"
+    GatsbyBoxOfficeParser.closeDanglingParenthesis("((A) (B)") shouldBe "((A) (B)"
+    GatsbyBoxOfficeParser.closeDanglingParenthesis("Plain title") shouldBe "Plain title"
+  }
+
+  it should "read the platform's SCREAMING_SNAKE genres as capitalised words, none from a missing or blank field" in {
+    GatsbyBoxOfficeParser.parseGenres(Some("ADVENTURE, SCIENCE_FICTION")) shouldBe Seq("Adventure", "Science fiction")
+    GatsbyBoxOfficeParser.parseGenres(Some(" , ")) shouldBe empty
+    GatsbyBoxOfficeParser.parseGenres(None) shouldBe empty
+  }
+
   it should "badge the spoken language of a foreign-language screening" in {
     // "Jana Nayagan" is a Tamil release shown subtitled — the session carries
     // Localization.Language.Tamil alongside Showtime.Accessibility.Subtitled, so

@@ -89,12 +89,11 @@ object PionierClient {
     * only with a value; the first occurrence of a label wins. */
   def labelledValuesOf(lines: Seq[String]): Map[String, String] =
     lines.flatMap { line =>
-      val idx = line.indexOf(':')
-      if idx <= 0 then None
-      else {
-        val label = line.substring(0, idx).trim.toLowerCase(java.util.Locale.ROOT)
-        val value = line.substring(idx + 1).trim
-        if KnownLabels.contains(label) && value.nonEmpty then Some(label -> value) else None
+      line.split(":", 2) match {
+        case Array(label, value) =>
+          val key = label.trim.toLowerCase(java.util.Locale.ROOT)
+          Option.when(KnownLabels.contains(key) && value.trim.nonEmpty)(key -> value.trim)
+        case _ => None
       }
     }.reverse.toMap // reverse so the first occurrence wins on duplicate labels
 
@@ -102,6 +101,18 @@ object PionierClient {
   def synopsisOf(paragraphs: Seq[String]): Option[String] = {
     val paras = paragraphs.filter(t => t.length > 80 && !MetadataMarkers.exists(t.contains))
     Some(paras.mkString("\n\n")).filter(_.nonEmpty)
+  }
+
+  /** "176 min", "70 min.", "108 min." or "1h 22min" → minutes, clamped to a
+    * plausible feature length so a stray number can't masquerade as a runtime. */
+  def parseRuntime(s: String): Option[Int] = {
+    val hours = """(\d+)\s*h""".r.findFirstMatchIn(s).map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
+    val mins  = ScrapeRuntime.runtimeMinutesIn(s)
+    val total = hours match {
+      case Some(h) => Some(h * 60 + mins.getOrElse(0))
+      case None    => mins.orElse(ScrapeRuntime.firstNumberIn(s))
+    }
+    total.filter(ScrapeRuntime.isFeatureLength)
   }
 
   private val DayIdPat = """dzien_(\d{4}-\d{2}-\d{2})""".r
@@ -191,18 +202,6 @@ object PionierClient {
     * TMDB's synopsis is used instead. */
   private def parseSynopsis(content: Element): Option[String] =
     synopsisOf(content.select("p").asScala.toSeq.map(p => denbsp(p.text).trim))
-
-  /** "176 min", "70 min.", "108 min." or "1h 22min" → minutes, clamped to a
-    * plausible feature length so a stray number can't masquerade as a runtime. */
-  private def parseRuntime(s: String): Option[Int] = {
-    val hours = """(\d+)\s*h""".r.findFirstMatchIn(s).map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
-    val mins  = ScrapeRuntime.runtimeMinutesIn(s)
-    val total = hours match {
-      case Some(h) => Some(h * 60 + mins.getOrElse(0))
-      case None    => mins.orElse(ScrapeRuntime.firstNumberIn(s))
-    }
-    total.filter(ScrapeRuntime.isFeatureLength)
-  }
 
   private def denbsp(s: String): String = s.withPlainSpaces
 

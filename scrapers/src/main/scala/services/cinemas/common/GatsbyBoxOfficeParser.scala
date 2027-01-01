@@ -146,15 +146,15 @@ object GatsbyBoxOfficeParser {
    *  closing parenthesis now and then (Everyman's 1000051611, 2026-09-27, whose `originalTitle` still
    *  has it); a trailing group opened and never closed is closed, so the card and the enrichment
    *  query don't carry a dangling "(". Anything else unbalanced is left as billed. */
-  private def closeDanglingParenthesis(title: String): String =
-    if title.count(_ == '(') == title.count(_ == ')') + 1 && title.lastIndexOf('(') > title.lastIndexOf(')') then s"$title)"
+  def closeDanglingParenthesis(title: String): String =
+    if title.count(_ == '(') == title.count(_ == ')') + 1 && !title.substring(title.lastIndexOf('(')).contains(')') then s"$title)"
     else title
 
   /** "ADVENTURE, SCIENCE_FICTION" → List("Adventure", "Science fiction"). The
    *  platform ships a comma-separated SCREAMING_SNAKE enum; leave it verbatim
    *  and the genre chips read as shouting placeholders. */
-  private def parseGenres(raw: Option[String]): Seq[String] =
-    raw.getOrElse("").split(",").toSeq
+  def parseGenres(raw: Option[String]): Seq[String] =
+    raw.toSeq.flatMap(_.split(","))
       .map(_.trim.replace('_', ' ').toLowerCase(Locale.ROOT))
       .filter(_.nonEmpty)
       .map(g => g.substring(0, 1).toUpperCase(Locale.ROOT) + g.substring(1))
