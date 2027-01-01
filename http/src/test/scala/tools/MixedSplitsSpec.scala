@@ -46,6 +46,16 @@ class MixedSplitsSpec extends AnyFlatSpec with Matchers {
     pending.isCancelled shouldBe true
   }
 
+  it should "cancel it asking for its running work to be interrupted" in {
+    val flags   = new java.util.concurrent.ConcurrentLinkedQueue[Boolean]()
+    val pending = new CompletableFuture[Int] {
+      override def cancel(mayInterruptIfRunning: Boolean): Boolean = { flags.add(mayInterruptIfRunning); super.cancel(mayInterruptIfRunning) }
+    }
+    Thread.currentThread().interrupt()
+    an[InterruptedException] should be thrownBy FutureAwait.join(pending)
+    scala.jdk.CollectionConverters.IterableHasAsScala(flags).asScala.toList shouldBe List(true)
+  }
+
   "AddressOrder.ordered" should "put reachable addresses first and the longest-failed of the others next" in {
     val (a, b, c, d) = ("a", "b", "c", "d")
     val at       = Instant.parse("2026-12-03T10:00:00Z")

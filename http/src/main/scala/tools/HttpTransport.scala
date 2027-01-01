@@ -135,24 +135,8 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
    *  Past the deadline the exchange is cancelled, freeing its connection, and the
    *  read fails with the `HttpTimeoutException` a header-phase timeout throws, so
    *  every caller's timeout handling — logging, retry, back-off — applies unchanged. */
-  private def withinDeadline[A](url: String, exchange: CompletableFuture[A]): CompletableFuture[A] = {
-    val deadline = exchangeDeadline(url)
-    val bounded  = new CompletableFuture[A]
-    exchange.whenComplete { (value, failure) =>
-      Option(failure) match {
-        case None         => { val _ = bounded.complete(value) } // only this callback completes it
-        case Some(thrown) => { val _ = bounded.completeExceptionally(unwrap(thrown)) }
-      }
-    }
-    bounded.orTimeout(deadline.toMillis, TimeUnit.MILLISECONDS).exceptionallyCompose { failure =>
-      unwrap(failure) match {
-        case _: TimeoutException =>
-          exchange.cancel(true)
-          CompletableFuture.failedFuture(new HttpTimeoutException(s"no complete response within ${deadline.toMillis}ms"))
-        case other => CompletableFuture.failedFuture(other)
-      }
-    }
-  }
+  private def withinDeadline[A](url: String, exchange: CompletableFuture[A]): CompletableFuture[A] =
+    HttpTransport.within(exchange, exchangeDeadline(url))
 
   /** The longest one hop of an exchange with `url`'s host may take: its connect
    *  budget plus its request budget. */
@@ -175,6 +159,26 @@ object HttpTransport {
 
   private object CausedBy {
     def unapply(failure: Throwable): Option[Throwable] = Option(failure.getCause)
+  }
+
+  /** `exchange`, failed with an [[HttpTimeoutException]] once `deadline` has passed, its own exchange then cancelled
+   *  (mayInterruptIfRunning: the JDK's client closes the connection only for that). */
+  private[tools] def within[A](exchange: CompletableFuture[A], deadline: Duration): CompletableFuture[A] = {
+    val bounded = new CompletableFuture[A]
+    exchange.whenComplete { (value, failure) =>
+      Option(failure) match {
+        case None         => { val _ = bounded.complete(value) } // only this callback completes it
+        case Some(thrown) => { val _ = bounded.completeExceptionally(unwrap(thrown)) }
+      }
+    }
+    bounded.orTimeout(deadline.toMillis, TimeUnit.MILLISECONDS).exceptionallyCompose { failure =>
+      unwrap(failure) match {
+        case _: TimeoutException =>
+          exchange.cancel(true)
+          CompletableFuture.failedFuture(new HttpTimeoutException(s"no complete response within ${deadline.toMillis}ms"))
+        case other => CompletableFuture.failedFuture(other)
+      }
+    }
   }
 
   // Async failures come wrapped in `CompletionException`; unwrap so the
