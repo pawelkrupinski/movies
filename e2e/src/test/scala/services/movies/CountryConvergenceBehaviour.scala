@@ -711,6 +711,25 @@ abstract class CountryConvergenceBehaviour(
       ()
     }
 
+  /** The daily cleanup: a film whose last venue dropped it holds no slot, and this sweep — not the tick — deletes its row
+   *  and so retires its card. Before the re-try sweep, which would otherwise search for a row with no cinema left. */
+  private def sweepDaily(w: ArchiveReplayWiring): Unit = {
+    w.unscreenedCleanup.removeUnscreened()
+    step("  read model")(tools.WholeReconcile(w.readModelSweeper))
+    w.readModelSweeper.pruneOrphans()
+    FixpointPass.awaitStreamsQuiet(w)
+  }
+
+  /** The corpus at rest in the new year, its listings as they were: what the next day is held against. */
+  private def settleAtYearTurn(w: ArchiveReplayWiring, turn: Instant): Unit = {
+    val oldYear = recordSnapshot(w)
+    clock.setTo(turn)
+    withClue(s"${country.displayName}'s corpus came to no rest at $turn: ")(step("year turn")(settleToRest(w)) should be >= 0)
+    sweepDaily(w)
+    w.webReadModel.reload()
+    println(s"[${country.code}] year turn $turn: ${CorpusDiff.records(oldYear, recordSnapshot(w), "old year", "new year")}")
+  }
+
   /**
    * Announce a phase to STDOUT as it starts and finishes, with its duration.
    *
@@ -1738,9 +1757,10 @@ abstract class CountryConvergenceBehaviour(
       // scrape and would move nothing anywhere else.
       val firstDays  = today.values.flatMap(_.flatMap(_.showtimes).map(_.dateTime.toLocalDate).minOption).toSeq.sorted
       val cutoff     = firstDays(firstDays.size / 2).plusDays(1).atStartOfDay
+      val nextDay    = cutoff.atZone(CorpusCoverage.zoneOf(country)).toInstant
+      NextDayListings.yearTurn(clock.instant(), nextDay).foreach(settleAtYearTurn(w, _))
       def fromCutoff(cm: CinemaMovie) = NextDayListings.fromCutoff(cm, cutoff)
       val tomorrow   = NextDayListings.of(today, cutoff)
-
       // The two failing venues: the first two, by name, with two or more films still
       // screening tomorrow — so each has something to lose.
       val failing  = tomorrow.toSeq.filter(_._2.sizeIs >= 2).map(_._1).sortBy(_.displayName).take(2)
@@ -1926,8 +1946,7 @@ abstract class CountryConvergenceBehaviour(
         }
       }
       val dayOneEnds = dayOneAsks.mark()
-      clock.advance(java.time.Duration.between(clock.instant(),
-        cutoff.atZone(CorpusCoverage.zoneOf(country)).toInstant))
+      clock.setTo(nextDay)
       step("nextDay") {
         val scrapers = w.cinemaScrapers.map(_.cinema).sortBy(_.displayName).map { c =>
           if throwing.contains(c) then new services.cinemas.common.CinemaScraper {
@@ -1938,19 +1957,10 @@ abstract class CountryConvergenceBehaviour(
           else services.cinemas.common.PreScrapedCinemaScraper.replaying(c, if blank.contains(c) then Nil else reported.getOrElse(c, Nil))
         }
         // A venue that goes down is meant to: its failure is the case under test, not a gap. Both paths
-        // land venues side by side, as production's scrape pool does: a cut-over intake into each venue's
-        // own state, the pipeline into shared rows under the cache's per-title lock.
+        // land venues side by side, as production's scrape pool does.
         step("  landing")(w.landCutover(scrapers)(_ => ()))
-        // The day's films are decided by projecting what the intake now holds.
-        settleOnce(w)
-        // A DAY has passed, so the daily cleanup has run: a film whose last venue dropped it
-        // holds no slot, and it is this sweep — not the tick — that deletes the row and so
-        // retires its card. Without it the withdrawn films stay served as empty cards. Before
-        // the re-try sweep, which would otherwise search for a row with no cinema left.
-        w.unscreenedCleanup.removeUnscreened()
-        step("  read model")(tools.WholeReconcile(w.readModelSweeper))
-        w.readModelSweeper.pruneOrphans()
-        FixpointPass.awaitStreamsQuiet(w)
+        settleOnce(w) // the day's films are decided by projecting what the intake now holds
+        sweepDaily(w)
       }
 
       val after    = w.movieRepository.findAll()
@@ -1960,22 +1970,12 @@ abstract class CountryConvergenceBehaviour(
       val problems = failingOf("next-day", ServedCorpusInvariants.findings(expected, after, w.readModelRepository.findAllMovies(),
         w.readModelRepository.findAllScreenings(), normalizer, from = cutoff, country = Some(country),
         knownWrongMerges = ConvergenceKnownIssues.WrongMerges.getOrElse(country.code, Set.empty)))
-      // A day passed, so the daily TMDB re-try asked again for every unmatched film and
-      // re-dated its miss: the WHEN of a no-match moves, what it searched must not.
-      def undated(r: StoredMovieRecord) = r.copy(record = r.record.copy(tmdbAttempt = r.record.tmdbAttempt.map(_.copy(at = Instant.EPOCH))))
-      // ...and a chain's network-level detail slot (`CinemaNetworks`: one film's detail for every branch) a record
-      // lacked on day one is the detail refresh coming due again, not churn: `ownUnchanged` exempts every non-venue
-      // slot from "did its listings change", so its arrival cannot count as a rewrite either. Run 528 (#193): a
-      // record vetoed off its TMDB film on day one carried no Cinema City slot, and day two's refresh wrote one.
-      def lessArrivedNetwork(next: StoredMovieRecord, first: StoredMovieRecord) =
-        next.copy(record = next.record.copy(data = next.record.data.filterNot { case (source, _) =>
-          NextDayListings.isNetworkSlot(source) && !first.record.data.contains(source) }))
       val learnedMoved = { val now = learnedAround(unchanged); unchanged.filter(r => now.get(r.id) != learnedOnDayOne.get(r.id)) }
       info(s"${country.displayName}: ${learnedMoved.size} untouched film(s) whose family's learned corpus moved, not held to the churn check" +
         learnedMoved.sortBy(_.title).take(10).map(r => s"'${r.title}'").mkString(": ", ", ", ""))
       val learnedMovedIds = learnedMoved.iterator.map(_.id).toSet
       val rewritten = unchanged.filterNot(r => learnedMovedIds(r.id))
-        .filterNot(r => afterBy.get(r.id).map(a => undated(lessArrivedNetwork(a, r))).contains(undated(r)))
+        .filterNot(r => afterBy.get(r.id).exists(NextDayListings.sameButForTheDay(r, _)))
       val churn = Option.when(rewritten.nonEmpty)(
         s"${rewritten.size} film(s) whose listings did not change were rewritten or lost:\n" +
           CorpusDiff.records(unchanged.sortBy(_.title), unchanged.flatMap(r => afterBy.get(r.id)).sortBy(_.title),
