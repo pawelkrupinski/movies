@@ -18,21 +18,25 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
   /** A scheduler no test steps: a sampler built over it samples only when a test calls `sample`. */
   private def idle = new tools.ManualScheduler(new tools.MutableClock(java.time.Instant.EPOCH))
 
-  // Boot order (CLAUDE.md, "No IO at construction"): the root builds the sampler with the metrics, and only its
-  // `start()` -- a boot step -- reads the process and arms the tick, on the scheduler the root handed it.
-  "a JvmVitalsSampler" should "read nothing and arm nothing until it is started, then sample on its scheduler's ticks" in {
-    val clock     = new tools.MutableClock(java.time.Instant.EPOCH)
-    val scheduler = new tools.ManualScheduler(clock)
+  /** A sampler over a scheduler the test steps, its native-memory reader counting the reads. */
+  private final class CountingRig {
+    val scheduler = new tools.ManualScheduler(new tools.MutableClock(java.time.Instant.EPOCH))
     val reads     = new java.util.concurrent.atomic.AtomicInteger
     val sampler   = new JvmVitalsSampler(new PrometheusRegistry(), readNmtSummary = () => { reads.incrementAndGet(); "" },
       readProcessStatus = () => "", scheduler = scheduler)
-    scheduler.advance(java.time.Duration.ofMinutes(3))
-    reads.get shouldBe 0
-    sampler.start()
-    reads.get shouldBe 1
-    scheduler.advance(java.time.Duration.ofMinutes(1))
+  }
+
+  // Boot order (CLAUDE.md, "No IO at construction"): the root builds the sampler with the metrics, and only its
+  // `start()` -- a boot step -- reads the process and arms the tick, on the scheduler the root handed it.
+  "a JvmVitalsSampler" should "read nothing and arm nothing until it is started, then sample on its scheduler's ticks" in {
+    val rig = new CountingRig
+    rig.scheduler.advance(java.time.Duration.ofMinutes(3))
+    rig.reads.get shouldBe 0
+    rig.sampler.start()
+    rig.reads.get shouldBe 1
+    rig.scheduler.advance(java.time.Duration.ofMinutes(1))
     thePoint {
-      reads.get shouldBe 2
+      rig.reads.get shouldBe 2
     }
   }
 
@@ -182,17 +186,13 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "stop sampling once stopped" in {
-    val clock     = new tools.MutableClock(java.time.Instant.EPOCH)
-    val scheduler = new tools.ManualScheduler(clock)
-    val reads     = new java.util.concurrent.atomic.AtomicInteger
-    val sampler   = new JvmVitalsSampler(new PrometheusRegistry(), readNmtSummary = () => { reads.incrementAndGet(); "" },
-      readProcessStatus = () => "", scheduler = scheduler)
-    sampler.start()
+    val rig = new CountingRig
+    rig.sampler.start()
 
-    sampler.stop()
+    rig.sampler.stop()
 
     thePoint {
-      scheduler.isShutdown shouldBe true
+      rig.scheduler.isShutdown shouldBe true
     }
   }
 

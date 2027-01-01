@@ -27,6 +27,11 @@ class TakeExplanationSpec extends AnyFlatSpec with Matchers {
     val lines   = new TakeChangeLines(Country.Poland, settings.CommitSha("b1"), reads = TakeReads.of(language))
     val takes   = new TakeHistory(history, TakeReads.of(language), "b1")
     def later(): Unit = clock.advance(java.time.Duration.ofMinutes(1))
+    /** The first take of `listing`: the projection moves it from tmdb 2 to 4, a minute before whatever the test does next. */
+    def firstMove(listing: Listing): Unit = {
+      moved(listing.key, 2, 4, ResolverDecision.Basis.PooledMatch, ResolverDecision.Basis.OwnMatch, Seq(listing))
+      later()
+    }
     /** The projection moving `key` from `before` to `after`, its decision holding `members`. */
     def moved(key: ListingKey, before: Int, after: Int, basis: ResolverDecision.Basis, was: ResolverDecision.Basis, members: Seq[Listing]): Unit = {
       val decision = ResolverDecision(members.map(_.key), Some(TmdbId(after)), 0.4, basis, Seq(s"pooled evidence of ${members.size} node(s) → $after"))()
@@ -42,8 +47,7 @@ class TakeExplanationSpec extends AnyFlatSpec with Matchers {
     val w        = new World
     val multikino = listing(Multikino, "Lalka")
     val muza      = listing(KinoMuza, "Lalka")
-    w.moved(multikino.key, 2, 4, ResolverDecision.Basis.PooledMatch, ResolverDecision.Basis.OwnMatch, Seq(multikino))
-    w.later()
+    w.firstMove(multikino)
     // between the two takes: Muza's "Lalka" joins, TMDB's search moves, and Kawalski's record's read is answered 429
     w.history.append(Seq(HistoryEntry(HistoryEntry.Listing, ListingKey.serialised(muza.key), w.clock.millis(), None,
       Some(ListingBson.doc(muza)), "b1")))
@@ -68,8 +72,7 @@ class TakeExplanationSpec extends AnyFlatSpec with Matchers {
   it should "say the code decided otherwise when no input it read moved" in {
     val w = new World
     val multikino = listing(Multikino, "Lalka")
-    w.moved(multikino.key, 2, 4, ResolverDecision.Basis.PooledMatch, ResolverDecision.Basis.OwnMatch, Seq(multikino))
-    w.later()
+    w.firstMove(multikino)
     w.moved(multikino.key, 4, 2, ResolverDecision.Basis.OwnMatch, ResolverDecision.Basis.PooledMatch, Seq(multikino))
     TakeExplanation.explain(w.history, ListingKey.serialised(multikino.key), w.clock.millis()).get.render.last should include ("the code decided otherwise")
   }
@@ -90,8 +93,7 @@ class TakeExplanationSpec extends AnyFlatSpec with Matchers {
   "a failure of a record no listed film names" should "still be an input when its address carries the billed title" in {
     val w = new World
     val multikino = listing(Multikino, "Lalka")
-    w.moved(multikino.key, 2, 4, ResolverDecision.Basis.PooledMatch, ResolverDecision.Basis.OwnMatch, Seq(multikino))
-    w.later()
+    w.firstMove(multikino)
     w.history.append(Seq(HistoryEntry(HistoryEntry.Failure, "GET https://api.themoviedb.org/3/search/movie?query=Lalka", w.clock.millis(), None, None, "b1",
       failure = Some("http 503"))))
     w.later()

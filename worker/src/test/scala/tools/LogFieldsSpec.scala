@@ -4,7 +4,6 @@ import ch.qos.logback.classic.{Level, LoggerContext}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.slf4j.{LoggerFactory, MDC}
-import ratchets.testsupport.ThePoint.thePoint
 
 import scala.jdk.CollectionConverters.*
 
@@ -19,9 +18,7 @@ class LogFieldsSpec extends AnyFlatSpec with Matchers {
 
       inside shouldBe Map("kept" -> "inner", "fresh" -> "new")
       MDC.get("kept") shouldBe "outer"
-      thePoint {
-        MDC.get("fresh") shouldBe null
-      }
+      MDC.get("fresh") shouldBe null
     } finally MDC.remove("kept")
   }
 

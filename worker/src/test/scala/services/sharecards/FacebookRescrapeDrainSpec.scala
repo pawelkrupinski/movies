@@ -375,6 +375,16 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     fleet.series.rescrapesWaitingFor("us") shouldBe 4.0
   }
 
+  /** A drain over `store` on a scheduler the test steps, its ticks recorded. */
+  private final class ScheduledDrain(store: InMemoryFacebookRescrapeStore) {
+    val clock     = new MutableClock(T0)
+    val scheduler = new tools.ManualScheduler(clock)
+    val ticks     = new RecordedTicks(clock)
+    val series    = new ShareCardMetrics.Series(Seq("us"), new io.prometheus.metrics.model.registry.PrometheusRegistry)
+    val drain     = drainOf(store, new RecordingGraph(clock), id => pagesOf(id.value, 1), new InMemoryFacebookFetches, "us", series.forCountry("us"), clock,
+      ticks, tools.SpecThreadPools.scheduling(scheduler))
+  }
+
   /** Every completion and start a drain reports, by tick name. */
   private final class RecordedTicks(clock: MutableClock) extends tools.TickRecorder {
     val startedNames   = collection.mutable.Buffer.empty[String]
@@ -385,13 +395,8 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
   }
 
   "A started drain" should "tick every TickEvery on its own schedule, report each completed tick, and stop when told" in {
-    val clock     = new MutableClock(T0)
-    val scheduler = new tools.ManualScheduler(clock)
-    val store     = new InMemoryFacebookRescrapeStore
-    val ticks     = new RecordedTicks(clock)
-    val series    = new ShareCardMetrics.Series(Seq("us"), new io.prometheus.metrics.model.registry.PrometheusRegistry)
-    val drain     = drainOf(store, new RecordingGraph(clock), id => pagesOf(id.value, 1), new InMemoryFacebookFetches, "us", series.forCountry("us"), clock,
-      ticks, tools.SpecThreadPools.scheduling(scheduler))
+    val run       = new ScheduledDrain(new InMemoryFacebookRescrapeStore)
+    val (scheduler, ticks, drain) = (run.scheduler, run.ticks, run.drain)
 
     drain.start()
     drain.start()
@@ -408,17 +413,13 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "report no completion for a tick that failed, and tick again after it" in {
-    val clock     = new MutableClock(T0)
-    val scheduler = new tools.ManualScheduler(clock)
     val reads     = new java.util.concurrent.atomic.AtomicInteger(0)
     val store     = new InMemoryFacebookRescrapeStore {
       override def claim(country: String, kind: RescrapeKind, now: Instant, lease: FiniteDuration): Option[RescrapeEntry] =
         if reads.incrementAndGet() == 1 then throw new IllegalStateException("fleet database unreachable") else super.claim(country, kind, now, lease)
     }
-    val ticks     = new RecordedTicks(clock)
-    val series    = new ShareCardMetrics.Series(Seq("us"), new io.prometheus.metrics.model.registry.PrometheusRegistry)
-    val drain     = drainOf(store, new RecordingGraph(clock), id => pagesOf(id.value, 1), new InMemoryFacebookFetches, "us", series.forCountry("us"), clock,
-      ticks, tools.SpecThreadPools.scheduling(scheduler))
+    val run       = new ScheduledDrain(store)
+    val (scheduler, ticks, drain) = (run.scheduler, run.ticks, run.drain)
 
     drain.start()
     scheduler.advance(java.time.Duration.ofMillis(TickEvery.toMillis * 2))
