@@ -37,4 +37,19 @@ class FreshnessStoreIntegrationSpec extends AnyFlatSpec with Matchers with tools
       ids.foreach(id => withClue(s"$id should have hydrated across page boundaries: ")(
         store.lastFetchedAt(id) shouldBe defined))
     }
+
+  // The orphan sweep reads the stamps through `retention` and deletes one only while it still carries the stamp read.
+  it should "name its rows by stamp for the orphan sweep, and delete one only while it still carries that stamp" in
+    IsolatedMongoDatabase.withDatabase(mongoTarget, "freshness-retention") { db =>
+      val store = new MongoFreshnessStore(Some(db), sleep = tools.Sleep.Blocking)
+      Await.result(store.whenReady(FreshnessKind.CinemaScrape), SpecTimeouts.Io)
+      val old = tools.SpecClock.Pinned.instant()
+      store.markFresh("detail|old", FreshnessKind.DetailEnrich, old)
+      store.markFresh("detail|new", FreshnessKind.DetailEnrich, old.plusSeconds(3600))
+      _root_.tools.Eventually.poll(pollMs = 20)(store.retention.stampedBefore(old.plusSeconds(1800)).nonEmpty) shouldBe true
+      store.retention.stampedBefore(old.plusSeconds(1800)) shouldBe Seq("detail|old" -> old)
+      store.retention.deleteIfStill(Seq("detail|old" -> old.minusSeconds(1))) shouldBe 0
+      store.retention.deleteIfStill(Seq("detail|old" -> old)) shouldBe 1
+      store.retention.stampedBefore(old.plusSeconds(1800)) shouldBe Nil
+    }
 }
