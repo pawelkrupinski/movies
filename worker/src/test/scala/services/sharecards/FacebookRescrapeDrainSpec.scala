@@ -26,10 +26,12 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
 
   /** One country's drain as the wiring builds it. */
   private def drainOf(store: FacebookRescrapeStore, graph: FacebookGraph, pages: CardId => Seq[String], fetches: FacebookFetches,
-                      country: String, metrics: ShareCardMetrics, clock: java.time.Clock): FacebookRescrapeDrain =
+                      country: String, metrics: ShareCardMetrics, clock: java.time.Clock,
+                      ticks: tools.TickRecorder = tools.TickRecorder.Unrecorded,
+                      threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged): FacebookRescrapeDrain =
     new FacebookRescrapeDrain(new RescrapeFilmExpansion(store, pages, fetches, country),
       new RescrapePageSender(store, graph, new RescrapeReplies(store, new services.facebook.FacebookUsageBrake(store, clock), metrics), country, metrics), country, _root_.tools.SpecStopwatch.Frozen, clock,
-      tools.TickRecorder.Unrecorded, threadPools = tools.ThreadPools.Unmanaged)
+      ticks, threadPools)
   import services.facebook.AppUsage
   import services.facebook.FacebookUsageBrake.{UsageCeiling, UsageHold}
 
@@ -371,5 +373,58 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     fleet.store.add(Seq(RescrapeEntry("us", RescrapeTarget.Page("https://us.showtimes.cc/never/city1", previewed = false), T0)))
     fleet.drains("us").tick(fleet.clock.instant())
     fleet.series.rescrapesWaitingFor("us") shouldBe 4.0
+  }
+
+  /** Every completion and start a drain reports, by tick name. */
+  private final class RecordedTicks(clock: MutableClock) extends tools.TickRecorder {
+    val startedNames   = collection.mutable.Buffer.empty[String]
+    val completedNames = collection.mutable.Buffer.empty[String]
+    def started(tick: String, interval: FiniteDuration, firstRunIn: FiniteDuration): Unit = startedNames += tick
+    def completed(tick: String, interval: FiniteDuration, at: Instant): Unit = completedNames += tick
+    def now(): Instant = clock.instant()
+  }
+
+  "A started drain" should "tick every TickEvery on its own schedule, report each completed tick, and stop when told" in {
+    val clock     = new MutableClock(T0)
+    val scheduler = new tools.ManualScheduler(clock)
+    val store     = new InMemoryFacebookRescrapeStore
+    val ticks     = new RecordedTicks(clock)
+    val series    = new ShareCardMetrics.Series(Seq("us"), new io.prometheus.metrics.model.registry.PrometheusRegistry)
+    val drain     = drainOf(store, new RecordingGraph(clock), id => pagesOf(id.value, 1), new InMemoryFacebookFetches, "us", series.forCountry("us"), clock,
+      ticks, tools.SpecThreadPools.scheduling(scheduler))
+
+    drain.start()
+    drain.start()
+    scheduler.advance(java.time.Duration.ofMillis(TickEvery.toMillis * 3))
+    drain.stop()
+    val afterStop = ticks.completedNames.size
+
+    ticks.startedNames shouldBe Seq("facebook-rescrape-drain")
+    afterStop shouldBe 3
+    Try(scheduler.advance(java.time.Duration.ofMillis(TickEvery.toMillis))).isSuccess shouldBe true
+    thePoint {
+      ticks.completedNames.size shouldBe afterStop
+    }
+  }
+
+  it should "report no completion for a tick that failed, and tick again after it" in {
+    val clock     = new MutableClock(T0)
+    val scheduler = new tools.ManualScheduler(clock)
+    val reads     = new java.util.concurrent.atomic.AtomicInteger(0)
+    val store     = new InMemoryFacebookRescrapeStore {
+      override def claim(country: String, kind: RescrapeKind, now: Instant, lease: FiniteDuration): Option[RescrapeEntry] =
+        if reads.incrementAndGet() == 1 then throw new IllegalStateException("fleet database unreachable") else super.claim(country, kind, now, lease)
+    }
+    val ticks     = new RecordedTicks(clock)
+    val series    = new ShareCardMetrics.Series(Seq("us"), new io.prometheus.metrics.model.registry.PrometheusRegistry)
+    val drain     = drainOf(store, new RecordingGraph(clock), id => pagesOf(id.value, 1), new InMemoryFacebookFetches, "us", series.forCountry("us"), clock,
+      ticks, tools.SpecThreadPools.scheduling(scheduler))
+
+    drain.start()
+    scheduler.advance(java.time.Duration.ofMillis(TickEvery.toMillis * 2))
+
+    thePoint {
+      ticks.completedNames shouldBe Seq("facebook-rescrape-drain")
+    }
   }
 }
