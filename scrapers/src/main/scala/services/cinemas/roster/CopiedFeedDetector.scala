@@ -239,16 +239,16 @@ object CopiedFeedDetector {
     url.substring(labelStart, labelEnd) + url.substring(restStart)
   }
 
-  /** [[sessionOf]] as two spans of `url`: [labelStart, labelEnd), the host's first label, then
-   *  everything from restStart — the domain, path and query. A host with nothing to drop is the
-   *  second span alone; a link with no scheme is all path. */
+  /** [[sessionOf]] as two spans of `url`: [labelStart, labelEnd), the host's first label and its dot, then
+   *  everything from restStart — the domain's name after ITS dot, its path and query. A host with no dot is the
+   *  first span alone up to its path; a link with no scheme is all path. */
   private def sessionParts(url: String): (Int, Int, Int) = url.indexOf("://") match {
     case -1 => (0, 0, 0)
     case i  =>
       val host     = i + 3
       val path     = pathStart(url, host)
       val firstDot = dotFrom(url, host, path)
-      (host, firstDot, domainDot(url, firstDot, path))
+      if firstDot < path then (host, firstDot + 1, domainDot(url, firstDot, path) + 1) else (host, path, path)
   }
 
   /** The first `.` in `url` from `from` up to `until`, or `until` when there is none. */
@@ -270,7 +270,7 @@ object CopiedFeedDetector {
   private def domainDot(url: String, firstDot: Int, path: Int): Int = {
     var domain = firstDot
     var dot    = firstDot
-    while dot < path do {
+    while dot != path do {
       val next = dotFrom(url, dot + 1, path)
       if next - dot - 1 > 3 then domain = dot
       dot = next
