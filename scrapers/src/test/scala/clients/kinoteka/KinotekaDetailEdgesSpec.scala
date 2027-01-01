@@ -34,6 +34,23 @@ class KinotekaDetailEdgesSpec extends AnyFlatSpec with Matchers with OptionValue
     KinotekaClient.parseDetail(Regular).synopsis.value should startWith ("Prezenterka pogody")
   }
 
+  it should "keep the body's emphasis when the page has no agenda, and read a body or description of 21 characters but not 20" in {
+    val body = "(?s)(<div class=\"mce-content-body[^>]*>).*?</div>"
+    KinotekaClient.parseDetail(Regular.replaceFirst(body, "$1<p><strong>Pogoda</strong> na żywo w całym kraju</p></div>")).synopsis.value shouldBe "**Pogoda** na żywo w całym kraju"
+    KinotekaClient.parseDetail(Regular.replaceFirst(body, s"$$1<p>${"a" * 21}</p></div>")).synopsis.value shouldBe "a" * 21
+    KinotekaClient.parseDetail(Regular.replaceFirst(body, s"$$1<p>${"a" * 20}</p></div>")).synopsis.value should startWith ("Kino Kinoteka")
+    val noBody = Regular.replace("mce-content-body", "other-body")
+    KinotekaClient.parseDetail(noBody.replaceFirst("og:description\" content=\"[^\"]*\"", s"og:description\" content=\"${"b" * 21}\"")).synopsis.value shouldBe "b" * 21
+    KinotekaClient.parseDetail(noBody.replaceFirst("og:description\" content=\"[^\"]*\"", s"og:description\" content=\"${"b" * 20}\"")).synopsis shouldBe None
+  }
+
+  it should "keep a page's premiere year when it states no heading to distrust it by" in {
+    def year(edit: String => String) = new KinotekaClient(new clients.tools.ScriptedByUrlHttpFetch(_ => edit(Regular)), titles = titleNormalizer)
+      .fetchFilmDetail("https://kinoteka.pl/film/dzien-objawienia/").value.releaseYear
+    year(identity) should not be empty
+    year(_.replace("p-movie-details__hero-title", "p-movie-details__other")) shouldBe year(identity)
+  }
+
   "KinotekaClient" should "name its detail group" in {
     new KinotekaClient(new FakeHttpFetch("kinoteka"), titles = titleNormalizer).detailGroup shouldBe "kinoteka"
   }

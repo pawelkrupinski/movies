@@ -58,7 +58,7 @@ class KinotekaClient(http: HttpFetch, titles: TitleNormalizer
    *  the first non-empty across days). */
   override def reduceChunks(chunks: Map[String, Seq[CinemaMovie]]): Seq[CinemaMovie] =
     SlotsToMovies.foldBlocks(chunks.toSeq.sortBy(_._1).flatMap(_._2), _.filmUrl, _.showtimes,
-      order = SlotsToMovies.MovieOrder.byKey(using Ordering.by(_.getOrElse("")))) { (_, group, showtimes) =>
+      order = SlotsToMovies.MovieOrder.byKey) { (_, group, showtimes) =>
       Some(group.first.copy(showtimes = showtimes, posterUrl = group.flatMap(_.posterUrl).headOption))
     }
 

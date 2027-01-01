@@ -43,7 +43,6 @@ surviving-mutants	scrapers/src/main/scala/services/cinemas/common/WixFilmLine.sc
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/ZyteClient.scala	4
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/ZyteFallback.scala	2
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/ZyteFetch.scala	1
-surviving-mutants	scrapers/src/main/scala/services/cinemas/de/ArsenalBerlinClient.scala	21
 surviving-mutants	scrapers/src/main/scala/services/cinemas/de/GermanSources.scala	8
 surviving-mutants	scrapers/src/main/scala/services/cinemas/de/GermanSourcesData.scala	1
 surviving-mutants	scrapers/src/main/scala/services/cinemas/es/ArtesieteParser.scala	14
@@ -139,11 +138,9 @@ surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/KinoZamekClient.sc
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/KinoZbyszekClient.scala	7
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/KinoZorzaClient.scala	10
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/KinomuzeumClient.scala	7
-surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/KinotekaClient.scala	20
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/McswElektrowniaCinemaClient.scala	17
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/ModernEventsCalendarClient.scala	13
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/MsiClient.scala	12
-surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/MsiScraper.scala	22
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/MultikinoParser.scala	1
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/MuranowClient.scala	7
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/NckfClient.scala	6

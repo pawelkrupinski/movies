@@ -134,10 +134,8 @@ private[cinemas] object MsiScraper {
                                        runtimeMinutes: Option[Int] = None,
                                        posterUrl: Option[String] = None,
                                        synopsis: Option[String] = None,
-                                       synopsisExcerpt: Option[String] = None) {
-    def nonEmpty: Boolean =
-      director.nonEmpty || releaseYear.isDefined || originalTitle.isDefined || runtimeMinutes.isDefined ||
-        posterUrl.isDefined || synopsis.isDefined || synopsisExcerpt.isDefined
+                                       synopsisExcerpt: Option[String] = None) derives CanEqual {
+    def nonEmpty: Boolean = this != FilmMeta()
   }
 
   /** One screening: `eventId` is the portal's id for it (the booking link's
@@ -321,7 +319,7 @@ private[cinemas] object MsiScraper {
         case index => h2.substring(index + 3).trim
       }).getOrElse(""),
       "a.btn-badge2[href*=\"Default.aspx\"]",
-      (block, _) => Option(block.selectFirst("span.cd-date")).map(_.text).getOrElse(""))
+      (block, _) => Option(block.selectFirst("span.cd-date")).map(_.text).mkString)
   )
 
   /** One pass over a skin's film blocks: for each block, read its raw title and

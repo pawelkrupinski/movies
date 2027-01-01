@@ -6,6 +6,7 @@ import org.scalatest.{LoneElement, OptionValues}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsArray, JsObject, JsString, Json}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.de.ArsenalBerlinClient
 
 import java.time.LocalDate
@@ -86,5 +87,21 @@ class ArsenalBerlinParseEdgesSpec extends AnyFlatSpec with Matchers with OptionV
     val two = detailOf(_.replace("""<div class="text__text text__textblock"><p>""", """<div class="text__text text__textblock"><p>Erster Absatz.</p><p>"""))
     two.synopsis.value should startWith ("Erster Absatz.\n\nDer gleichnamige")
     detailOf(_.replace("text__textblock", "text__other")).synopsis shouldBe None
+  }
+
+  it should "take the production line from the first unlabelled item whose line ends in a year, past empty ones and slashes" in {
+    val item = """<li class="detail-info__item"><p class="detail-info__text ">"""
+    val read = detailOf(_.replace(item + "\n                                Japan", item + "</p></li>" + item + "///</p></li>" + item + "\n                                Japan"))
+    (read.countries, read.releaseYear) shouldBe (Seq("Japan"), Some(1960))
+  }
+
+  "Its calendar" should "read every page after the first on threads named arsenal-berlin-pages" in {
+    val recorded = new FakeHttpFetch("arsenal-berlin", strict = true)
+    val threads  = new java.util.concurrent.ConcurrentHashMap[String, String]()
+    new ArsenalBerlinClient(new ScriptedByUrlHttpFetch(url => { threads.put(url, Thread.currentThread.getName); recorded.get(url) }), arsenal, Today).fetch()
+    import scala.jdk.CollectionConverters.*
+    val later = threads.asScala.collect { case (url, thread) if url.contains("/api/v1/search/calendar/") && !url.endsWith("page%5D=1") => thread }
+    later should not be empty
+    all(later) should startWith ("arsenal-berlin-pages-fetch-")
   }
 }
