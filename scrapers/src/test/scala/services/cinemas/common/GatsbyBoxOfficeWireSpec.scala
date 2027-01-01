@@ -41,4 +41,25 @@ class GatsbyBoxOfficeWireSpec extends AnyFlatSpec with Matchers {
     GatsbyBoxOfficeWire.details("""[{"id":"1","runtime":"long","direction":"A","casting":[1]}]""").head shouldBe
       DetailsNode(Some("1"), Nil, Nil, Nil, None, None, None, None)
   }
+
+  "the parser" should "book through the default provider, whatever its place, and through a relay only as a fallback" in {
+    def session(providers: GatsbyBoxOfficeWire.Provider*) = Session(false, None, Nil, None, providers)
+    val relay   = GatsbyBoxOfficeWire.Provider(Some("relay"), Seq("https://relay.example/x?code=2D; SSR"))
+    val default = GatsbyBoxOfficeWire.Provider(Some("default"), Seq("https://purchase.example/launch/1"))
+    WebediaBoxOffice.bookingUrl(session(relay, default)) shouldBe Some("https://purchase.example/launch/1")
+    WebediaBoxOffice.bookingUrl(session(relay)) shouldBe Some("https://relay.example/x?code=2D")
+    WebediaBoxOffice.bookingUrl(session()) shouldBe None
+  }
+
+  it should "read no running time from a zero, and whole minutes from seconds" in {
+    val details = GatsbyBoxOfficeParser.parseDetails("""[{"id":"1","runtime":0},{"id":"2","runtime":5400}]""")
+    details(SiteFilmId("1")).runtimeMinutes shouldBe None
+    details(SiteFilmId("2")).runtimeMinutes shouldBe Some(90)
+  }
+
+  it should "name the start of an answer with no film list, at most 200 characters of it" in {
+    val answer = """{"errors":[{"message":"x"}],"padding":"""" + "p" * 300 + """"}"""
+    val thrown = the[IllegalStateException] thrownBy GatsbyBoxOfficeParser.parseCatalogue(answer)
+    thrown.getMessage shouldBe s"the catalogue answer has no data.allMovie.nodes: ${answer.take(200)}"
+  }
 }
