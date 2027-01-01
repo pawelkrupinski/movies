@@ -58,7 +58,7 @@ class IdentityHistoryIntegrationSpec extends AnyFlatSpec with Matchers with tool
   it should "drop an append it cannot write, and say so at ERROR" in {
     val unreachable = org.mongodb.scala.MongoClient("mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=200&connectTimeoutMS=200")
     try {
-      val history = new MongoIdentityHistory(unreachable.getDatabase("identity-history-blind"), new tools.TtlIndexMismatches)
+      val history = new MongoIdentityHistory(unreachable.getDatabase(tools.RunScopedDatabaseName.forThisRun("identity-history-blind")), new tools.TtlIndexMismatches)
       val errors  = tools.LogCapture.errorsThisThread(classOf[MongoIdentityHistory].getName)(history.append(entries.take(2)))
       errors.exists(_.startsWith("identity_history: 2 entr(ies) not kept")) shouldBe true
     } finally unreachable.close()

@@ -40,7 +40,7 @@ class MongoChunkScrapeStoreIntegrationSpec extends AnyFlatSpec with Matchers wit
   it should "log an error for the claim and the supersede, and start no run, when it cannot reach the store" in {
     val unreachable = org.mongodb.scala.MongoClient("mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=200&connectTimeoutMS=200")
     try {
-      val store = new MongoChunkScrapeStore(Some(unreachable.getDatabase("chunk-store-blind")))
+      val store = new MongoChunkScrapeStore(Some(unreachable.getDatabase(tools.RunScopedDatabaseName.forThisRun("chunk-store-blind"))))
       var started: Option[ChunkRunId] = None
       val errors = tools.LogCapture.errorsThisThread(classOf[MongoChunkScrapeStore].getName) {
         started = store.startRun("Odeon Norwich", Seq("2026-10-01"), now, 1.hour)
