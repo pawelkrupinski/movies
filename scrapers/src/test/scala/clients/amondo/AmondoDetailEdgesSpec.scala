@@ -83,4 +83,8 @@ class AmondoDetailEdgesSpec extends AnyFlatSpec with Matchers with OptionValues 
     AmondoClient.parseDetail(page(twenty, twenty, "<p>Kolejny akapit opisu.</p>")).synopsis shouldBe
       Some(twenty.mkString(" ") + " Kolejny akapit opisu.")
   }
+
+  it should "judge nothing against a page with no heading to hold a header" in {
+    AmondoClient.parseDetail(page(ten, words('k' to 't')).replace("<h1>Tytuł</h1>", "")).runtimeMinutes shouldBe Some(120)
+  }
 }
