@@ -16,11 +16,10 @@ surviving-mutants	scrapers/src/main/scala/services/cinemas/common/FallbackAfter.
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/FirstAnsweringScraper.scala	1
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/FlicksClient.scala	3
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/FlicksDayPage.scala	28
-surviving-mutants	scrapers/src/main/scala/services/cinemas/common/FlicksFilmPage.scala	15
+surviving-mutants	scrapers/src/main/scala/services/cinemas/common/FlicksFilmPage.scala	12
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/FlicksFilmPages.scala	2
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/FlicksMarket.scala	2
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeClient.scala	2
-surviving-mutants	scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeParser.scala	15
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/KinoheldClient.scala	46
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/KinoprogrammClient.scala	7
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/ListingCompleteness.scala	2
@@ -61,7 +60,7 @@ surviving-mutants	scrapers/src/main/scala/services/cinemas/es/OcineParser.scala	
 surviving-mutants	scrapers/src/main/scala/services/cinemas/es/TaquillaClient.scala	1
 surviving-mutants	scrapers/src/main/scala/services/cinemas/es/TaquillaParser.scala	9
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/AlternatywyClient.scala	2
-surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/AmondoClient.scala	24
+surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/AmondoClient.scala	3
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/ArtKinoKrosnoClient.scala	9
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/Bilety24Client.scala	9
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/Bilety24OrganizerClient.scala	3
@@ -166,7 +165,7 @@ surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/NckfClient.scala	6
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/NoveKinoClient.scala	11
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/NoweHoryzontyClient.scala	11
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/OkfIluzjaClient.scala	9
-surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/PionierClient.scala	14
+surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/PionierClient.scala	6
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/PromKepaClient.scala	12
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/RialtoClient.scala	28
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/SdkClient.scala	9
