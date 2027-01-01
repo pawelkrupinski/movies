@@ -76,11 +76,7 @@ class VistaAuthHarvester(
     }
 
   private def harvest(at: Long): Option[(String, Long)] = {
-    val fresh = for
-      html  <- fetchPage()
-      token <- extractToken(html) if !refusedToken.get().contains(token)
-      exp   <- jwtExpiryMillis(token)
-    yield (token, exp)
+    val fresh = harvested(fetchPage(), refusedToken.get())
     fresh match {
       case Some((_, exp)) =>
         failedUntil.set(Long.MinValue); refusedToken.set(None)
@@ -94,7 +90,7 @@ class VistaAuthHarvester(
   }
 }
 
-object VistaAuthHarvester {
+object VistaAuthHarvester extends Logging {
   private val DefaultRefreshMargin = 2.hours
   /** How long a failed harvest waits before the next: each try is a paid Zyte browser fetch, and the failure on
    *  2026-11-04 was retried by every Odeon chunk that asked for a token — 131 tries in 16 minutes. */
@@ -105,6 +101,15 @@ object VistaAuthHarvester {
   /** Pull `window.initialData.api.authToken` out of the rendered page HTML. */
   def extractToken(html: String): Option[String] =
     TokenRegex.findFirstMatchIn(html).map(_.group(1).nn).filter(_.nonEmpty) // `.nn`: the group is mandatory
+
+  /** The token a fetched page carries, with its `exp` (epoch millis): none without a page, a token and a readable
+   *  `exp`, or when the token is the one ocapi already refused. */
+  def harvested(page: Option[String], refused: Option[String]): Option[(String, Long)] =
+    for
+      html  <- page
+      token <- extractToken(html) if !refused.contains(token)
+      exp   <- jwtExpiryMillis(token)
+    yield (token, exp)
 
   /** The JWT's `exp` claim (seconds) → epoch millis. Base64URL-decodes the payload
    *  segment and reads `exp`; no signature check (we only need the lifetime). */
@@ -126,6 +131,6 @@ object VistaAuthHarvester {
     apiKey.flatMap { key =>
       val client = new ZyteClient(new HttpTelemetry(zyteApi, new OutcomeCounting(meter)), key)
       try Json.parse(client.browserHtmlBody(chain.tokenPageUrl)).as[VistaAuthWire.BrowserHtml].browserHtml
-      catch { case NonFatal(_) => None } // counted by the meter; the harvest's own warning says the page failed
+      catch { case NonFatal(e) => logger.warn(s"${chain.name} token page through Zyte failed: ${e.getMessage}"); None }
     }
 }

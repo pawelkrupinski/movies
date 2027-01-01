@@ -49,7 +49,11 @@ class VistaAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     h.token(); h.token()
     calls shouldBe 1                                   // cached — one harvest for three reads
 
-    nowMs = expMs - 90.minutes.toMillis                // inside the 2h refresh margin
+    nowMs = expMs - 2.hours.toMillis - 1               // a millisecond outside the refresh margin
+    h.token()
+    calls shouldBe 1
+
+    nowMs = expMs - 2.hours.toMillis                   // the margin is inclusive
     h.token() shouldBe defined
     calls shouldBe 2                                   // re-harvested
   }
@@ -143,22 +147,6 @@ class VistaAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     nowMs += VistaAuthHarvester.FailureCooldown.toMillis
     h.token() shouldBe None
     calls shouldBe 3
-  }
-
-  // The refresh margin is inclusive: exactly `margin` before its exp the token is due, a millisecond earlier it is not.
-  "token()" should "re-harvest exactly when the token comes within the refresh margin of its exp" in {
-    var calls = 0
-    var nowMs = 1_000_000_000_000L
-    val expMs = nowMs + 12.hours.toMillis
-    val h = new VistaAuthHarvester(VistaChain.Odeon, fetchPage = () => { calls += 1; Some(s"""x"authToken":"${jwt(expMs / 1000)}"x""") },
-      now = () => nowMs, refreshMargin = 2.hours)
-    h.token()
-    nowMs = expMs - 2.hours.toMillis - 1
-    h.token()
-    calls shouldBe 1
-    nowMs = expMs - 2.hours.toMillis
-    h.token()
-    calls shouldBe 2
   }
 
   // A refusal of a token the harvester does not hold (another chunk's, long replaced, or none held yet) changes nothing.

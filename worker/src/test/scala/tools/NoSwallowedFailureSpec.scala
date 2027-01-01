@@ -174,9 +174,9 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("web/src/main/scala/services/users/UserRepository.scala", "revokeSessions",
       ".recover { case NonFatal(exception) =>") ->
       "None is \"not revoked\", and the caller answers 503 (AuthController.revokeAllSessions)",
-    ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "meteredBrowserHtml",
-      "case NonFatal(e) =>") ->
-      "no token: the failure is metered here, and Odeon then throws for want of a token, which falls back to flicks",
+    ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "zyteFetchPage",
+      "catch { case NonFatal(e) => logger.warn(s\"${chain.name} token page through Zyte failed: ${e.getMessage}\"); None }") ->
+      "no token: the failure is metered by the fetch and warned here, and Odeon then throws for want of a token, which falls back to flicks",
     ("worker/src/main/scala/services/sharecards/ShareCardStore.scala", "deletePath",
       "catch { case _: NoSuchFileException => false; case _: IOException => false }") ->
       "a file that could not be deleted is reported as not deleted, which is what happened",
