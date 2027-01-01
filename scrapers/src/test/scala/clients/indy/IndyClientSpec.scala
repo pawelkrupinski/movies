@@ -205,4 +205,35 @@ class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     an[IllegalArgumentException] should be thrownBy IndyShowingsParser.films(unknown, "https://x", UkRoster("JamJarCinema"), today)
     an[IllegalArgumentException] should be thrownBy IndyShowingsParser.days("""{"data":{"currentSite":null}}""")
   }
+
+  it should "say what the API answered when it is an error or holds no data, and what it lacks" in {
+    val pad     = "x" * 400
+    val error   = the [IllegalArgumentException] thrownBy IndyShowingsParser.days(s"""{"error":"$pad"}""")
+    error.getMessage should startWith ("requirement failed: the Indy API answered with an error: {\"error\":\"xxx")
+    error.getMessage.length shouldBe "requirement failed: the Indy API answered with an error: ".length + 300
+    val noData  = the [IllegalArgumentException] thrownBy IndyShowingsParser.days(s"""{"pad":"$pad"}""")
+    noData.getMessage should startWith ("the Indy API answered no data: {\"pad\":\"xxx")
+    noData.getMessage.length shouldBe "the Indy API answered no data: ".length + 300
+    (the [IllegalArgumentException] thrownBy IndyShowingsParser.days("""{"data":{}}""")).getMessage shouldBe "requirement failed: no 'datesWithShowing' in the Indy answer — the API changed"
+    (the [IllegalArgumentException] thrownBy IndyShowingsParser.films("""{"data":"none"}""", "https://x", UkRoster("JamJarCinema"), today)).getMessage shouldBe "the Indy API answered no day fields"
+    def showing(film: String) = s"""{"data":{"d0":{"data":[{"id":"9","time":"2026-12-04T18:00:00Z","published":true,"screen":{"name":"Screen 1"},"showingBadges":[]$film}]}}}"""
+    (the [IllegalArgumentException] thrownBy IndyShowingsParser.films(showing(""), "https://x", UkRoster("JamJarCinema"), today)).getMessage shouldBe "a showing holds no movie"
+    (the [IllegalArgumentException] thrownBy IndyShowingsParser.films(showing(""","movie":{"name":"Film"}"""), "https://x", UkRoster("JamJarCinema"), today)).getMessage shouldBe "a film holds no id"
+  }
+
+  it should "join the day aliases of its query with a space, inside braces" in {
+    IndyShowingsParser.showingsQuery(Seq(LocalDate.of(2026, 12, 4), LocalDate.of(2026, 12, 5))) shouldBe
+      s"""{ d0: showingsForDate(date: "2026-12-04") { data { ${IndyShowingsParser.ShowingFields} } } d1: showingsForDate(date: "2026-12-05") { data { ${IndyShowingsParser.ShowingFields} } } }"""
+  }
+
+  it should "read a nameless film as an empty title, a zero runtime as none and a tmdbId only when it is all digits" in {
+    def film(fields: String) = IndyShowingsParser.films(
+      s"""{"data":{"d0":{"data":[{"id":"9","time":"2026-12-04T18:00:00Z","published":true,"screen":{"name":"Screen 1"},"showingBadges":[],"movie":{"id":"1"$fields}}]}}}""",
+      "https://x", UkRoster("JamJarCinema"), today).head
+    film("").movie.title shouldBe ""
+    film(""","name":"Film","duration":0""").movie.runtimeMinutes shouldBe None
+    film(""","name":"Film","duration":1""").movie.runtimeMinutes shouldBe Some(1)
+    film(""","name":"Film","tmdbId":"123"""").externalIds shouldBe Map(CatalogueSources.Indy -> "123")
+    film(""","name":"Film","tmdbId":"12a"""").externalIds shouldBe empty
+  }
 }

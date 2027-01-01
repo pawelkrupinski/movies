@@ -87,4 +87,45 @@ class ArtesieteClientSpec extends AnyFlatSpec with Matchers with OptionValues wi
     an[IllegalStateException] should be thrownBy ArtesieteParser.films("<html>mantenimiento</html>", "https://x.artesiete.es", LaTorre)
     ArtesieteParser.films("<div :fullsessionsinfo='[]'></div>", "https://x.artesiete.es", LaTorre) shouldBe empty
   }
+
+  // ── The page's sessions prop read session by session, from a small page of the recorded prop's shape ──
+
+  private def page(sessions: String) = s"""<div :fullsessionsinfo='[$sessions]'></div>"""
+  private def session(fields: String) = s"""{"ID_Espectaculo":"1","Titulo":"Film","HoraReal":"2026-10-12 17:00:00"$fields}"""
+  private def filmsOf(sessions: String*) = ArtesieteParser.films(page(sessions.mkString(",")), "https://x.artesiete.es", LaTorre)
+
+  "films" should "say what the page was when it carries no sessions prop, and which film has no title" in {
+    val noProp = the [IllegalStateException] thrownBy ArtesieteParser.films("<html>" + "x" * 300, "https://x.artesiete.es", LaTorre)
+    noProp.getMessage shouldBe "Artesiete page carries no sessions: <html>" + "x" * 194
+    val untitled = the [IllegalStateException] thrownBy filmsOf("""{"ID_Espectaculo":"7","HoraReal":"2026-10-12 17:00:00"}""")
+    untitled.getMessage shouldBe "Artesiete film 7 has no title"
+  }
+
+  it should "leave out a session the web hides, and keep one that does not say" in {
+    val shown = filmsOf(
+      """{"ID_Espectaculo":"1","Titulo":"Visible","VisibleEnWeb":"1","HoraReal":"2026-10-12 17:00:00"}""",
+      """{"ID_Espectaculo":"2","Titulo":"Hidden","VisibleEnWeb":"0","HoraReal":"2026-10-12 17:00:00"}""",
+      """{"ID_Espectaculo":"3","Titulo":"Silent","HoraReal":"2026-10-12 17:00:00"}""")
+    shown.map(_.movie.title) shouldBe Seq("Silent", "Visible")
+  }
+
+  it should "unescape the prop as an attribute value: a reference without its semicolon stays" in {
+    filmsOf("""{"ID_Espectaculo":"1","Titulo":"a&copy=b","HoraReal":"2026-10-12 17:00:00"}""").map(_.movie.title) shouldBe Seq("a&copy=b")
+  }
+
+  it should "read a runtime only when it is positive, a session without a format as no format and a room-less session first" in {
+    filmsOf(session(""","Duracion":"0"""")).head.movie.runtimeMinutes shouldBe None
+    filmsOf(session(""","Duracion":"1"""")).head.movie.runtimeMinutes shouldBe Some(1)
+    filmsOf(session("")).head.showtimes.map(_.format) shouldBe Seq(Nil)
+    filmsOf(session(""","NombreSala":"B""""), session(""","NombreSala":"A""""), session("")).head.showtimes.map(_.room) shouldBe Seq(None, Some("A"), Some("B"))
+  }
+
+  it should "link the film page with its title percent-encoded and its inverted marks dropped" in {
+    filmsOf("""{"ID_Espectaculo":"5","Titulo":"¿Qué? hora","HoraReal":"2026-10-12 17:00:00"}""").head.filmUrl shouldBe Some("https://x.artesiete.es/FilmPage/5/Qu%C3%A9%20hora")
+  }
+
+  "formatTokens" should "read VOSE from the word itself as from SUB" in {
+    ArtesieteParser.formatTokens("Digital VOSE") shouldBe List("VOSE")
+    ArtesieteParser.formatTokens("Digital SUB") shouldBe List("VOSE")
+  }
 }

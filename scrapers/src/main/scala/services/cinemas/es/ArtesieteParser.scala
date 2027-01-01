@@ -85,7 +85,7 @@ object ArtesieteParser {
         pase  <- s.idPase
         if s.ventaRemota.contains("1")
       yield s"$baseUrl/Session/$venue/$venue/$film/${segment(name)}/$pase"
-      Showtime(start, booking, s.nombreSala, formatTokens(s.nombreFormato.getOrElse("")))
+      Showtime(start, booking, s.nombreSala, s.nombreFormato.map(formatTokens).getOrElse(Nil))
     }
 
   /** A title as the page's own links spell it in a path: "¿" and "?" dropped,

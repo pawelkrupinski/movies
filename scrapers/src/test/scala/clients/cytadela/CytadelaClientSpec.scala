@@ -1,7 +1,7 @@
 package clients.cytadela
 
 import org.scalatest.matchers.should.Matchers
-import clients.tools.FakeHttpFetch
+import clients.tools.{ConstantHttpFetch, FakeHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{KinoCytadela, Showtime}
 import services.cinemas.UnreadLedger.unreadLedger
@@ -54,5 +54,41 @@ class CytadelaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.t
       s should not include "sprawdź dojazd"
       s should not include "W programie:"
     }
+  }
+
+  // ── A row's facts in the shapes the venue writes them, from a small listing of the captured markup ──
+
+  private def listing(rows: String*) =
+    new CytadelaClient(new ConstantHttpFetch(s"""<html><body><time class="repertoire-list__title" datetime="2026-06-21"></time>${rows.mkString}</body></html>""")).fetch()
+
+  private def row(slug: String, time: String, spans: String*) =
+    s"""<div class="repertoire-item"><h2 class="repertoire-item__content__title"><a href="/kino-film/$slug">$slug</a></h2>$time${
+      spans.map(x => s"""<span class="text-with-sections-movies__item__content-text">$x</span>""").mkString}</div>"""
+
+  it should "read the year, director and runtime whether or not the label is followed by a space" in {
+    val spaced = listing(row("a", """<time class="repertoire-item__time" datetime="15:00"></time>""", "Rok produkcji: 2024", "Reżyseria: Jan Kowalski, Anna Nowak", "Czas: 90 min")).head
+    val tight  = listing(row("b", """<time class="repertoire-item__time" datetime="15:00"></time>""", "Rok produkcji:2023", "Reżyseria:Jan Kowalski", "Czas:95min")).head
+    (spaced.movie.releaseYear, spaced.director, spaced.movie.runtimeMinutes) shouldBe (Some(2024), Seq("Jan Kowalski", "Anna Nowak"), Some(90))
+    (tight.movie.releaseYear, tight.director, tight.movie.runtimeMinutes) shouldBe (Some(2023), Seq("Jan Kowalski"), Some(95))
+  }
+
+  it should "read a showtime from the time's datetime, or from its text when it has no datetime" in {
+    val shown = listing(
+      row("a", """<time class="repertoire-item__time" datetime="15:00">wieczorem</time>"""),
+      row("b", """<time class="repertoire-item__time">16:30</time>""")).flatMap(_.showtimes).map(_.dateTime)
+    shown should contain theSameElementsAs Seq(LocalDateTime.of(2026, 6, 21, 15, 0), LocalDateTime.of(2026, 6, 21, 16, 30))
+  }
+
+  private def synopsisOf(body: String) =
+    new CytadelaClient(new ConstantHttpFetch(s"""<div class="article-info__text description">$body</div>""")).fetchFilmDetail("https://muzhp.pl/kino-film/x").flatMap(_.synopsis)
+
+  it should "keep a synopsis of 21 characters, cut at the footer, and drop one of 20" in {
+    synopsisOf("a" * 20) shouldBe None
+    synopsisOf("a" * 21) shouldBe Some("a" * 21)
+    synopsisOf("a" * 30 + " ♦ Bilety: 20 zł") shouldBe Some("a" * 30)
+  }
+
+  it should "name its detail group" in {
+    client.detailGroup shouldBe "cytadela"
   }
 }

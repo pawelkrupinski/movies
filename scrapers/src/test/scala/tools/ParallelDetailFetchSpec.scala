@@ -31,7 +31,7 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
     result shouldBe Map("a" -> "A", "b" -> "B", "c" -> "C")
   }
 
-  it should "return an empty map for empty URLs without creating an EC" in {
+  it should "return an empty map for empty URLs without fetching" in {
     val result = ParallelDetailFetch("test-empty", Seq.empty[String], 5.seconds) { _ =>
       fail("should not be called")
     }
@@ -52,9 +52,15 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "interrupt a fetch that never answers, on the real clock" in {
-    val never = new CountDownLatch(1)
-    try ParallelDetailFetch("test-hung", Seq("hung"), 200.millis) { url => never.await(); url } shouldBe empty
+    val never       = new CountDownLatch(1)
+    val interrupted = new CountDownLatch(1)
+    try ParallelDetailFetch("test-hung", Seq("hung"), 200.millis) { url =>
+      try never.await()
+      catch { case _: InterruptedException => interrupted.countDown() }
+      url
+    } shouldBe empty
     finally never.countDown()
+    interrupted.await(5, java.util.concurrent.TimeUnit.SECONDS) shouldBe true
   }
 
   it should "time each fetch from its own start, not the batch's (a queued fetch is not charged for the wait)" in {

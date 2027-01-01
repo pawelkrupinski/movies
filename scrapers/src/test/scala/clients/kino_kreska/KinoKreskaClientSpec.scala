@@ -2,7 +2,7 @@ package clients.kino_kreska
 
 import models.KinoKreska
 import org.scalatest.OptionValues
-import clients.tools.{ConstantHttpFetch, FailingHttpFetch, FakeHttpFetch}
+import clients.tools.{AskedHttpFetch, ConstantHttpFetch, FailingHttpFetch, FakeHttpFetch}
 import tools.{HttpFetch, RefusedRedirectException, UnexpectedBodyException}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
@@ -28,6 +28,10 @@ class KinoKreskaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   it should "produce non-empty titles for every film" in {
     all(movies.map(_.movie.title)) should not be empty
+  }
+
+  it should "link a film to its event page" in {
+    movies.find(_.movie.title == "Klasyki SFR vol.3").value.filmUrl shouldBe Some("https://www.sfr.pl/wydarzenie/570/klasyki-sfr-vol3")
   }
 
   it should "give every film at least one showtime" in {
@@ -127,5 +131,54 @@ class KinoKreskaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       URI.create("http://127.0.0.1/heroapp/terms/rest/load"), "127.0.0.1 is a local address"))
     val thrown = the [RefusedRedirectException] thrownBy fetchThrough(redirectedHome)
     thrown.getMessage should include ("127.0.0.1")
+  }
+
+  // ── Edges of the listing tiles and the event page, each a small fragment of the captured markup ──
+
+  private def tile(link: String, button: String) =
+    s"""<li class="ajax-loading-items-manager__item"><div class="std-horizontal-tile__time"><div>12:00</div><div>2026-06-21</div></div>$link$button</li>"""
+
+  it should "keep no film page and no booking link for a tile whose anchors carry no href" in {
+    val listed = KinoKreskaClient.parse(tile("""<a class="std-link std-link--hudge">Klasyki SFR</a>""", """<a class="std-button">Kup bilet</a>"""), KinoKreska)
+    listed.map(_.filmUrl) shouldBe Seq(None)
+    listed.flatMap(_.showtimes).map(_.bookingUrl) shouldBe Seq(None)
+  }
+
+  it should "post the listing as a form and name its detail group" in {
+    val asked = new AskedHttpFetch("kino-kreska", postRecord = (_, _, contentType) => Some(contentType))
+    new KinoKreskaClient(asked, KinoKreska).fetch() should not be empty
+    asked.asked.toArray.toSeq shouldBe Seq("application/x-www-form-urlencoded")
+    client.detailGroup shouldBe "kino-kreska"
+  }
+
+  it should "say how many events the envelope counted when it lists none of them" in {
+    val thrown = the [UnexpectedBodyException] thrownBy fetchThrough(new ConstantHttpFetch("""{"status":0,"items":"","allItemsAmount":5}"""))
+    thrown.getMessage should include ("no items for Some(5) events")
+  }
+
+  it should "say what the envelope was when it is not the listing's" in {
+    val thrown = the [UnexpectedBodyException] thrownBy fetchThrough(new ConstantHttpFetch("""{"status":1,"items":"x"}"""))
+    thrown.getMessage should include ("not the listing envelope (status Some(1), items true)")
+    val missing = the [UnexpectedBodyException] thrownBy fetchThrough(new ConstantHttpFetch("""{"status":0}"""))
+    missing.getMessage should include ("not the listing envelope (status Some(0), items false)")
+  }
+
+  private def synopsisOf(body: String) =
+    new KinoKreskaClient(new ConstantHttpFetch(s"""<html><body><div class="std-text">$body</div></body></html>"""), KinoKreska)
+      .fetchFilmDetail(s"${KinoKreskaClient.BaseUrl}/wydarzenie/1/x").value
+
+  it should "keep a synopsis of 21 characters and drop one of 20" in {
+    synopsisOf("<p>" + "a" * 20 + "</p>").synopsis shouldBe None
+    synopsisOf("<p>" + "a" * 21 + "</p>").synopsis shouldBe Some("a" * 21)
+  }
+
+  it should "join a synopsis's paragraphs with a blank line and leave out the trailer's caption" in {
+    synopsisOf("<p>First paragraph of it.</p><p>ZOBACZ ZWIASTUN</p><p>Second paragraph of it.</p>").synopsis shouldBe
+      Some("First paragraph of it.\n\nSecond paragraph of it.")
+  }
+
+  it should "mark subtitles only on a language line that names them" in {
+    synopsisOf("<p>Język: polski</p><p>A long enough synopsis line.</p>").format shouldBe empty
+    synopsisOf("<p>Język: polski, napisy angielskie</p><p>A long enough synopsis line.</p>").format shouldBe List("NAP")
   }
 }

@@ -108,14 +108,13 @@ object KinoBajkaBlonieClient {
     Option(page.selectFirst("h1")).map(_.text.trim).filter(_.nonEmpty).map { rawTitle =>
       val facts    = page.select("ul.film-meta-list .film-meta-list__text").asScala.toSeq.map(_.text.trim).filter(_.nonEmpty)
       val runtimeAt = facts.indexWhere(f => ScrapeRuntime.hoursMinutesRuntime(f).isDefined)
-      // The age slot follows the runtime: "Od lat: 12", or "Bez ograniczeń" (no rating).
-      val ageAt     = if runtimeAt < 0 then -1 else runtimeAt + 1
+      // After the runtime: the age slot ("Od lat: 12", or "Bez ograniczeń": no rating), then the countries and the ticket price.
+      val afterRuntime = if runtimeAt < 0 then Seq.empty else facts.drop(runtimeAt + 1)
       val format    = facts.headOption.map(FormatTags.formatTokensIn).getOrElse(Nil)
       // Before the runtime: the version badge, then the genres ("Dramat / Obyczajowy").
-      val genres    = (if runtimeAt < 0 then Seq.empty else facts.take(runtimeAt).drop(1))
+      val genres    = facts.take(runtimeAt).drop(1)
                         .flatMap(_.split("/")).map(_.trim).filter(_.nonEmpty)
-      // After the age rating: the countries, then the ticket price.
-      val countries = (if ageAt < 0 then Seq.empty else facts.drop(ageAt + 1))
+      val countries = afterRuntime.drop(1)
                         .filterNot(_.startsWith("Bilety"))
                         .flatMap(_.split("[,/]")).map(_.trim).filter(_.nonEmpty)
       val title     = ScraperParse.sentenceCase(rawTitle)
@@ -133,7 +132,7 @@ object KinoBajkaBlonieClient {
         synopsis    = Option(page.selectFirst("div.prose")).map(_.text.trim).filter(_.nonEmpty),
         showtimes   = dateTimes.map(Showtime(_, None, format = format)),
         trailerUrl  = trailerOf(page),
-        ageRating   = facts.lift(ageAt).flatMap(AgeRating.polishMinimumAge)
+        ageRating   = afterRuntime.headOption.flatMap(AgeRating.polishMinimumAge)
       )
     }
 

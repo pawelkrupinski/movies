@@ -88,4 +88,14 @@ class HostScrapeStatsSpec extends AnyFlatSpec with Matchers {
     stats.record("h", "village", 1000)
     stats.deadlineFor("h", "village") shouldBe 11.seconds // 2 × the host's median of {10s, 1s}
   }
+
+  "HostScrapeStats' settings" should "refuse each out-of-range one naming it, and accept its boundary" in {
+    def refused(build: => HostScrapeStats) = (the [IllegalArgumentException] thrownBy build).getMessage
+    refused(new HostScrapeStats(window = 0)) shouldBe "requirement failed: window must be ≥ 1, was 0"
+    refused(new HostScrapeStats(venueWindow = 0)) shouldBe "requirement failed: venueWindow must be ≥ 1, was 0"
+    refused(new HostScrapeStats(minSamples = 0)) shouldBe "requirement failed: minSamples must be ≥ 1, was 0"
+    refused(new HostScrapeStats(multiplier = 0.0)) shouldBe "requirement failed: multiplier must be > 0, was 0.0"
+    refused(new HostScrapeStats(floor = 2.seconds, ceiling = 1.second)) shouldBe "requirement failed: floor (2 seconds) must be ≤ ceiling (1 second)"
+    noException should be thrownBy new HostScrapeStats(window = 1, venueWindow = 1, minSamples = 1, multiplier = 0.1, floor = 1.second, ceiling = 1.second)
+  }
 }

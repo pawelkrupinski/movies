@@ -96,4 +96,56 @@ class KinoBajkaBlonieClientSpec extends AnyFlatSpec with Matchers with OptionVal
     an[IllegalStateException] should be thrownBy
       new KinoBajkaBlonieClient(withAjax("""{"success":false}"""), KinoBajkaBlonie, today).fetch()
   }
+
+  // ── The film page's facts by their place around the runtime, the trailer's two attributes, the failing answer ──
+
+  private def pageOf(facts: Seq[String], extra: String) =
+    org.jsoup.Jsoup.parse(s"""<h1>Film</h1><ul class="film-meta-list">${facts.map(f => s"""<li><span class="film-meta-list__text">$f</span></li>""").mkString}</ul>$extra""")
+
+  private def filmOf(facts: Seq[String], extra: String = "") =
+    KinoBajkaBlonieClient.parseFilm(pageOf(facts, extra), "https://kino.blonie.pl/film/x/", Seq(LocalDateTime.of(2026, 9, 28, 15, 0)), KinoBajkaBlonie).value
+
+  it should "read the age and the countries after a runtime that is the page's first fact" in {
+    val film = filmOf(Seq("1 godz. 50 min.", "Od lat: 12", "USA, Kanada"))
+    film.movie.runtimeMinutes shouldBe Some(110)
+    film.ageRating shouldBe Some("12+")
+    film.movie.countries shouldBe Seq("USA", "Kanada")
+    film.movie.genres shouldBe empty
+  }
+
+  it should "read no age, countries or genres from a page that states no runtime" in {
+    val film = filmOf(Seq("Dubbing", "Dramat / Obyczajowy", "Od lat: 12", "USA"))
+    film.movie.runtimeMinutes shouldBe None
+    film.ageRating shouldBe None
+    film.movie.countries shouldBe empty
+    film.movie.genres shouldBe empty
+  }
+
+  it should "find the trailer in an iframe's src as well as in a data-src" in {
+    val embed = "https://www.youtube-nocookie.com/embed/S_p80uNV8VI?rel=0"
+    filmOf(Seq("Dubbing"), s"""<iframe src="$embed"></iframe>""").trailerUrl shouldBe filmOf(Seq("Dubbing"), s"""<iframe data-src="$embed"></iframe>""").trailerUrl
+    filmOf(Seq("Dubbing"), s"""<iframe src="$embed"></iframe>""").trailerUrl shouldBe defined
+  }
+
+  it should "say what the film-dates answer was when it carries no data.html" in {
+    val thrown = the [IllegalStateException] thrownBy KinoBajkaBlonieClient.showtimesOf("""{"success":false,"pad":"""" + "x" * 300 + """"}""")
+    thrown.getMessage should startWith ("film-dates answer carries no data.html: {\"success\":false")
+    thrown.getMessage.length shouldBe "film-dates answer carries no data.html: ".length + 200
+  }
+
+  it should "read the film pages and their dates on threads named after the listing" in {
+    val recorded = new FakeHttpFetch("kino-bajka-blonie")
+    val threads  = new java.util.concurrent.ConcurrentHashMap[String, String]()
+    val http = new ScriptedByMethodHttpFetch(
+      url => { threads.put(url, Thread.currentThread.getName); recorded.get(url) },
+      (url, body) => { threads.put(body, Thread.currentThread.getName); recorded.post(url, body, "application/x-www-form-urlencoded") })
+    new KinoBajkaBlonieClient(http, KinoBajkaBlonie, today).fetch()
+    import scala.jdk.CollectionConverters.*
+    val (dates, pages) = threads.asScala.toSeq.partition(_._1.startsWith("action="))
+    val filmPages      = pages.collect { case (url, thread) if url.contains("/film/") => thread }
+    filmPages should not be empty
+    all(filmPages) should startWith ("kino-blonie-fetch-")
+    dates should not be empty
+    all(dates.map(_._2)) should startWith ("kino-blonie-dates-fetch-")
+  }
 }

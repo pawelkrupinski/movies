@@ -54,6 +54,8 @@ class WtwCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues w
     avengers.movie.runtimeMinutes shouldBe Some(151)
     avengers.ageRating shouldBe Some("12A")
     avengers.cast should contain ("Robert Downey Jr.")
+    avengers.cast.size should be > 1
+    all(avengers.cast) should not include ","
     avengers.filmUrl.value should startWith (s"$site/film/")
     avengers.synopsis should not be empty
     avengers.posterUrl.value should startWith ("http")

@@ -158,6 +158,20 @@ class VistaAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     h.token() shouldBe Some(token)
   }
 
+  it should "ignore the refusal of a token other than the one it holds" in {
+    var nowMs  = 1_000_000_000_000L
+    val expMs  = nowMs + 12.hours.toMillis
+    val held   = jwt(expMs / 1000)
+    val other  = jwt(expMs / 1000 + 5)
+    val tokens = Iterator(held, other)
+    val h = new VistaAuthHarvester(VistaChain.Odeon, fetchPage = () => Some(s"""x"authToken":"${tokens.next()}"x"""),
+      now = () => nowMs, refreshMargin = 2.hours)
+    h.token() shouldBe Some(held)
+    h.refused(other)                                   // cached, but another token
+    nowMs = expMs - 90.minutes.toMillis
+    h.token() shouldBe Some(other)
+  }
+
   // The token harvest is a paid Zyte request like any other, and was the one Zyte
   // call the paid-egress counter could not see. Its answer's shape is the one a real extract returned for
   // www.odeon.co.uk (2026-01-01: url, statusCode, browserHtml -- 757 KB with a live JWT, so a short page stands in).

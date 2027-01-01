@@ -3,7 +3,6 @@ package tools
 import java.util.concurrent.{Callable, ExecutorService, ExecutionException, TimeUnit, TimeoutException, Future as JavaFuture}
 
 import scala.concurrent.duration.*
-import scala.jdk.CollectionConverters.*
 
 import play.api.Logging
 
@@ -18,7 +17,7 @@ import play.api.Logging
  *  Adds:
  *    - DEBUG log at the start with batch size
  *    - A PER-FETCH timeout: a fetch that overruns loses only its own key
- *    - WARN log naming how many of the batch timed out, and which URLs
+ *    - WARN log naming each URL that timed out
  *    - DEBUG log on success with elapsed time */
 object ParallelDetailFetch extends Logging {
 
@@ -68,44 +67,40 @@ object ParallelDetailFetch extends Logging {
 
   /** [[keyed]] on `batch`'s clock. */
   private[tools] def timed[K, T](batch: Batch, keys: Seq[K])(urlOf: K => String)(fetch: String => T): Map[K, T] = {
-    val distinct = keys.distinct
-    if distinct.isEmpty then Map.empty else drain(batch, distinct)(urlOf)(fetch)
+    drain(batch, keys.distinct)(urlOf)(fetch)
   }
 
   private def drain[K, T](batch: Batch, distinct: Seq[K])(urlOf: K => String)(fetch: String => T): Map[K, T] = {
-    val Batch(label, timeout, maxConcurrent, clock) = batch
+    val Batch(label, _, maxConcurrent, clock) = batch
     logger.debug(s"$label: fetching ${distinct.size} detail pages (≤$maxConcurrent at once)")
     // The fetch itself runs on a second, uncapped virtual thread so the capped
     // slot can time it out and move on; an overrunning fetch is interrupted and
     // its (daemon) thread abandoned.
     val fetchThreads = DaemonExecutors.virtualThreadExecutor(s"$label-fetch")
     val t0 = clock.nowMillis()
-    val timedOut = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
     try {
       // Every fetch is bounded by `timeout` from its own start, so the batch
       // settles within ceil(n / maxConcurrent) × timeout — no batch deadline needed.
-      val result = BoundedParallel.map(label, distinct, maxConcurrent)(key => boundedFetch(key, urlOf(key), batch, fetchThreads, timedOut)(fetch)).flatten.toMap
-      report(label, result.size, distinct.size, timeout, clock.nowMillis() - t0, timedOut.asScala.toSeq)
+      val result = BoundedParallel.map(label, distinct, maxConcurrent)(key => boundedFetch(key, urlOf(key), batch, fetchThreads)(fetch)).flatten.toMap
+      logger.debug(s"$label: fetched ${result.size} of ${distinct.size} detail pages in ${clock.nowMillis() - t0}ms")
       result
     } finally fetchThreads.shutdown()
   }
 
   /** One fetch on its own thread, within `timeout` of ITS start (not the batch's); an overrun is cancelled and its
-   *  `url` recorded in `timedOut`, its key absent from the answer. */
-  private def boundedFetch[K, T](key: K, url: String, batch: Batch, fetchThreads: ExecutorService,
-                                 timedOut: java.util.Set[String])(fetch: String => T): Option[(K, T)] = {
+   *  key absent from the answer. */
+  private def boundedFetch[K, T](key: K, url: String, batch: Batch, fetchThreads: ExecutorService)(fetch: String => T): Option[(K, T)] = {
     val clock    = batch.clock
     val deadline = clock.nowMillis() + batch.timeout.toMillis
     val attempt  = fetchThreads.submit((() => fetch(url)): Callable[T])
-    val answered = clock.await(attempt, deadline).map(key -> _)
-    if answered.isEmpty then { attempt.cancel(true); val _ = timedOut.add(url) }
-    answered
+    clock.await(attempt, deadline) match {
+      case Some(answer) => Some(key -> answer)
+      case None =>
+        val _ = attempt.cancel(true)
+        logger.warn(s"${batch.label}: $url timed out after ${batch.timeout}")
+        None
+    }
   }
-
-  private def report(label: String, fetched: Int, asked: Int, timeout: FiniteDuration, elapsedMillis: Long,
-                     timedOut: Seq[String]): Unit =
-    if timedOut.isEmpty then logger.debug(s"$label: fetched $fetched detail pages in ${elapsedMillis}ms")
-    else logger.warn(s"$label: ${timedOut.size}/$asked detail pages timed out after $timeout (${elapsedMillis}ms total): ${timedOut.mkString(", ")}")
 }
 
 /** Where [[ParallelDetailFetch]] reads the time and waits out a fetch's budget.

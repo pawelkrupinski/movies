@@ -55,7 +55,7 @@ class CytadelaClient(http: HttpFetch
         movie     = Movie(title = primary.title, runtimeMinutes = primary.runtime, releaseYear = primary.year, genres = primary.genres),
         cinema    = cinema,
         posterUrl = primary.poster,
-        filmUrl   = if slug.nonEmpty then Some(s"$BaseUrl/kino-film/$slug") else None,
+        filmUrl   = Some(s"$BaseUrl/kino-film/$slug"),
         director  = primary.director,
         showtimes = showtimes
       )
@@ -93,7 +93,7 @@ class CytadelaClient(http: HttpFetch
                      .map(tools.TextNormalization.titleCaseIfAllLower)
       val spans  = item.select("span.text-with-sections-movies__item__content-text").asScala.toSeq.map(_.text.trim)
       val year   = spans.flatMap(x => """(?i)rok produkcji:\s*(\d{4})""".r.findFirstMatchIn(x).map(_.group(1).nn.toInt)).headOption // `.nn`: the group is mandatory
-      val director = spans.flatMap(x => """(?i)reżyseria:\s*(.+)$""".r.findFirstMatchIn(x).map(_.group(1).nn.trim)).headOption // `.nn`: the group is mandatory
+      val director = spans.flatMap(x => """(?i)reżyseria:(.+)""".r.findFirstMatchIn(x).map(_.group(1).nn.trim)).headOption // `.nn`: the group is mandatory
                      .toSeq.flatMap(ScraperParse.commaItems)
       val runtime = spans.flatMap(x => """(?i)czas:\s*(\d+)\s*min""".r.findFirstMatchIn(x).map(_.group(1).nn.toInt)).headOption // `.nn`: the group is mandatory
       val booking = Option(item.selectFirst("a.repertoire-item__container__button--dark[href]")).map(_.attr("href")).filter(_.nonEmpty)

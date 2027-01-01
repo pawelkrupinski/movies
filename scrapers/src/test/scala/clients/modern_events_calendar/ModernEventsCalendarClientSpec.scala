@@ -150,6 +150,7 @@ class ModernEventsCalendarClientSpec extends AnyFlatSpec with Matchers with Opti
   it should "read the director and the production off each label the venue writes them under" in {
     detailOf("<p>Reżyseria: Ann Lee, Bo Ray</p>").director shouldBe Seq("Ann Lee", "Bo Ray")
     detailOf("<p>Reżyser: Cy Dee</p>").director shouldBe Seq("Cy Dee")
+    detailOf("<p>Reżyseria: Ann Lee / Bo Ray</p>").director shouldBe Seq("Ann Lee", "Bo Ray")
     detailOf("<p>Kraj produkcji: Polska, 2026</p>").countries shouldBe Seq("Polska")
     detailOf("<p>Kraj i rok produkcji: Polska, 2025</p>").releaseYear shouldBe Some(2025)
     detailOf("<p>Produkcja: Belgia, Francja(2026)</p>").countries shouldBe Seq("Belgia", "Francja")
