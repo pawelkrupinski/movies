@@ -287,4 +287,21 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     result.failed shouldBe Some(0)
     attempts.all() should have size 1 // the one film OMDb answered "not found" for; the rest untouched
   }
+
+  // The walk is eight wide, so the first eight rows all START before any answer is in. A row past the eighth starts only once
+  // a worker has finished -- and with no bulk permit every finished row recorded the spent budget first -- so at least one
+  // row is deferred without being asked, whatever the scheduler does. (Five rows, as above, left that branch to the timing.)
+  "a sweep longer than the walk is wide, with no bulk permit" should "defer the rows that start after the budget was seen spent" in {
+    val repository = new InMemoryMovieRepository(
+      (1 to 20).map(i => (s"F$i", None, MovieRecord(tmdbId = Some(TmdbId(600 + i))))), normalizer = titleNormalizer)
+    val cache = HydratedMovieCache.over(repository)
+    val asked = new java.util.concurrent.atomic.AtomicInteger(0)
+    val omdb = new OMDbClient(
+      http = new ScriptedByUrlHttpFetch(_ => { asked.incrementAndGet(); """{"Response":"False","Error":"Movie not found!"}""" }),
+      apiKey = Some(settings.OmdbApiKey("test-key")), budget = new InMemoryOmdbBudget(limit = 1)) // bulk = floor(1 * 0.6 * 19/24) = 0
+    val result = ImdbSourcesOf.backfill(cache, omdb, clock = _root_.tools.SpecClock.Pinned).refreshAll()
+    asked.get shouldBe 0
+    result.failed shouldBe Some(0)
+    result.message should fullyMatch regex """.* ([1-9]\d*) left for a later sweep \(OMDb budget\)\."""
+  }
 }
