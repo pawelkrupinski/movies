@@ -55,4 +55,23 @@ class CharlieMonroeEnrichEdgesSpec extends AnyFlatSpec with Matchers with Option
     val emptied = noCardPosters.replaceAll("\"image\":\"https:[^\"]*\"", "\"image\":\"\"")
     only(emptied).flatMap(_.posterUrl) shouldBe empty
   }
+
+  it should "read the film pages on threads named charlie-monroe-detail" in {
+    val recorded = new FakeHttpFetch("08-06-2026")
+    val threads  = new java.util.concurrent.ConcurrentHashMap[String, String]()
+    new CharlieMonroeClient(new ScriptedByUrlHttpFetch(url => { threads.put(url, Thread.currentThread.getName); recorded.get(url) })).fetch()
+    import scala.jdk.CollectionConverters.*
+    val pages = threads.asScala.collect { case (url, thread) if url != "https://kinomalta.pl/seanse" => thread }
+    pages should not be empty
+    all(pages) should startWith ("charlie-monroe-detail-fetch-")
+  }
+
+  "CharlieMonroeClient's film-page blocks" should "be read whatever more their label and value classes carry" in {
+    val client = new CharlieMonroeClient(new FakeHttpFetch("08-06-2026"))
+    val page   = FixtureFile.read("test/resources/fixtures/08-06-2026/kinomalta.pl/movies/prosta-historia")
+    val wider  = page.replace("meta label\">", "meta label wide\">").replace("meta value\">", "meta value wide\">")
+    client.parseCountries(wider) shouldBe client.parseCountries(page)
+    client.parseDirector(wider) shouldBe Seq("David Lynch")
+    client.parseCountries(wider) should not be empty
+  }
 }

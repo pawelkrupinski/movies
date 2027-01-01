@@ -77,6 +77,9 @@ class KinoFenomenClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     KinoFenomenClient.parseYear("Mikey i Nicky (1976) (2D/oryginalny)") shouldBe Some(1976)
     // A bare title with no pipe metadata and no paren-year yields None.
     KinoFenomenClient.parseYear("Orły Republiki (2D/napisy)") shouldBe None
+    // The segments after the first are read as one line, a space between them: a year never fuses with the next segment's digits.
+    KinoFenomenClient.parseYear("Film|Polska 2024|3D") shouldBe Some(2024)
+    KinoFenomenClient.parseYear("Film|Polska 202|4 3D") shouldBe None
   }
 
   it should "surface a (YYYY) paren year from the listing title, never a listing director" in {

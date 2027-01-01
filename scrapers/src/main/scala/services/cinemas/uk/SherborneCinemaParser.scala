@@ -33,7 +33,7 @@ object SherborneCinemaParser {
 
   /** The programme's films with every showing from `today` on, each with what the film-info page offers. */
   def films(programme: String, filmInfo: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val doc = Jsoup.parse(programme, "https://www.sherbornecinema.co.uk/programme")
+    val doc = Jsoup.parse(programme)
     require(Option(doc.selectFirst("div.alphapanel")).isDefined, "the Sherborne's programme has no panels — the site changed")
     val infos = infoByTitle(Jsoup.parse(filmInfo))
     val slots = doc.select("div.alphapanel").asScala.toSeq.flatMap(panel => dayOf(panel, today).toSeq.flatMap(slotsOf(panel, _)))
@@ -53,7 +53,7 @@ object SherborneCinemaParser {
     Billing.findFirstMatchIn(text).flatMap { m =>
       ScrapeClock.meridiemClockIn(m.group(4).nn).map { time => // `.nn`: the group is mandatory
         val raw = m.group(1).nn.trim // `.nn`: the group is mandatory
-        Slot(ScraperParse.sentenceCase(raw), raw, AgeRating.normalize(m.group(2).nn).getOrElse(m.group(2).nn), Option(m.group(3)).filter(_.forall(_.isDigit)).map(_.toInt).filter(_ > 0), // `.nn`: the groups read here are mandatory
+        Slot(ScraperParse.sentenceCase(raw), raw, AgeRating.normalize(m.group(2).nn).getOrElse(m.group(2).nn), m.group(3).nn.toIntOption.filter(_ > 0), // `.nn`: the groups read here are mandatory
           Option(part.selectFirst("img")).map(_.attr("abs:src")).filter(_.nonEmpty), day.atTime(time),
           part.select("a").asScala.find(_.text.contains("BOOK NOW")).map(_.attr("abs:href")).filter(_.nonEmpty))
       }
@@ -89,6 +89,6 @@ object SherborneCinemaParser {
       synopsis = lines.find(line => !line.matches("""(?i)\d+\s*mins?""") && !line.matches("""^(Director|Writers|Actors):.*""")).map(_.replaceFirst("""\s*BOOK NOW\s*$""", "")).filter(_.nonEmpty),
       director = credit("Director:").flatMap(_.split("""\s+&\s+""").toSeq),
       cast     = credit("Actors:"),
-      trailer  = Trailer.findFirstIn(Option(block.parent).map(_.html).getOrElse("")))
+      trailer  = Option(block.parent).flatMap(parent => Trailer.findFirstIn(parent.html)))
   }
 }

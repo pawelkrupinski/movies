@@ -75,4 +75,15 @@ class SherborneParseEdgesSpec extends AnyFlatSpec with Matchers with OptionValue
     val failure = intercept[IllegalArgumentException](films(programme = "<html><body><p>closed</p></body></html>"))
     failure.getMessage should include("the Sherborne's programme has no panels — the site changed")
   }
+
+  it should "skip a writers line ahead of the synopsis, as it skips a director or an actors line" in {
+    val withWriters = FilmInfo.replace(Hexed, Hexed.replace("<p>", "<p>Writers: Jane Doe, John Roe<br>"))
+    film(films(filmInfo = withWriters), "Hexed").synopsis shouldBe Some("STARTING FRIDAY 11TH DECEMBER")
+  }
+
+  it should "match a film-info page to a listed title by its words, never by its letters run together" in {
+    val hyphenated = FilmInfo.replace("HEXED (PG)", "HEX-ED (PG)")
+    val hexed      = film(films(filmInfo = hyphenated), "Hexed")
+    (hexed.director, hexed.cast, hexed.synopsis) shouldBe ((Nil, Nil, None))
+  }
 }

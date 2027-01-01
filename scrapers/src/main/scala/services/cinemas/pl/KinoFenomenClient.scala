@@ -99,9 +99,7 @@ object KinoFenomenClient {
    *  for a year. None when neither is present. */
   def parseYear(rawTitle: String): Option[Int] = {
     val parts    = rawTitle.split('|')
-    val metaYear = if parts.length > 1 then
-      ScraperParse.yearTokenIn(parts.drop(1).mkString(" "))
-    else None
+    val metaYear = ScraperParse.yearTokenIn(parts.drop(1).mkString(" "))
     metaYear.orElse(ParenYearPat.findFirstMatchIn(rawTitle).map(_.matched.nn.filter(_.isDigit).toInt)) // `.nn`: a match's whole text is never null
   }
 
@@ -137,7 +135,7 @@ object KinoFenomenClient {
     val artistUrl  = artistLink.map(a => BaseUrl + a.attr("href"))
 
     val title = rawTitle.map { t =>
-      val beforePipe = t.split('|').headOption.getOrElse("").trim
+      val beforePipe = t.takeWhile(_ != '|').trim
       FormatPat.replaceFirstIn(beforePipe, "")
     }
 
@@ -176,8 +174,10 @@ object KinoFenomenClient {
     line.split("(?i)(?=występują:)").toSeq.flatMap { seg =>
       val trimmed = seg.trim
       val metaAt  = if HeadMarkerPat.findPrefixMatchOf(trimmed).isDefined then trimmed.indexOf(" / ") else -1
-      if metaAt >= 0 then Seq(trimmed.substring(0, metaAt).trim, trimmed.substring(metaAt + 1).trim)
-      else Seq(trimmed)
+      metaAt match {
+        case -1 => Seq(trimmed)
+        case at => Seq(trimmed.substring(0, at).trim, trimmed.substring(at + 1).trim)
+      }
     }.filter(_.nonEmpty)
 
   /** Parse an `/artist/view/id/<id>` detail page into a [[FilmDetail]]. The
@@ -198,9 +198,9 @@ object KinoFenomenClient {
       .flatMap(splitHead)
     def after(marker: String): Seq[String] =
       lines.find(_.toLowerCase(Locale.ROOT).startsWith(marker)).toSeq
-        .flatMap(line => ScraperParse.commaItems(line.replaceFirst("(?i)^" + marker + ":?\\s*", "")))
+        .flatMap(line => ScraperParse.commaItems(line.drop(marker.length).stripPrefix(":").trim))
     val metaParts = lines.find(_.startsWith("/")).toSeq
-      .flatMap(_.stripPrefix("/").split("/").map(_.trim).filter(_.nonEmpty))
+      .flatMap(_.split("/").map(_.trim).filter(_.nonEmpty))
     val year      = metaParts.flatMap(ScraperParse.yearTokenIn).headOption
     val runtime   = metaParts.flatMap(ScrapeRuntime.runtimeMinutesIn).headOption
     val countries = metaParts.headOption.toSeq.flatMap(ScraperParse.commaItems)
@@ -213,7 +213,7 @@ object KinoFenomenClient {
     val poster    = Option(doc.selectFirst("a.artist-poster img[src]")).map(_.attr("src").trim)
       .filter(_.nonEmpty).map(ScraperParse.onSite(BaseUrl))
     FilmDetail(
-      synopsis       = Some(synopsis).filter(_.length > 20),
+      synopsis       = Some(synopsis).filter(_.nonEmpty),
       cast           = after("występują"),
       director       = after("reżyseria"),
       runtimeMinutes = runtime,

@@ -36,19 +36,13 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val movies = parseHtml(HttpRead.page(http, PageUrl))
-    val urls   = movies.flatMap(_.filmUrl).distinct
-    if urls.isEmpty then movies
-    else {
-      val details = fetchDetails(urls)
-      movies.map(m => withFacts(m, m.filmUrl.flatMap(details.get).getOrElse(DetailFacts.empty)))
-    }
+    val details = fetchDetails(movies.flatMap(_.filmUrl).distinct)
+    movies.map(m => withFacts(m, m.filmUrl.flatMap(details.get).getOrElse(DetailFacts.empty)))
   }
 
-  /** The film page's countries over the listing's, its directors where the listing names none. */
+  /** The film page's countries and directors: the listing names neither. */
   private def withFacts(movie: CinemaMovie, facts: DetailFacts): CinemaMovie =
-    movie.copy(
-      movie    = if facts.countries.isEmpty then movie.movie else movie.movie.copy(countries = facts.countries),
-      director = if movie.director.isEmpty then facts.director else movie.director)
+    movie.copy(movie = movie.movie.copy(countries = facts.countries), director = facts.director)
 
   private def fetchDetails(urls: Seq[String]): Map[String, DetailFacts] =
     ListingPages.readEnrichment("charlie-monroe-detail", urls, identity, timeout = ListingPages.SlowPageTimeout)(fetchDetailFactsFor)
