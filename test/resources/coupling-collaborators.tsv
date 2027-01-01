@@ -2959,6 +2959,7 @@ tools.ExternalService	data
 tools.FailoverAddressResolver	collaborator
 tools.FailoverAddressResolverProvider	collaborator
 tools.FailoverMode	data
+tools.FailureLogging	data
 tools.FailureRun	data
 tools.FailureText	data
 tools.FallbackHttpFetch	collaborator
@@ -3103,6 +3104,7 @@ tools.Slugify	data
 tools.SortedIntSet	data
 tools.Spaces	data
 tools.StampedRows	collaborator
+tools.StatusLogging	data
 tools.StickyShardHttpFetch	collaborator
 tools.Stoppable	collaborator
 tools.Stopwatch	collaborator
