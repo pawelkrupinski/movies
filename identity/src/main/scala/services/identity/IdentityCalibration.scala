@@ -297,7 +297,7 @@ object IdentityCalibration {
     ClasspathResource.json[IdentityCalibration](path)
 
   private[identity] def required(path: String): IdentityCalibration =
-    fromResource(path).getOrElse(throw new IllegalStateException(s"$path is not on the classpath"))
+    ClasspathResource.requiredJson[IdentityCalibration](path)
 
   lazy val resolver: IdentityCalibration   = required(ResolverResourcePath)
   lazy val ratingGate: IdentityCalibration = required(RatingGateResourcePath)

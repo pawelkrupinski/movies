@@ -12,6 +12,10 @@ object ClasspathResource {
   /** The JSON artefact at `path`, if on the classpath. */
   def json[A: Reads](path: String): Option[A] = read(path)(in => Json.parse(in).as[A])
 
+  /** The JSON artefact at `path`, which the build ships: missing, it THROWS (a build error, found at the first use). */
+  def requiredJson[A: Reads](path: String): A =
+    json[A](path).getOrElse(throw new IllegalStateException(s"$path is not on the classpath"))
+
   /** The text file's lines at `path`; none when it is missing. */
   def lines(path: String): Seq[String] = read(path)(in => Source.fromInputStream(in, "UTF-8").getLines().toVector).getOrElse(Nil)
 

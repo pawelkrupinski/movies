@@ -63,6 +63,13 @@ class SmallValuesSpec extends AnyFlatSpec with Matchers {
     ClasspathResource.rows(Iterator("  a\tb  ", "", "   ", "# note", "c")).toSeq shouldBe Seq("a\tb", "c")
   }
 
+  "a build artefact the classpath lacks" should "fail at its first use, naming its path" in {
+    the[IllegalStateException] thrownBy ClasspathResource.requiredJson[Map[String, Int]]("no-such-artefact.json") should have message
+      "no-such-artefact.json is not on the classpath"
+    the[IllegalStateException] thrownBy ClasspathResource.stamp("no-such-stamp") should have message
+      "services/identity/no-such-stamp-version.txt is not on the classpath: the build generates it (build.sbt)"
+  }
+
   "a poster answer" should "read nothing as given up and every answer as fresh unless it says otherwise" in {
     PosterAnswers.Silent.unread(PosterQuestion.Venue("https://x/p.jpg")) shouldBe false
     PosterAnswers.Silent.fresh(PosterQuestion.Film(TmdbId(1))) shouldBe true

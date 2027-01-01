@@ -96,7 +96,7 @@ object TitleDecorations {
 
   /** The resolver's decorations: the artefact on the classpath. */
   lazy val resolver: TitleDecorations =
-    fromResource(ResourcePath).map(_.decorationsOf).getOrElse(throw new IllegalStateException(s"$ResourcePath is not on the classpath"))
+    ClasspathResource.requiredJson[Artefact](ResourcePath).decorationsOf
 
   /** "Recurs around many inner titles": three different remainders — what the offline candidate learner
    *  (`TitleDecorationsLearner.candidates`) asks of a run, and what `CorpusContext.TagSpread` reads. */
