@@ -2,6 +2,7 @@ package services.identity
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.SpecTimeouts
 
 import java.util.concurrent.{ExecutorService, Executors}
 import scala.collection.mutable
@@ -12,7 +13,7 @@ class IdentityLookupsRoundsSpec extends AnyFlatSpec with Matchers {
   private def withPool[A](threads: Int)(body: ExecutorService => A): A = {
     val pool = Executors.newFixedThreadPool(threads)
     try body(pool)
-    finally { pool.shutdown(); pool.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS) }
+    finally { pool.shutdown(); pool.awaitTermination(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
   }
 
   "a round asked one by one" should "announce its questions together, then ask each, and do neither for none" in {
