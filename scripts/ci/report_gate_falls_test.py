@@ -190,6 +190,14 @@ class MutantsIntroductionTest(unittest.TestCase):
         tables, linted = checkout.run("-m", "ratchets.tables", "check")
         self.assertEqual(0, tables, linted)  # the written row's date, why and limit pass the table lint every push runs
 
+    def test_an_introduction_without_its_date_is_could_not_measure_and_writes_nothing(self) -> None:
+        checkout = MutantsCheckout(self, {}, EVERY_MODULE_BUT_WEB, {"web/src/main/scala/S1.scala": 3})
+        written = checkout.read(INTRODUCTIONS)
+        falls, said = checkout.run(TOOL, "mutants")
+        self.assertEqual(2, falls, said)
+        self.assertIn("web would be introduced: give the introduction's --date", said)
+        self.assertEqual(written, checkout.read(INTRODUCTIONS))
+
     def test_a_module_introduced_at_zero_still_fails_on_a_rise_and_is_never_frozen(self) -> None:
         introduced = dict(EVERY_MODULE_BUT_WEB, web=0)
         checkout = MutantsCheckout(self, {}, introduced, {"base/src/main/scala/S0.scala": 1})

@@ -22,13 +22,12 @@ after the measured modules are written), never introduced at 0 nor read as all f
 
   python3 scripts/ci/report_gate_falls.py uncovered|mutants [--root DIR] [--out FILE] [--introductions-out FILE] [--date D] [--run NAME]
       prints each fall applied (`<file> <before> -> <after>`) and how many, each module introduced; --out: a copy of the
-      rewritten baseline; mutants: --introductions-out a copy of the introductions table, --date the introduction's (default
-      today), --run what measured it (the introduction's why names it)
+      rewritten baseline; mutants: --introductions-out a copy of the introductions table, --date the introduction's (needed
+      when one is), --run what measured it (the introduction's why names it)
       exit 0 written (falls or none), 2 could not measure (no report, an unreadable one, no baseline, a module or shard unmeasured)"""
 from __future__ import annotations
 
 import argparse
-import datetime
 import os
 import sys
 from typing import Callable, Dict, List, Mapping, NamedTuple, Sequence, Tuple
@@ -41,8 +40,8 @@ ratchets_path.enable()
 from ratchets import baseline_ratchet, exemptions, gate_run, mutants_gate, report_gate, tool_git, uncovered_gate  # noqa: E402
 from ratchets.checkout import Checkout  # noqa: E402
 
-sys.path.insert(0, os.path.dirname(HERE))
-from code_reports import PRODUCTION_MODULES, SHARD_FILE, SHARDED_MODULES, pinned_shards  # noqa: E402  the modules and shards the mutation job runs
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+from mutation_modules import PRODUCTION_MODULES, SHARD_FILE, SHARDED_MODULES, pinned_shards  # noqa: E402  the mutation rows' modules and shards
 
 INTRODUCTIONS = os.path.join("test", "resources", "mutants-introductions.tsv")
 MODULE = "module"
@@ -155,6 +154,8 @@ def with_modules(kind: str, rows: Rows, found: Mapping[str, int], table: str, pi
     """THE MUTANTS INTRODUCTION, decided over what was read: each measured module the table lacks frozen and given its row."""
     introduced = [key for row_kind, key in exemptions.parse(table) if row_kind == MODULE]
     modules = modules_measured(found, introduced, pinned_text)
+    if modules.introductions and not outputs.date:
+        raise ValueError(f"{', '.join(i.module for i in modules.introductions)} would be introduced: give the introduction's --date")
     rows_added = "".join(introduction_row(introduction, outputs.date, outputs.run) for introduction in modules.introductions)
     return Recorded(with_introductions(kind, rows, modules.introductions), table + rows_added, modules)
 
@@ -186,7 +187,7 @@ def main(argv: List[str]) -> int:
     parser.add_argument("--root", default=".")
     parser.add_argument("--out", default="")
     parser.add_argument("--introductions-out", default="")
-    parser.add_argument("--date", default=datetime.date.today().isoformat())  # the clock, read once here at the root
+    parser.add_argument("--date", default="", help="an introduction's date, YYYY-MM-DD (the workflow passes the run's)")
     parser.add_argument("--run", default="a local run")
     args = parser.parse_args(argv)
     outputs = Outputs(args.out, args.introductions_out, args.date, args.run)
