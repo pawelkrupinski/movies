@@ -26,7 +26,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     private val sources: Map[Country, ReviewSource] = Map(Country.Poland -> ReviewFixtures.source(now))
     val pages  = new ReviewPages(Helpers.stubControllerComponents(), mode, sources, answers, labels, clock, tmdbPosters = tmdbPosters)
     val writes = new ReviewAnswerController(Helpers.stubControllerComponents(), mode, sources, answers, labels, clock, labelsFile)
-    export pages.{agentJudged, matchable, queue, recent, tmdbPoster}
+    export pages.{agentJudged, digestMoved, matchable, queue, recent, tmdbPoster}
     export writes.{answer, exportLabels, history}
   }
 
@@ -44,6 +44,13 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
       prod.exportLabels()).foreach(action => status(action(FakeRequest())) shouldBe NOT_FOUND)
     status(prod.answer()(FakeRequest().withBody(Json.obj()))) shouldBe NOT_FOUND
     status(controller(Mode.Prod, tmdbPosters = Some(howlsLookup)).tmdbPoster(4935, Some("pl"))(FakeRequest())) shouldBe NOT_FOUND
+  }
+
+  "the Agent-judged tab's old address" should "redirect to the tab keeping the country, and 404 in production" in {
+    val moved = controller(Mode.Dev).digestMoved(Some("pl"))(FakeRequest())
+    status(moved) shouldBe SEE_OTHER
+    redirectLocation(moved).getOrElse("") should (include("agent-judged") and include("country=pl"))
+    status(controller(Mode.Prod).digestMoved(None)(FakeRequest())) shouldBe NOT_FOUND
   }
 
   "an answer with no labels file configured" should "be kept, refused for the file with the fix named, and write nowhere" in {

@@ -76,6 +76,11 @@ class PickerControllerSpec extends AnyFlatSpec with Matchers {
     renders.get shouldBe Country.switchable.size
   }
 
+  it should "count the heap it holds: two bytes a char of each fragment plus its gzipped copy" in {
+    val held = new PickerFragments(c => s"<div>${c.code}</div>")
+    held.heldBytes should be > 2L * Country.switchable.map(c => s"<div>${c.code}</div>".length).sum
+  }
+
   it should "hold no language: the landing's copy of a pane is byte-identical whatever language rendered the page" in {
     val pl = views.html.landing(Country.Poland, isApex = false, fragments)(using testsupport.TestMessages.forLang("pl")).body
     val en = views.html.landing(Country.Poland, isApex = false, fragments)(using testsupport.TestMessages.forLang("en")).body

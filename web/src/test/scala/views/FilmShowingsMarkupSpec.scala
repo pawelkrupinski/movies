@@ -44,6 +44,13 @@ class FilmShowingsMarkupSpec extends AnyFlatSpec with Matchers {
     html should include (s"""data-expires-from="${ShowingsMarkup.expiresFrom(day, city.zoneId)}"""")
   }
 
+  it should "show a 24-hour clock time with its seconds when the slot carries them, and the first day a cinema lists" in {
+    val html = render(day -> Seq(slot(day.atTime(18, 30, 15))))
+    html should include (">18:30:15<")
+    ShowingsMarkup.firstListings(Seq(day.plusDays(2) -> Seq(CinemaShowtimes(Helios, Nil)), day -> Seq(CinemaShowtimes(Helios, Nil)),
+      day.plusDays(1) -> Seq(CinemaShowtimes(Helios, Nil)))) shouldBe Map(Helios -> day)
+  }
+
   it should "give a pill's expiry exactly as its day's base plus its clock time" in {
     for at <- Seq(day.atTime(0, 5), day.atTime(18, 0), day.atTime(23, 59)) do
       ShowingsMarkup.expiresFrom(day, city.zoneId) + (at.getHour * 60L + at.getMinute) * 60000L shouldBe expiresAt(at)

@@ -64,6 +64,18 @@ class ReviewPagesIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAn
           .append("director", BsonArray.fromIterable(Seq(BsonString("Agnieszka Holland"))))))
     insert("movies", new BsonDocument("_id", BsonString("m3")).append("tmdbId", BsonInt32(1157322)).append("imdbId", BsonString("tt22963134"))
       .append("filmwebUrl", BsonString("https://www.filmweb.pl/film/Franz+Kafka-2025-10008278")))
+    // a film the read model serves (its own facts win), one it serves with no directors (its TMDB slot's fill in), both with site links
+    insert("movies",
+      new BsonDocument("_id", BsonString("m4")).append("tmdbId", BsonInt32(99)).append("rottenTomatoesUrl", BsonString("https://www.rottentomatoes.com/m/served"))
+        .append("metacriticUrl", BsonString("https://www.metacritic.com/movie/served/")),
+      new BsonDocument("_id", BsonString("m5")).append("tmdbId", BsonInt32(98)))
+    insert(services.readmodel.MongoReadModelRepository.MoviesCollection,
+      new BsonDocument("_id", BsonString("m4")).append("title", BsonString("Served")).append("releaseYear", BsonInt32(2020))
+        .append("directors", BsonArray.fromIterable(Seq(BsonString("Web Director")))).append("posterUrl", BsonString("https://w/p.jpg"))
+        .append("synopsis", BsonString("From the page")),
+      new BsonDocument("_id", BsonString("m5")).append("title", BsonString("Half served")))
+    insert("movie_slots", new BsonDocument("_id", BsonString("m5\u001fTMDB")).append("filmId", BsonString("m5")).append("slotKey", BsonString("TMDB"))
+      .append("slot", new BsonDocument("director", BsonArray.fromIterable(Seq(BsonString("Slot Director")))).append("posterUrl", BsonString("https://s/p.jpg"))))
     insert("identity_listings", new BsonDocument("_id", BsonString("Kino Opalenica")).append("films", BsonArray.fromIterable(Seq(
       new BsonDocument("movie", new BsonDocument("title", BsonString("Franz Kafka")).append("rawTitle", BsonString("FRANZ KAFKA")))
         .append("externalIds", new BsonDocument("bilety24", BsonString("165208"))).append("posterUrl", BsonString("https://b24/kafka.jpg"))
@@ -86,6 +98,19 @@ class ReviewPagesIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAn
     source.venuePages(Seq(Held.page)).values.map(_.runtime) shouldBe Seq(Some(127))
     source.films(Seq(TmdbId(1157322), TmdbId(42))) shouldBe Map(1157322 ->
       FilmCard(TmdbId(1157322), Some(ImdbId("tt22963134")), Some("Franz"), None, Some(2025), Seq("Agnieszka Holland"), None, None, None))
+  }
+
+  "the film cards" should "take each fact from the read model's page of the film, the TMDB slot filling what it lacks, and be none for no films" in {
+    source.films(Seq(TmdbId(99), TmdbId(98))) shouldBe Map(
+      TmdbId(99) -> FilmCard(TmdbId(99), None, Some("Served"), None, Some(2020), Seq("Web Director"), None, Some("https://w/p.jpg"), Some("From the page")),
+      TmdbId(98) -> FilmCard(TmdbId(98), None, Some("Half served"), None, None, Seq("Slot Director"), None, Some("https://s/p.jpg"), None))
+    source.films(Nil) shouldBe empty
+    source.films(Seq(TmdbId(4242))) shouldBe empty
+  }
+
+  "a card's film links" should "read the Rotten Tomatoes and Metacritic ids off their URLs, and none for no refs" in {
+    source.filmLinks(Seq(FilmRef("rt", "served"))) shouldBe Seq(Set(FilmRef.tmdb(TmdbId(99)), FilmRef("rt", "served"), FilmRef("metacritic", "served")))
+    source.filmLinks(Nil) shouldBe empty
   }
 
   "a candidate's TMDB record" should "carry the poster the poster corroboration hashed it from, the first of its paths" in {

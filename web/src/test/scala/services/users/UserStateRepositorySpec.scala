@@ -21,6 +21,15 @@ class UserStateRepositorySpec extends AnyFlatSpec with Matchers with UserStateWr
     (new InMemoryUserStateRepository).find(UserId("nobody")) shouldBe empty
   }
 
+  it should "forget a deleted user, and stay enabled with nothing to close" in {
+    val repository = new InMemoryUserStateRepository
+    repository.upsert(UserState.empty(UserId("gone"), Now))
+    repository.delete(UserId("gone"))
+    repository.find(UserId("gone")) shouldBe empty
+    repository.close()
+    repository.enabled shouldBe true
+  }
+
   it should "round-trip an upserted state via find" in {
     val repository = new InMemoryUserStateRepository
     val s = UserState(
