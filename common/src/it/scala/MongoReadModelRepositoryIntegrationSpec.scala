@@ -1,11 +1,12 @@
 package services.readmodel
 
-import models.{CardId, CityScreening, Showtime}
+import models.{CardId, CityScreening, ScreeningId, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.ReadOutcome
 
 import java.time.LocalDateTime
+import scala.jdk.CollectionConverters.*
 
 /** The read model's reads in a real Mongo: the id and ref projections the reconcile prune uses, one card by its
  *  `_id` range, the server-side counts and the paged screening scans, several pages long. */
@@ -71,5 +72,36 @@ class MongoReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers 
     absent.countMovies() shouldBe a[ReadOutcome.Failed]
     absent.countScreenings() shouldBe a[ReadOutcome.Failed]
     absent.foreachScreening(_ => ()) shouldBe tools.ScanOutcome.Complete
+  }
+
+  "The change streams" should "deliver an upsert and a delete of a card, and of a screening, as they happen" in {
+    val store = new MongoReadModelRepository(Some(isolated.database), tools.Stopwatch.System)
+    val checkpoint = store.streamCheckpoint().answered
+    checkpoint shouldBe defined
+
+    val upserted = new java.util.concurrent.ConcurrentLinkedQueue[CardId]()
+    val deleted  = new java.util.concurrent.ConcurrentLinkedQueue[CardId]()
+    val rowsSeen = new java.util.concurrent.ConcurrentLinkedQueue[ScreeningId]()
+    val rowsGone = new java.util.concurrent.ConcurrentLinkedQueue[ScreeningId]()
+    val movieWatch = store.watchMovies(m => { upserted.add(m._id); () }, id => { deleted.add(id); () }, checkpoint).get
+    val rowWatch   = store.watchScreenings(r => { rowsSeen.add(r._id); () }, id => { rowsGone.add(id); () }, checkpoint).get
+    tools.SpecCleanup.afterwards { movieWatch.close(); rowWatch.close() } {
+      val film = BareResolvedMovie.of("streamed", "Streamed")
+      val screening = row(film._id, "poznan", "Kino Muza")
+      store.upsertMovie(film)
+      store.upsertScreening(screening)
+      tools.Eventually.eventually({
+        upserted.asScala.toSeq should contain(film._id)
+        rowsSeen.asScala.toSeq should contain(screening._id)
+      })
+      movieWatch.live shouldBe true
+
+      store.deleteMovie(film._id)
+      store.deleteScreening(screening._id)
+      tools.Eventually.eventually({
+        deleted.asScala.toSeq should contain(film._id)
+        rowsGone.asScala.toSeq should contain(screening._id)
+      })
+    }
   }
 }
