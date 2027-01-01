@@ -43,7 +43,7 @@ class RialtoClient(http: HttpFetch
   // the page's own placeholder "Gatunek nieznany" ("genre unknown"), which the
   // separator split read as the two genres "Gatunek" and "Nieznany" — and which,
   // on a re-read, overruled the real genres the page had given the day before.
-  private val NonGenreSegmentPat = """(?i)^(?:od lat \d+|b\.o\.|\d+\s*min|gatunek\s+nieznany)$""".r
+  private val NonGenreSegmentPat = """(?i)(?:od lat \d+|b\.o\.|\d+\s*min|gatunek\s+nieznany)""".r // matched whole: see parseGenres
 
   private val NonFilmTitlePatterns = Seq("bilet podarunkowy", "karta podarunkowa", "voucher")
 
@@ -105,13 +105,13 @@ class RialtoClient(http: HttpFetch
     DetailFetchOutcome.page(http, ref).map { html =>
       val span     = Option(Jsoup.parse(html).selectFirst("span.text"))
       val lines    = span.map(RialtoClient.textLines).getOrElse(Array.empty[String])
-      val fullText = span.map(_.text()).getOrElse("")
+      val fullText = span.map(_.text())
       FilmDetail(
         synopsis       = RialtoClient.synopsisOf(lines),
         cast           = RialtoClient.castOf(lines),
         director       = RialtoClient.directorsOf(lines),
-        runtimeMinutes = RialtoClient.runtimeIn(fullText),
-        releaseYear    = RialtoClient.yearIn(fullText),
+        runtimeMinutes = fullText.flatMap(RialtoClient.runtimeIn),
+        releaseYear    = fullText.flatMap(RialtoClient.yearIn),
         countries      = RialtoClient.countriesOf(lines),
         genres         = parseGenres(html)
       )
@@ -121,25 +121,29 @@ class RialtoClient(http: HttpFetch
     html.split("""<hr class="table-seperator"/>""").toSeq.flatMap { blockHtml =>
       val block = Jsoup.parseBodyFragment(blockHtml)
 
-      Option(block.selectFirst("""a[title^="Film:"]""")).map { link =>
-        val rawEventUrl = link.attr("href")
-        val eventUrl    = if rawEventUrl.startsWith("http") then rawEventUrl else BaseUrl + rawEventUrl
-
-        val rawTitle = Option(block.selectFirst("div.title")).map(_.text().trim).getOrElse("")
-        val title    = RialtoClient.normalizeTitle(rawTitle)
-
-        // Restrict to the actual movie image container — otherwise the first block
-        // (which still includes the page header) picks up the Facebook-login icon.
-        val posterUrl = Option(block.selectFirst(".list-item-image img[src], .image img[src]"))
-                          .map(_.attr("src"))
-
-        val lines    = Option(block.selectFirst("span.text")).map(RialtoClient.textLines).getOrElse(Array.empty[String])
-        val fullText = lines.mkString(" ")
-
-        FilmEntry(title, eventUrl, posterUrl, RialtoClient.synopsisOf(lines), RialtoClient.directorsOf(lines),
-          RialtoClient.castOf(lines), RialtoClient.runtimeIn(fullText), RialtoClient.yearIn(fullText), RialtoClient.countriesOf(lines))
-      }.filterNot(e => isNonFilmEntry(e.title))
+      for
+        link     <- Option(block.selectFirst("""a[title^="Film:"]"""))
+        rawTitle <- Option(block.selectFirst("div.title")).map(_.text().trim)
+        entry    = filmEntry(block, link.attr("href"), RialtoClient.normalizeTitle(rawTitle))
+        if !isNonFilmEntry(entry.title)
+      yield entry
     }
+
+  /** The film a block lists: the event page at `href` (a path or a full URL), under its cleaned `title`. */
+  private def filmEntry(block: org.jsoup.nodes.Document, href: String, title: String): FilmEntry = {
+    val eventUrl = if href.startsWith("http") then href else BaseUrl + href
+
+    // Restrict to the actual movie image container — otherwise the first block
+    // (which still includes the page header) picks up the Facebook-login icon.
+    val posterUrl = Option(block.selectFirst(".list-item-image img[src], .image img[src]")).map(_.attr("src"))
+
+    val span     = Option(block.selectFirst("span.text"))
+    val lines    = span.map(RialtoClient.textLines).getOrElse(Array.empty[String])
+    val fullText = span.map(_.text())
+
+    FilmEntry(title, eventUrl, posterUrl, RialtoClient.synopsisOf(lines), RialtoClient.directorsOf(lines),
+      RialtoClient.castOf(lines), fullText.flatMap(RialtoClient.runtimeIn), fullText.flatMap(RialtoClient.yearIn), RialtoClient.countriesOf(lines))
+  }
 
   private case class EventData(showtimes: Seq[Showtime], genres: Seq[String])
 
@@ -240,7 +244,7 @@ object RialtoClient {
   // still enriches off the clean base title (see TitleNormalizer.ProgrammePrefix).
   private def stripCyclePrefix(title: String): String = {
     val colonIndex = title.indexOf(": ")
-    if colonIndex > 0 && colonIndex < 30 then {
+    if colonIndex != -1 && colonIndex < 30 then {
       val prefix = title.substring(0, colonIndex)
       if prefix.equalsIgnoreCase("Filmowy Klub Seniora") then title
       else if prefix != prefix.toUpperCase(Locale.ROOT) then title.substring(colonIndex + 2) else title

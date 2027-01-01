@@ -299,6 +299,12 @@ class RialtoClientSpec extends AnyFlatSpec with Matchers with LoneElement with _
     new RialtoClient(relative).fetch() shouldBe client.fetch()
   }
 
+  it should "list no film for a block that names no title" in {
+    val recorded = new FakeHttpFetch("rialto")
+    val untitled = new PatchedHttpFetch(recorded)({ case url if url == s"$Host/repertuar/" => recorded.get(url).replace("""class="title"""", """class="name"""") })
+    new RialtoClient(untitled).fetch() shouldBe empty
+  }
+
   it should "group its film details as rialto" in {
     client.detailGroup shouldBe "rialto"
   }
