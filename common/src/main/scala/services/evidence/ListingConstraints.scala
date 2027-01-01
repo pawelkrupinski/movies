@@ -72,12 +72,6 @@ object ListingConstraints {
   def slotDeniesFilm(slot: SourceData, film: SourceData, normalizer: TitleNormalizer)(using LatestTitleYear): Option[CannotLink] =
     Option.when(MixedFilmDetector.deniesFilm(slot, film, normalizer))(CannotLink.VenueDeniesFilm)
 
-  /** Two rows' cinemas publish contradicting identities for their main film. STRICT (see
-   *  `MixedFilmDetector.describeDifferentFilms`): the canonicaliser's pairwise veto, the
-   *  imdbId sibling edge, and the rule-4 straggler's home check all read it. */
-  def cinemasDescribeDifferentFilms(a: MovieRecord, b: MovieRecord, normalizer: TitleNormalizer)(using LatestTitleYear): Option[CannotLink] =
-    Option.when(MixedFilmDetector.describeDifferentFilms(a, b, normalizer))(CannotLink.CinemasDescribeDifferentFilms)
-
   /** Does the listing's own original title make it a second film on `row`? The landing's
    *  "every same-titled row is a different film" divert reads this rule alone. */
   def originalTitleNamesAnotherFilm(listing: ListingEvidence, row: MovieRecord,
