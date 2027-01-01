@@ -78,5 +78,6 @@ family	tools.IsolatedDatabaseSuite	0
 family	tools.ServedPageSuite	0
 family	tools.StampedRows	0
 family	tools.Stoppable	0
+family	tools.ThreadPools	0
 family	tools.TickRecorder	0
 family	tools.UnrecoveredHosts	0
