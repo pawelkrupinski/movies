@@ -73,9 +73,9 @@ object FlicksDayPage extends SlimmedPage {
       // Every session button in a film's card carries the same `data-eventjson`
       // blob; read the first non-empty one once and lift id/cast/genre/director from it.
       val eventJson = article.select(".times-calendar-times__button").asScala.iterator
-        .map(_.attr("data-eventjson")).find(_.nonEmpty).getOrElse("")
+        .map(_.attr("data-eventjson")).find(_.nonEmpty)
       def blobList(key: scala.util.matching.Regex): List[String] =
-        key.findFirstMatchIn(eventJson).map(_.group(1).nn).map(commaList).getOrElse(Nil) // `.nn`: the group is mandatory
+        eventJson.flatMap(key.findFirstMatchIn).map(_.group(1).nn).map(commaList).getOrElse(Nil) // `.nn`: the group is mandatory
       FilmCard(
         slug, title,
         runtimeMinutes = Option(article.selectFirst(".cinema__movie-duration"))
@@ -86,7 +86,7 @@ object FlicksDayPage extends SlimmedPage {
           .filter(src => src.nonEmpty && !src.contains(PlaceholderPoster)),
         directors = directorsOf(
           Option(article.selectFirst(".cinema__director span")).map(_.text.trim).filter(_.nonEmpty), blobList(ContentDirector)),
-        contentId = ContentId.findFirstMatchIn(eventJson).map(found => SiteFilmId(found.group(1).nn)), // `.nn`: the group is mandatory
+        contentId = eventJson.flatMap(ContentId.findFirstMatchIn).map(found => SiteFilmId(found.group(1).nn)), // `.nn`: the group is mandatory
         // Flicks lowercases every cast name in the blob ("christoph waltz"), so
         // the list is capitalised HERE rather than left for the write boundary:
         // this client's output is also what the scrape archive and the fixture
@@ -95,7 +95,7 @@ object FlicksDayPage extends SlimmedPage {
         genres    = blobList(ContentGenre),
         trailerUrl = Option(article.selectFirst(""".cinema__trailer-wrap a[href^="/trailer/"]"""))
           .map(_.attr("href")).filter(_.nonEmpty)
-          .map(h => if h.startsWith("http") then h else s"${market.baseUrl}$h"),
+          .map(path => s"${market.baseUrl}$path"), // the selector admits only a `/trailer/…` path
         // The BBFC label ("U"/"PG"/"12A") the card renders in its own element.
         ageRating = Option(article.selectFirst(".cinema__movie-classification")).map(_.text).flatMap(AgeRating.normalize)
       )
@@ -121,58 +121,66 @@ object FlicksDayPage extends SlimmedPage {
    *  day), and inline `<svg>` icons (a fifth). Parsing was 7% of a US worker's CPU (JFR, 2026-10-01). */
   protected def keptRanges(html: String): Array[Int] = new KeptRanges(html).result()
 
-  /** One pass over `html` for [[keptRanges]]: the next `<article`, `<svg` and `data-eventjson` ahead, and what is kept
-   *  up to the nearest. */
+  /** One pass over `html` for [[keptRanges]]: the next `<article`, `<svg` and `data-eventjson` at or after `at`, and what is
+   *  kept up to the nearest. */
   private final class KeptRanges(html: String) {
     private val ranges        = Array.newBuilder[Int]
     private var at            = 0
     private var keptEventJson = false
-    private var article       = next(ArticleOpen)
-    private var svg           = next(SvgOpen)
-    private var eventJson     = next(EventJsonAttr)
+    private val articles      = new Marks(html, ArticleOpen)
+    private val svgs          = new Marks(html, SvgOpen)
+    private val eventJsons    = new Marks(html, EventJsonAttr)
 
     def result(): Array[Int] = {
-      while at < html.length do step(math.min(article, math.min(svg, eventJson)))
+      while at < html.length do step()
       ranges.result()
     }
 
-    private def next(token: String): Int = { val i = html.indexOf(token, at); if i < 0 then Int.MaxValue else i }
+    private def keep(from: Int, until: Int): Unit = { ranges += from; ranges += until }
 
-    private def keep(from: Int, until: Int): Unit = if until > from then { ranges += from; ranges += until }
-
-    private def step(first: Int): Unit =
+    private def step(): Unit = {
+      val article   = articles.from(at)
+      val svg       = svgs.from(at)
+      val eventJson = eventJsons.from(at)
+      val first     = math.min(article, math.min(svg, eventJson))
       if first == Int.MaxValue then { keep(at, html.length); at = html.length }
-      else if first == article then passArticle()
-      else if first == svg then dropSvg()
-      else passEventJson()
-
-    // A film card opens: its first blob is kept again.
-    private def passArticle(): Unit = {
-      keep(at, article + ArticleOpen.length); at = article + ArticleOpen.length
-      keptEventJson = false
-      article = next(ArticleOpen)
+      else if first == article then passArticle(article)
+      else if first == svg then dropSvg(svg)
+      else passEventJson(eventJson)
     }
 
-    private def dropSvg(): Unit = {
+    // A film card opens: its first blob is kept again.
+    private def passArticle(article: Int): Unit = {
+      keep(at, article + ArticleOpen.length); at = article + ArticleOpen.length
+      keptEventJson = false
+    }
+
+    private def dropSvg(svg: Int): Unit = {
       val close = html.indexOf(SvgClose, svg)
-      keep(at, if close < 0 then html.length else svg)
-      at = if close < 0 then html.length else close + SvgClose.length
-      // Re-found only when the icon swallowed them: a scan from here to a far `<article` per
-      // icon was most of this pass's cost.
-      if article < at then article = next(ArticleOpen)
-      if eventJson < at then eventJson = next(EventJsonAttr)
-      svg = next(SvgOpen)
+      if close == -1 then { keep(at, html.length); at = html.length }
+      else { keep(at, svg); at = close + SvgClose.length }
     }
 
     // A card's first non-empty blob is kept; every later one is cut.
-    private def passEventJson(): Unit = {
+    private def passEventJson(eventJson: Int): Unit = {
       val valueStart = eventJson + EventJsonAttr.length
       val valueEnd   = html.indexOf('"', valueStart)
-      val end        = if valueEnd < 0 then html.length else valueEnd + 1
+      val end        = if valueEnd == -1 then html.length else valueEnd + 1
       if keptEventJson then keep(at, eventJson)
       else { keep(at, end); keptEventJson = valueEnd > valueStart }
       at = end
-      eventJson = next(EventJsonAttr)
+    }
+  }
+
+  /** Every place `token` starts in `html`, read forward: the first at or after an offset that only moves on. */
+  private final class Marks(html: String, token: String) {
+    private val positions = Iterator.iterate(html.indexOf(token))(previous => html.indexOf(token, previous + 1)).takeWhile(_ != -1).toArray
+    private var index     = 0
+
+    /** The first start at or after `offset`, `Int.MaxValue` when there is none. */
+    def from(offset: Int): Int = {
+      while index < positions.length && positions(index) < offset do index += 1
+      if index < positions.length then positions(index) else Int.MaxValue
     }
   }
 
@@ -207,8 +215,7 @@ object FlicksDayPage extends SlimmedPage {
     val fromOptLabel = OptTimePat.findAllMatchIn(button.attr("data-optlabel")).toSeq.lastOption
       .flatMap(m => ScrapeClock.clockAt(m, 1))
     fromOptLabel.orElse {
-      val text = Option(button.selectFirst("span.times-calendar-times__el__time")).map(_.text).getOrElse("")
-      parseAmPm(text)
+      Option(button.selectFirst("span.times-calendar-times__el__time")).map(_.text).flatMap(parseAmPm)
     }
   }
 

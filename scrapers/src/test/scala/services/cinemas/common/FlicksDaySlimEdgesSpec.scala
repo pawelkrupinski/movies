@@ -47,10 +47,20 @@ class FlicksDaySlimEdgesSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  it should "keep a card's opening, or a blob, that starts where an icon ends" in {
+    FlicksDayPage.slimmed("<p>a</p><svg>x</svg><article>b</article>") shouldBe "<p>a</p><article>b</article>"
+    FlicksDayPage.slimmed("<article><svg>x</svg>" + Blob + "v\"></article>") shouldBe "<article>" + Blob + "v\"></article>"
+  }
+
   "parseDay" should "read a zero runtime as none" in {
     val zero  = Page.replace(">90 mins<", ">0 mins<")
     val slots = FlicksDayPage.parseDay(zero, Day, Uk)
     slots.filter(_.slug == "minions-3").flatMap(_.runtimeMinutes) shouldBe empty
     slots.flatMap(_.runtimeMinutes) should not be empty
+  }
+
+  it should "read a session's time off its option label when the page prints no time beside it" in {
+    val untimed = Page.replaceAll("""(<span class="times-calendar-times__el__time"[^>]*>)[^<]*""", "$1")
+    FlicksDayPage.parseDay(untimed, Day, Uk) shouldBe FlicksDayPage.parseDay(Page, Day, Uk)
   }
 }
