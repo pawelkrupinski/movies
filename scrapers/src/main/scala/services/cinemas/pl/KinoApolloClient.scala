@@ -270,7 +270,12 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
   private final class PageMarks(html: String) {
     val links: List[LinkOccurrence] = EventLinkPat.findAllMatchIn(html)
       .map(m => LinkOccurrence(m.start, m.group(1).nn, m.group(2).nn)).toList // `.nn`: the groups read here are mandatory
-    private val dates   = DatePat.findAllMatchIn(html).map(m => (m.start, m.group(1).nn)).toList // `.nn`: the group is mandatory
+    private val dates       = DatePat.findAllMatchIn(html).map(m => (m.start, m.group(1).nn)).toVector // `.nn`: the group is mandatory
+    private val dateOffsets = dates.map(_._1)
+
+    /** The text of the last date mark lying before `offset`: the insertion point of `offset` among the date marks' offsets, less one (a date mark
+     *  never starts where an anchor does). */
+    private def dateBefore(offset: Int): Option[String] = dates.lift(dateOffsets.search(offset).insertionPoint - 1).map(_._2)
 
     /** The first group of `pattern`'s first match lying within html[from, until). */
     private def firstIn(pattern: scala.util.matching.Regex, from: Int, until: Int): Option[String] = {
@@ -288,7 +293,7 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
       for
         timeOcc <- fromTime.headOption
         kupOcc  <- fromTime.find(o => !TimeOnlyPat.matches(o.label))
-        date    <- dates.takeWhile { case (o, _) => o <= timeOcc.offset }.lastOption.map(_._2)
+        date    <- dateBefore(timeOcc.offset)
         title   <- firstIn(TitlePat, timeOcc.offset, kupOcc.offset).map(_.trim)
         dt      <- ScrapeDates.parseDateTime(s"$date ${timeOcc.label}")
       yield {
