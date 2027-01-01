@@ -90,6 +90,15 @@ class ProcessConfigurationSpec extends AnyFlatSpec with Matchers {
     resolvedFrom("ZYTE_API_KEY" -> "  ").zyteApiKey shouldBe None
   }
 
+  it should "resolve the scraping and Facebook credentials each to its own type" in {
+    val resolved = resolvedFrom("ZYTE_API_KEY" -> "zyte", "FACEBOOK_APP_ID" -> "app", "FACEBOOK_APP_SECRET" -> "secret",
+      "KINOWO_GITHUB_DISPATCH_TOKEN" -> "dispatch")
+    resolved.zyteApiKey shouldBe Some(ZyteApiKey("zyte"))
+    resolved.facebookAppId shouldBe Some(FacebookAppId("app"))
+    resolved.facebookAppSecret shouldBe Some(FacebookAppSecret("secret"))
+    resolved.githubDispatchToken shouldBe Some(GitHubDispatchToken("dispatch"))
+  }
+
   it should "parse the admin allowlist and the scrape cities" in {
     resolvedFrom("ADMIN_ALLOWLIST" -> "a@x.pl, b@x.pl,").adminAllowlist shouldBe AdminAllowlist(Set("a@x.pl", "b@x.pl"))
     resolvedFrom().adminAllowlist shouldBe AdminAllowlist(Set.empty)
