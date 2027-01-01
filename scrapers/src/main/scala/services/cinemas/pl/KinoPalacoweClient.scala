@@ -32,7 +32,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
   //   "reż. Mamoru Hosoda, Japonia 2009. 114'"   ← period instead of comma
   // The 19xx/20xx year anchor + trailing `\d+'` pin down the end so a 4-digit
   // CSRF-token suffix elsewhere on the page can't masquerade as the year/runtime.
-  private val MetaPat = """reż\.\s+([^<]+?)\s*(19\d{2}|20\d{2})\s*[,.]\s*(\d+)['’]""".r.unanchored
+  private val MetaPat = """reż\.\s([^<]+?)\s*(19\d{2}|20\d{2})\s*[,.]\s*(\d+)['’]""".r.unanchored
 
   // Trailer link — Pałacowe embeds the YouTube watch URL in the film page's
   // gallery: `<a class="gallery__movie ..." href="https://www.youtube.com/watch?v=…">`.
@@ -47,22 +47,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
   // Captured up to the first `.`/`<` that closes the sentence; comma-split so a
   // future multi-genre list still parses. Pałacowe's values are lowercase, so
   // they're title-cased to match the genres TMDB / Filmweb / Apollo contribute.
-  private val GenrePat = """(?i)Gatunek:?\s+([^.<|]+)""".r
-
-  // Runtime stated in prose in the listing `lead`, used when the JSON carries no
-  // numeric `duration` (e.g. "Kino bez barier" accessibility screenings):
-  //   "Czas trwania: 1 godzina i 56 minut"  → 116
-  //   "Czas trwania: 95 minut"              → 95
-  // Polish word-forms (godzina/godziny/godzin) covered by the `\w*` suffix after
-  // the hours (the minutes' stem ends the match); either part may be absent.
-  private val ProseDurationPat =
-    """(?i)Czas trwania:\s*(?:(\d+)\s*godzin\w*)?\s*(?:i\s*)?(?:(\d+)\s*minut)?""".r
-  private def runtimeFromProse(text: String): Option[Int] =
-    ProseDurationPat.findFirstMatchIn(text).flatMap { m =>
-      val hours = Option(m.group(1)).flatMap(s => s.toIntOption).getOrElse(0)
-      val mins  = Option(m.group(2)).flatMap(s => s.toIntOption).getOrElse(0)
-      Some(hours * 60 + mins).filter(ScrapeRuntime.isFeatureLength)
-    }
+  private val GenrePat = """(?i)Gatunek:?\s([^.<|]+)""".r
 
   // The film page's description (`div.photoAndText__text[data-text]`) runs: the film's prose, its credits line
   // ("NIKT NIE WIE, reż. Hirokazu Koreeda, Japonia 2004, 141'", or with no year and the rule glued on: "OPĘTANIE,
@@ -259,7 +244,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
         val photoPath = entry.photoLarge.filter(_.nonEmpty).orElse(entry.photoImage.filter(_.nonEmpty))
         val room = entry.category.filter(_.nonEmpty)
         val lead = entry.lead.map(tools.TextNormalization.stripHtml).filter(_.nonEmpty)
-        val runtime = entry.duration.orElse(entry.runtime).orElse(entry.length).orElse(lead.flatMap(runtimeFromProse))
+        val runtime = entry.duration.orElse(entry.runtime).orElse(entry.length).orElse(lead.flatMap(KinoPalacoweClient.runtimeFromProse))
         ScreeningEntry(
           movieTitle     = title,
           rawTitle       = rawTitle,
@@ -278,6 +263,22 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
 }
 
 object KinoPalacoweClient {
+
+  // Runtime stated in prose in the listing `lead`, used when the JSON carries no
+  // numeric `duration` (e.g. "Kino bez barier" accessibility screenings):
+  //   "Czas trwania: 1 godzina i 56 minut"  → 116
+  //   "Czas trwania: 95 minut"              → 95
+  // Polish word-forms (godzina/godziny/godzin) covered by the `\w*` suffix after
+  // the hours (the minutes' stem ends the match); either part may be absent. The hours are one digit: a
+  // feature is under ten hours, so a longer figure reads as no runtime either way.
+  private val ProseDurationPat =
+    """(?i)Czas trwania:\s*(?:(\d)\s*godzin\w*)?\s*(?:i\s*)?(?:(\d+)\s*minut)?""".r
+  def runtimeFromProse(text: String): Option[Int] =
+    ProseDurationPat.findFirstMatchIn(text).flatMap { m =>
+      val hours = Option(m.group(1)).flatMap(s => s.toIntOption).getOrElse(0)
+      val mins  = Option(m.group(2)).flatMap(s => s.toIntOption).getOrElse(0)
+      Some(hours * 60 + mins).filter(ScrapeRuntime.isFeatureLength)
+    }
 
   private val LectureSeriesBanner = "Akademia Polskiego Filmu: "
 
