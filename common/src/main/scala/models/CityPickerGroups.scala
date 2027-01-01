@@ -19,7 +19,7 @@ import tools.Slugify
  *  @param absorbed for a city of this group, the names of former pages that now
  *                  redirect to it — the UK's retired regions ([[UkPages.formerNames]])
  *                  — kept findable by [[aliasesOf]]. */
-final case class CityGroup(label: String, slug: String, cities: Seq[City] = Nil,
+final case class CityGroup(label: String, slug: String, cities: Seq[City],
                           groups: Seq[CityGroup] = Nil, absorbed: Map[City, Seq[String]] = Map.empty) {
 
   /** The one place this group holds, pulled up a level — and `None` for a group

@@ -40,7 +40,7 @@ import tools.{HttpFetch, HttpRead}
  */
 class OkfIluzjaClient(
   http:              HttpFetch,
-  override val cinema: Cinema = OkfIluzja
+  override val cinema: Cinema
 ) extends SingleSiteScraper {
 
   import OkfIluzjaClient.*

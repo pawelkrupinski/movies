@@ -39,7 +39,7 @@ import tools.HttpFetch
  * Obelix: Mission Cleopatra, 2002, both read "Rok: 2026") — so it is never
  * emitted as a year hint.
  */
-class KinoTomiClient(protected val http: HttpFetch, override val cinema: Cinema = KinoTomi) extends ListingPageScraper(http, KinoTomiClient.RepertoireUrl, KinoTomiClient.RepertoireUrl) with PageDetails {
+class KinoTomiClient(protected val http: HttpFetch, override val cinema: Cinema) extends ListingPageScraper(http, KinoTomiClient.RepertoireUrl, KinoTomiClient.RepertoireUrl) with PageDetails {
 
   import KinoTomiClient.*
   protected def parsePage(html: String): Seq[CinemaMovie] =

@@ -51,7 +51,7 @@ import tools.{HttpFetch, HttpRead}
  */
 class McswElektrowniaCinemaClient(
   http:              HttpFetch,
-  override val cinema: Cinema = McswElektrowniaCinema,
+  override val cinema: Cinema,
   today:             => LocalDate
 ) extends SingleSiteScraper {
 
@@ -110,8 +110,8 @@ object McswElektrowniaCinemaClient {
   )
 
   /** What one composite title says: the film's title, and what its tail and catalogue code state. */
-  private[cinemas] final case class TitleParts(title: String, year: Option[Int] = None, countries: Seq[String] = Nil,
-                                               genres: Seq[String] = Nil, ageRating: Option[String] = None, format: List[String] = Nil)
+  private[cinemas] final case class TitleParts(title: String, year: Option[Int], countries: Seq[String],
+                                               genres: Seq[String], ageRating: Option[String], format: List[String])
 
   // "2026D2D4410" / "2025T2D10184" / "19532DT0004": production year, version letter, dimension, number.
   private val CatalogueCode = """\s*\b(\d{4})(?:([A-Z])([23]D)|([23]D)([A-Z]))\d+\s*$""".r

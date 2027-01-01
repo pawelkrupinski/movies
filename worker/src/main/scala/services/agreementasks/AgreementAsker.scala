@@ -38,7 +38,7 @@ import tools.CircuitOpenException
  */
 final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily, FamilySource], find: ImdbId => Unit, reread: TmdbId => Unit,
                            posters: AgreementPosterQuestions, catalogue: AgreementCatalogueQuestions, filed: () => Unit, memory: QuestionMemory,
-                           clock: Clock, metrics: AgreementQuestionMetrics = AgreementQuestionMetrics.Silent) extends TaskWork with Logging {
+                           clock: Clock, metrics: AgreementQuestionMetrics) extends TaskWork with Logging {
   import AgreementQuestionMetrics.{Fresh, Answered, Waiting}
 
   val taskType: TaskType = TaskType.AskQuestion

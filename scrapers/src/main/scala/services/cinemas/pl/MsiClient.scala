@@ -191,7 +191,7 @@ object MsiClient {
     case ByDate extends MonthOrder("sort=Date&datestart=0")
   }
 
-  def monthUrl(baseUrl: String, mvcPath: String, ym: YearMonth, order: MonthOrder = MonthOrder.ByName): String =
+  def monthUrl(baseUrl: String, mvcPath: String, ym: YearMonth, order: MonthOrder): String =
     s"$baseUrl$mvcPath?${order.query}&date=${ym.getYear}-${"%02d".format(ym.getMonthValue)}"
 
   /** The portal's event-labels feed: every upcoming event's filter-panel labels. */

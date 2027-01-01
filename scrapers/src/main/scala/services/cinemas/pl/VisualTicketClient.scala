@@ -43,7 +43,7 @@ class VisualTicketClient(
   http:       HttpFetch,
   baseUrl:    String,
   override val cinema: Cinema,
-  locationId: VisualTicketLocationId = VisualTicketClient.AnyLocation
+  locationId: VisualTicketLocationId
 ) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
   protected def siteUrl: String = baseUrl

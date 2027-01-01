@@ -294,7 +294,7 @@ object HostCircuitBreakerHttpFetch {
    *  away has to be rediscovered by hand — a whole investigation to learn that Kino
    *  Wybrzeże's TLS certificate had expired (2026-07-18), which the first failure
    *  had said plainly before the breaker started swallowing it. */
-  private[tools] case class Breaker(failures: Int, openUntil: Option[Instant], lastFailure: Option[String] = None,
+  private[tools] case class Breaker(failures: Int, openUntil: Option[Instant], lastFailure: Option[String],
                                     windowMs: Long = 0L, failedPages: Set[String] = Set.empty) {
     /** This breaker after a caller asks, at `now`, to hit the wire, and the millis it must wait first (0: go ahead).
      *  Closed, it lets the call through as it is; open with time left, it refuses; open with its window run out, it

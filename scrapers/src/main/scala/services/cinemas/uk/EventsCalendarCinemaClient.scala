@@ -19,7 +19,7 @@ class EventsCalendarCinemaClient(
   origin: String,
   venue:  Cinema,
   clock:  () => Instant,
-  category: Option[String] = None
+  category: Option[String]
 ) extends OriginSiteClient(source, origin, venue, clock) {
 
   protected def films(today: LocalDate): Seq[CinemaMovie] = {
@@ -30,6 +30,6 @@ class EventsCalendarCinemaClient(
 }
 
 object EventsCalendarCinemaClient {
-  def eventsUrl(base: String, today: LocalDate, page: Int, category: Option[String] = None): String =
+  def eventsUrl(base: String, today: LocalDate, page: Int, category: Option[String]): String =
     s"$base/wp-json/tribe/events/v1/events?per_page=50&start_date=$today&page=$page${category.fold("")(c => s"&categories=$c")}"
 }

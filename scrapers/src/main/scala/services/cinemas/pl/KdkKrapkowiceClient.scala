@@ -34,7 +34,7 @@ import tools.HttpFetch
  * venue's own page carries the same programme with one fewer third party
  * between us and the cinema. The Filmweb id (1681) stays as the fallback.
  */
-class KdkKrapkowiceClient(http: HttpFetch, override val cinema: Cinema = KinoKrapkowice)
+class KdkKrapkowiceClient(http: HttpFetch, override val cinema: Cinema)
     extends ListingPageScraper(http, KdkKrapkowiceClient.KinoUrl, KdkKrapkowiceClient.KinoUrl) {
 
   import KdkKrapkowiceClient.*

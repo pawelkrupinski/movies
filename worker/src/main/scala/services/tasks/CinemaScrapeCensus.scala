@@ -158,7 +158,7 @@ object CinemaScrapeCensus {
 
   /** The roster's scrape staleness: the largest `now − lastFetchedAt` among the
    *  cinemas that HAVE scraped, and how many have never scraped. */
-  case class ScrapeStaleness(oldestAgeSeconds: Double, neverScraped: Int, ageQuantiles: Seq[(AgeQuantile, Double)] = Nil)
+  case class ScrapeStaleness(oldestAgeSeconds: Double, neverScraped: Int, ageQuantiles: Seq[(AgeQuantile, Double)])
 
   /** How many due venues are direct and how many chunked. */
   case class DueVenues(direct: Int, chunked: Int)

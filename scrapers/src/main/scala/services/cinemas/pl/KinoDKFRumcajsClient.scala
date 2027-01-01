@@ -37,7 +37,7 @@ import tools.{HttpFetch, HttpRead}
  */
 class KinoDKFRumcajsClient(
   http:  HttpFetch,
-  override val cinema: Cinema = KinoDKFRumcajs,
+  override val cinema: Cinema,
   today: => LocalDate
 ) extends SingleSiteScraper {
 

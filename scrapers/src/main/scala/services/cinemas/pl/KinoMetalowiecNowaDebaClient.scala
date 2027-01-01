@@ -44,7 +44,7 @@ import tools.RegexText.rx
  */
 class KinoMetalowiecNowaDebaClient(
   http:  HttpFetch,
-  override val cinema: Cinema = KinoMetalowiecNowaDeba,
+  override val cinema: Cinema,
   today: => LocalDate
 ) extends ListingPageScraper(http, KinoMetalowiecNowaDebaClient.RepertoireUrl, KinoMetalowiecNowaDebaClient.RepertoireUrl) {
   protected def parsePage(html: String): Seq[CinemaMovie] =

@@ -212,9 +212,9 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     posterUrl:      Option[String],
     filmUrl:        Option[String],
     bookingUrl:     Option[String],
-    room:           Option[String] = None,
-    runtimeMinutes: Option[Int]    = None,
-    leadExcerpt:    Option[String] = None
+    room:           Option[String],
+    runtimeMinutes: Option[Int],
+    leadExcerpt:    Option[String]
   )
 
   private def parseJson(json: String): (Seq[ScreeningEntry], Boolean) = {

@@ -163,7 +163,7 @@ object LabelsExport {
   /** `existing` without the rows of `withdrawn` answers, but those a `standing` answer gives too. Only a row the review
    *  page wrote with that verdict is touched: one it flipped becomes what it was, one it added goes. */
   def takeBack(existing: Seq[LabelRow], withdrawn: Seq[ReviewAnswer], standing: Seq[ReviewAnswer],
-               identity: FilmIdentity = FilmIdentity.Unlinked): (Seq[LabelRow], Int) = {
+               identity: FilmIdentity): (Seq[LabelRow], Int) = {
     val kept  = standing.flatMap(rowsOf(_, identity))
     val stale = withdrawn.flatMap(rowsOf(_, identity))
       .filterNot(row => kept.exists(k => k.sameJudgement(row) && k.verdict == row.verdict))

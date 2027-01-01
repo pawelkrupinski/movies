@@ -38,7 +38,7 @@ import tools.{HttpFetch, TimeValue}
  * The film pages add only the uncut synopsis and a trailer — no year, director,
  * country or original title — so they are not fetched.
  */
-class KinoLukowClient(http: HttpFetch, override val cinema: Cinema = KinoLukow) extends ListingPageScraper(http, KinoLukowClient.RepertoireUrl, KinoLukowClient.RepertoireUrl) {
+class KinoLukowClient(http: HttpFetch, override val cinema: Cinema) extends ListingPageScraper(http, KinoLukowClient.RepertoireUrl, KinoLukowClient.RepertoireUrl) {
   // A failed fetch propagates: swallowed, it would read as a venue with no
   // screenings — a white scrape instead of a red one.
   protected def parsePage(html: String): Seq[CinemaMovie] =

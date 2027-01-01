@@ -57,9 +57,9 @@ class RialtoClient(http: HttpFetch
     synopsis:       Option[String],
     director:       Seq[String],
     cast:           Seq[String],
-    runtimeMinutes: Option[Int]     = None,
-    releaseYear:    Option[Int]     = None,
-    countries:      Seq[String]     = Seq.empty
+    runtimeMinutes: Option[Int],
+    releaseYear:    Option[Int],
+    countries:      Seq[String]
   )
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(RepertoireUrl, BaseUrl)

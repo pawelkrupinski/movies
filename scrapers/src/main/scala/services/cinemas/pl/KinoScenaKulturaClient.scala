@@ -34,7 +34,7 @@ import tools.HttpFetch
  */
 class KinoScenaKulturaClient(
   http:        HttpFetch,
-  override val cinema: Cinema = KinoScenaKultura
+  override val cinema: Cinema
 ) extends ListingPageScraper(http, KinoScenaKulturaClient.RepertoireUrl, KinoScenaKulturaClient.RepertoireUrl) {
   protected def parsePage(html: String): Seq[CinemaMovie] =
     KinoScenaKulturaClient.parse(html, cinema)

@@ -57,7 +57,7 @@ object MixedFilmDetector {
    *  `directors` is pre-computed because comparing names needs the normalizer, which a
    *  slot doesn't carry. */
   case class Group(identity: Set[String], slots: Seq[(Source, SourceData)], directors: Set[String],
-                   numbers: Set[String] = Set.empty) {
+                   numbers: Set[String]) {
     def runtimes: Set[Int] = slots.flatMap(_._2.runtimeMinutes).toSet
     def years:    Set[Int] = slots.flatMap(_._2.releaseYear).toSet
   }

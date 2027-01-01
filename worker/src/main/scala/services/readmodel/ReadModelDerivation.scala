@@ -96,7 +96,7 @@ object ReadModelDerivation {
 
   /** The pass a store derived under `recorded` is owed: none when it is current, everything
    *  (`Full`) when the version is unknown to this code or none was ever recorded. */
-  def owedSince(recorded: Option[DerivationVersion], history: Seq[Derivation] = History): Option[DerivationScope] =
+  def owedSince(recorded: Option[DerivationVersion], history: Seq[Derivation]): Option[DerivationScope] =
     recorded match {
       case Some(version) if version == latestOf(history) => None
       case Some(version) =>

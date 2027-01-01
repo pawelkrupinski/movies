@@ -44,7 +44,7 @@ import tools.RegexText.rx
  */
 class KinoMoskwaClient(
   http:             HttpFetch,
-  override val cinema: Cinema = KinoMoskwa,
+  override val cinema: Cinema,
   today:            => LocalDate
 ) extends ChunkedCinemaScraper with SingleSiteScraper {
 

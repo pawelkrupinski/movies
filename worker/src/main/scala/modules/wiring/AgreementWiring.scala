@@ -72,11 +72,11 @@ trait AgreementWiring { self: WorkerWiring =>
    *  question memory ([[identityQuestionMemory]]): a cluster settles once every question it waits on was. */
   def newAgreementStage(stored: services.identity.agreement.AgreementVerdicts, stageClock: java.time.Clock,
                         ask: Set[services.identity.vocabulary.Question] => Unit = _ => (),
-                        metrics: services.identity.agreement.AgreementStage.Metrics = services.identity.agreement.AgreementStage.Metrics.Silent,
-                        askNow: services.identity.agreement.AgreementStage.AskNow = services.identity.agreement.AgreementStage.AskNow.Never,
+                        metrics: services.identity.agreement.AgreementStage.Metrics,
+                        askNow: services.identity.agreement.AgreementStage.AskNow,
                         staging: Option[Seq[services.identity.staging.StagingEvent] => Unit] = None,
                         keys: services.identity.agreement.AgreementKeys,
-                        searchFilings: Option[services.identity.agreement.SearchFilings] = None)
+                        searchFilings: Option[services.identity.agreement.SearchFilings])
       : services.identity.agreement.AgreementStage =
     services.identity.agreement.AgreementStageComposition(
       services.identity.agreement.AgreementStageComposition.Sources(

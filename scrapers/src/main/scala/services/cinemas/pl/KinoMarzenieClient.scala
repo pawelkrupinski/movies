@@ -67,7 +67,7 @@ import tools.{HttpFetch, HttpRead, ReadOutcome}
  */
 class KinoMarzenieClient(
   protected val http:        HttpFetch,
-  override val cinema: Cinema = KinoMarzenie,
+  override val cinema: Cinema,
   today:       => LocalDate
 ) extends ChunkedCinemaScraper with SingleSiteScraper with PageDetails {
 

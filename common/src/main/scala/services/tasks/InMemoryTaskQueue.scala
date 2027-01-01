@@ -31,8 +31,8 @@ open class InMemoryTaskQueue extends LeasedTaskQueue {
     attempts:       Int,
     workerId:       Option[WorkerId],
     leaseExpiresAt: Option[Instant],
-    nextEligibleAt: Option[Instant] = None,
-    enqueuedAt:     Option[Instant] = None,
+    nextEligibleAt: Option[Instant],
+    enqueuedAt:     Option[Instant],
     lastError:      Option[String]  = None
   ) {
     def matches(matching: TaskRowMatch): Boolean =

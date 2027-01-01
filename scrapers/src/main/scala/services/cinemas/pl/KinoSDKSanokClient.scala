@@ -49,7 +49,7 @@ import tools.HttpFetch
  */
 class KinoSDKSanokClient(
   http:   HttpFetch,
-  override val cinema: Cinema = KinoSDK,
+  override val cinema: Cinema,
   today:  => LocalDate
 ) extends CinemaScraper with OnlyMovieEventsFilter {
 

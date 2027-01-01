@@ -14,8 +14,8 @@ import java.time.Instant
  * (JFR, same day).
  */
 final class ChunkSlices(
-  pageMemo:    ChunkPageMemo = ChunkPageMemo.none,
-  memoMetrics: ChunkPageMemoMetrics = ChunkPageMemoMetrics.noop
+  pageMemo:    ChunkPageMemo,
+  memoMetrics: ChunkPageMemoMetrics
 ) extends Logging {
 
   /** The chunk `key` of `cinema`, read through `scraper`: its encoded slice, and whether every read in it

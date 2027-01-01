@@ -39,7 +39,7 @@ import tools.HttpFetch
  */
 class KinoStylowyClient(
   protected val http:  HttpFetch,
-  override val cinema: Cinema = KinoStylowy,
+  override val cinema: Cinema,
   today: => LocalDate
 ) extends CinemaScraper with PageDetails {
 

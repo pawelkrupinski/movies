@@ -108,7 +108,7 @@ object SystemBiletowyClient {
    *  none), so each is optional and a blank or zero reads as unknown. */
   private case class Identity(director: Seq[String], originalTitle: Option[String], year: Option[Int],
                               countries: Seq[String], runtime: Option[Int],
-                              genres: Seq[String] = Seq.empty, synopsis: Option[String] = None)
+                              genres: Seq[String], synopsis: Option[String])
 
   private def identity(event: SystemBiletowyWire.Event, title: String): Identity = {
     val director = event.director.map(names => names.split("[,;]").iterator.map(_.trim).filter(_.nonEmpty).toSeq)

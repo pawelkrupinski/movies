@@ -9,7 +9,7 @@ import services.identity.vocabulary.Question
  *  filed. A failure is remembered by the asker, as on the queue, and asked again once its wait ends; one still inside
  *  its wait is not asked. */
 final class InlineFamilyAsks(asker: AgreementAsker, pool: java.util.concurrent.ExecutorService, stopwatch: tools.Stopwatch,
-                             metrics: AgreementQuestionMetrics = AgreementQuestionMetrics.Silent)
+                             metrics: AgreementQuestionMetrics)
     extends services.identity.agreement.AgreementStage.AskNow {
   override def timedBy: Option[tools.Stopwatch] = Some(stopwatch)
   def apply(questions: Set[Question], within: scala.concurrent.duration.FiniteDuration): Unit = {

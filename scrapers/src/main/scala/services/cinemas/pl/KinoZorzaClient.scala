@@ -44,7 +44,7 @@ import tools.{HttpFetch, HttpRead}
  */
 class KinoZorzaClient(
   protected val http:             HttpFetch,
-  override val cinema: Cinema = KinoZorza,
+  override val cinema: Cinema,
   today:            => LocalDate
 ) extends SingleSiteScraper with PageDetails {
 

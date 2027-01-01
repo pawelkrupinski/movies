@@ -400,9 +400,9 @@ object FilmwebClient {
    *  [[FilmwebClient.pickBest]] and is stored on the Filmweb slot as a Polish
    *  synopsis fallback. Other /preview fields (cast, duration, countries) are
    *  present in the JSON but unused. */
-  case class FilmPreview(directors: Set[String], genres: Seq[String] = Seq.empty, plot: Option[String] = None,
-                         runtime: Option[Int] = None, countries: Seq[String] = Nil, originalTitle: Option[String] = None,
-                         year: Option[Int] = None, entity: Option[String] = None)
+  case class FilmPreview(directors: Set[String], genres: Seq[String], plot: Option[String],
+                         runtime: Option[Int], countries: Seq[String], originalTitle: Option[String],
+                         year: Option[Int], entity: Option[String])
 
   /** Resolved Filmweb metadata for a film — the Filmweb counterpart of a TMDB /
    *  IMDb content slot. Canonical URL + optional 1–10 user rating + Polish genre

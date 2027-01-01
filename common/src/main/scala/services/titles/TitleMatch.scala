@@ -187,7 +187,7 @@ object TitleMatch {
     left:          Iterable[String],
     right:         Iterable[String],
     sanitize:      String => String,
-    maxTokenEdits: Int = 0
+    maxTokenEdits: Int
   ): Boolean = {
     val rightTokens = right.iterator.flatMap(distinctiveTokens(_, sanitize)).toSet
     left.iterator.flatMap(distinctiveTokens(_, sanitize)).exists { l =>

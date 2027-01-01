@@ -37,7 +37,7 @@ import services.cinemas.common.ScrapeRuntime
  */
 class KinoRomaRawaClient(
   http:  HttpFetch,
-  override val cinema: Cinema = KinoRomaRawa,
+  override val cinema: Cinema,
   today: => LocalDate
 ) extends SingleSiteScraper {
 

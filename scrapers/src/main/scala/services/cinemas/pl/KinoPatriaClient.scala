@@ -38,7 +38,7 @@ import tools.RegexText.rx
  */
 class KinoPatriaClient(
   http:  HttpFetch,
-  override val cinema: Cinema = KinoPatria,
+  override val cinema: Cinema,
   today: => LocalDate
 ) extends SingleSiteScraper {
 

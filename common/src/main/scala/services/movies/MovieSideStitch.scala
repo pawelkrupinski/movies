@@ -92,7 +92,7 @@ final class MovieSideStitch(
    *  film has. Declining to produce a record costs one missed re-projection, which the
    *  film's next write repeats; producing an empty one empties a live film off the site.
    *  `ShowtimeReading.Skipped` skips the `screenings` read entirely: the slots-only row. */
-  def decode(dto: StoredMovieDto, showtimes: models.ShowtimeReading = models.ShowtimeReading.Included)(using LatestTitleYear): Option[StoredMovieRecord] = {
+  def decode(dto: StoredMovieDto, showtimes: models.ShowtimeReading)(using LatestTitleYear): Option[StoredMovieRecord] = {
     val id          = FilmId(dto._id)
     val storedSlots = MovieSideStitch.read(slots)(_.findForFilmChecked(id))
     // Only read once the slots were: a failed slot read skips the row whatever the showtimes say.

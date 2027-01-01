@@ -35,7 +35,7 @@ import tools.{HttpFetch, HttpRead}
  */
 class KinoStudioClient(
   http:             HttpFetch,
-  override val cinema: Cinema = KinoStudio,
+  override val cinema: Cinema,
   today:            => LocalDate
 ) extends SingleSiteScraper {
 
