@@ -37,4 +37,10 @@ class FeedLinkSpec extends AnyFlatSpec with Matchers {
         prefix + "1 other source(s) back 903746, a current release, at 3 venues against an older film's link"
     }
   }
+
+  "the venue's own fact a linked film contradicts" should "name another director, beside a year or a running time" in {
+    val record = measures.Film("Lauras Stern", year = Some(2021), directors = Some(Seq("Thomas Heinemann")))
+    FeedLink.contradiction(MeasuredListing("Lauras Stern", directors = Seq("Jean Renoir")), record) shouldBe Some("director Jean Renoir")
+    FeedLink.contradiction(MeasuredListing("Lauras Stern", directors = Seq("Thomas Heinemann")), record) shouldBe None
+  }
 }

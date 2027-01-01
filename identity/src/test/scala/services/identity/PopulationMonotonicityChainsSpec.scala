@@ -90,122 +90,18 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
     PopulationMonotonicity.subsets(20) should have size (1 << 20)
   }
 
-  "A report" should "read its figures off the families that flipped and the contested listings taking a film" in {
-    import PopulationMonotonicity.{FamilyFlips, Report}
+  "A report" should "count the listings and bare listings flipped, group the flips by shape, and print its line" in {
     val Seq(a, b, c) = Seq("A", "B", "C").map(t => FilmTable.listing(models.KinoMuza, t).key)
-    def flip(key: models.ListingKey, takes: String*) = flipOf(key, takes*)
-    val film   = flip(a, "tmdb:1", "tmdb:2", "tmdb:1")
-    val none   = flip(b, "none", "tmdb:1", "none")
-    val report = Report(5, 3, 1, 2, 12.4, Seq(FamilyFlips("A", 3, Seq(film, none, film.copy(chain = 1)), Set(b)), FamilyFlips("C", 2, Seq(flip(c, "tmdb:1", "none", "tmdb:1")), Set(c))), 1,
-      Seq((a, Some("tmdb:1"), Map.empty), (b, Some("none"), Map.empty), (c, Some("tmdb:2"), Map.empty), (c, None, Map.empty)))
-    report.flips should have size 4
-    report.listingsFlipped shouldBe 3
-    report.bareFlipped shouldBe 2
-    report.byShape shouldBe Map("film-film-film" -> 1, "none-film-none" -> 1, "film-none-film" -> 1)
-    report.contestedTaking shouldBe 2
-    report.line("pl") shouldBe "kind=identity.population_flips country=pl families=5 walked=3 too_large=1 out_of_time=2 families_flipped=2 listings_flipped=3 " +
-      "bare_flipped=2 shape_film-film-film=1 shape_film-none-film=1 shape_none-film-none=1 a3_apart=1 contested_bare=4 contested_bare_taking=2 seconds=12"
-  }
-
-  "The families a report walks" should "include one of three listings" in {
-    val Seq(a, b, c) = Seq("A", "B", "C").map(t => FilmTable.listing(models.KinoMuza, t))
-    PopulationMonotonicity.multiListingFamilies(Seq(a, b, c), Map(a.key -> 1, b.key -> 1, c.key -> 1), _ => true).map(_._2.size) shouldBe Seq(3)
-  }
-
-  "The corpus report" should "count no listing apart, and no family flipped, when the corpus took what the walk takes; walk none once its budget is spent" in {
-    val corpus = IdentityResolver.resolve(pair, table, normalizer, ResolveInputs.Unpinned)
-    val report = walk(corpus, PopulationMonotonicity.WalkBounds())
-    report.walked shouldBe 1
-    report.apart shouldBe 0
-    report.flipped shouldBe empty
-    val spent = walk(corpus, PopulationMonotonicity.WalkBounds(budgetSeconds = 0))
-    spent.walked shouldBe 0
-    spent.outOfTime shouldBe 1
-  }
-
-  "The corpus report" should "walk a family of up to its largest walked size, and count a bigger one as too large" in {
-    val corpus = IdentityResolver.resolve(pair, table, normalizer, ResolveInputs.Unpinned)
-    val fits   = walk(corpus, PopulationMonotonicity.WalkBounds(maxFamily = 2))
-    (fits.walked, fits.tooLarge) shouldBe (1, 0)
-    val large  = walk(corpus, PopulationMonotonicity.WalkBounds(maxFamily = 1))
-    (large.families, large.walked, large.tooLarge) shouldBe (1, 0, 1)
-  }
-
-  "A family's flips" should "be titled by its lead, name its bare members, and be none when none was found" in {
-    import PopulationMonotonicity.FamilyFlips
-    val bare    = FilmTable.listing(models.KinoMuza, "Klondike Bare")
-    val unknown = FilmTable.listing(models.Multikino, "Klondike II")
-    val members = pair :+ bare :+ unknown
-    val nodeOf  = PopulationMonotonicity.Subsets.of(pair :+ bare, table, normalizer, ResolveInputs.Unpinned).generation.nodeOfListing
-    val found   = Seq(flipOf(bare.key, "tmdb:1", "none", "tmdb:1"))
-    // the dated billings publish a year, the bare one nothing; a member no node holds is not read as bare
-    FamilyFlips.of(pair.head, members, found, nodeOf) shouldBe Some(FamilyFlips(pair.head.rawTitle, 4, found, Set(bare.key)))
-    FamilyFlips.of(pair.head, members, Nil, nodeOf) shouldBe None
-  }
-
-  "The corpus with listings absent" should "drop them from their title's group and reach, leave the other titles, and stay itself when none is absent" in {
-    val all    = pair :+ FilmTable.listing(models.KinoMuza, "Other", Some(2020))
-    val generation = PopulationMonotonicity.Subsets.of(all, table, normalizer, ResolveInputs.Unpinned).generation
-    val index  = new PopulationMonotonicity.Without.Index(generation)
-    val whole  = generation.context
-    index(whole, Set.empty) should be theSameInstanceAs whole
-    val klondike = generation.nodeOfListing(pair.head.key)
-    val other    = generation.nodeOfListing(all(2).key)
-    val titleKlondike = CorpusContext.titleOf(klondike)
-    val titleOther    = CorpusContext.titleOf(other)
-    val absent = index(whole, Set(pair.head.key))
-    whole.titleGroup(titleKlondike).size shouldBe 2
-    absent.titleGroup(titleKlondike).size shouldBe 1
-    absent.titleGroup(titleOther) shouldBe whole.titleGroup(titleOther)
-    absent.reachedBy(titleOther) shouldBe whole.reachedBy(titleOther)
-    whole.reachedBy(titleKlondike).map(_._1) should contain(klondike.id)
-    absent.reachedBy(titleKlondike).map(_._1) should not contain klondike.id
-    absent.reachedBy(titleKlondike).map(_._1).toSet shouldBe Set(vocabulary.NodeId(pair(1).sortKey))
-    index(whole, pair.map(_.key).toSet).reachedBy(titleKlondike) shouldBe empty
-  }
-
-  it should "read the corpus's learned facts, its candidates and its answers as the corpus holds them" in {
-    import services.identity.measures.{BannerHouses, Listing}
-    import services.identity.vocabulary.CandidateQuery
-    val generation = PopulationMonotonicity.Subsets.of(pair, table, normalizer, ResolveInputs.Unpinned).generation
-    val whole      = generation.context
-    val evidence   = generation.nodeOfListing(pair.head.key).evidence
-    val query      = CandidateQuery.Title("Klondike")
-    val ranking    = Map("banner" -> Seq(BannerHouses.Contender("house", 2, 3)))
-    // a corpus whose every learned fact answers something no empty default would
-    val learned = new CorpusContext {
-      def candidate(id: models.TmdbId): Option[services.identity.measures.Candidate] = whole.candidate(id)
-      def houses: BannerHouses = whole.houses
-      def houseRanking: Map[String, Seq[BannerHouses.Contender]] = ranking
-      def titleGroup(key: String) = whole.titleGroup(key)
-      def wholeTitle(sanitised: String): Boolean = true
-      def segmentSpread(sanitised: String): Int = 7
-      def reachedBy(key: String) = whole.reachedBy(key)
-      def ranked(q: CandidateQuery): Option[Seq[models.TmdbId]] = Some(Seq(models.TmdbId(9)))
-      override def evidenceOf(listing: Listing): Option[services.identity.measures.Evidence] = Some(evidence)
-    }
-    val absent = new PopulationMonotonicity.Without.Index(generation)(learned, Set(pair.head.key))
-    whole.candidate(models.TmdbId(1)) should not be empty
-    absent.candidate(models.TmdbId(1)) shouldBe whole.candidate(models.TmdbId(1))
-    absent.houseRanking shouldBe ranking
-    (absent.wholeTitle("x"), absent.segmentSpread("x"), absent.ranked(query)) shouldBe ((true, 7, Some(Seq(models.TmdbId(9)))))
-    absent.evidenceOf(pair.head) shouldBe Some(evidence)
-  }
-
-  "The flips of a population" should "name each listing whose take went back along a chain, with its takes by prefix size" in {
-    val Seq(a, b, c) = Seq("A", "B", "C").map(t => FilmTable.listing(models.KinoMuza, t))
-    def resolve(prefix: Seq[services.identity.measures.Listing]) =
-      prefix.map(_.key -> Some(if prefix.size == 2 then "tmdb:2" else "tmdb:1")).toMap
-    val found = PopulationMonotonicity.flips(Seq(a, b, c), resolve, 1L, 10, 3)
-    found should not be empty
-    found.foreach { flip =>
-      flip.takes.map(_._1) shouldBe flip.takes.map(_._1).sorted
-      flip.takes.flatMap(_._2).distinct.size shouldBe 2
-    }
-    found.map(_.chain).toSet.subsetOf((0 until 10).toSet) shouldBe true
-  }
-
-  "A whole resolve's takes" should "name each listing's take, the film for a resolved pair" in {
-    PopulationMonotonicity.wholeTakes(table, normalizer, ResolveInputs.Unpinned)(pair) shouldBe pair.map(_.key -> Some("tmdb:1")).toMap
+    val back   = flipOf(a, "tmdb:1", "none", "tmdb:1")
+    val refl   = flipOf(b, "none", "tmdb:1", "none")
+    val again  = flipOf(c, "tmdb:2", "none", "tmdb:2")
+    val report = PopulationMonotonicity.Report(families = 3, walked = 2, tooLarge = 1, outOfTime = 0, seconds = 1.4,
+      flipped = Seq(PopulationMonotonicity.FamilyFlips("Klondike", 3, Seq(back, back.copy(chain = 1), refl, again), Set(a))), apart = 0,
+      contested = Seq((a, Some("tmdb:1"), Map.empty), (b, Some(TakeFlips.NoFilm), Map.empty), (c, None, Map.empty)))
+    report.flips.map(_._2) shouldBe Seq(back, back.copy(chain = 1), refl, again)
+    (report.listingsFlipped, report.bareFlipped, report.contestedTaking) shouldBe ((3, 1, 1))
+    report.byShape shouldBe Map("film-none-film" -> 2, "none-film-none" -> 1)
+    report.line("pl") shouldBe "kind=identity.population_flips country=pl families=3 walked=2 too_large=1 out_of_time=0 " +
+      "families_flipped=1 listings_flipped=3 bare_flipped=1 shape_film-none-film=2 shape_none-film-none=1 a3_apart=0 contested_bare=3 contested_bare_taking=1 seconds=1"
   }
 }

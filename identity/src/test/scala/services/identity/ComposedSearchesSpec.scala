@@ -83,4 +83,8 @@ class ComposedSearchesSpec extends AnyFlatSpec with Matchers {
     new Steps(movies = Map("Camino dla opornych" -> movies)).search(CandidateQuery.ImdbTitled("Camino dla opornych")) shouldBe
       Answer.Unknown
   }
+
+  "the films listed under a title" should "be none for a title that keys to nothing, whatever IMDb suggests" in {
+    ComposedSearches.listedUnder("!?", Seq(movie(1, "Es")), _ => None) shouldBe Some(Nil)
+  }
 }

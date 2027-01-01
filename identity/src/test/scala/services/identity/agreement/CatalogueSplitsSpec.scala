@@ -34,4 +34,10 @@ class CatalogueSplitsSpec extends AnyFlatSpec with Matchers {
     CatalogueSplits.of(Seq(take(KinoMuza, "Emil", 1931, 1931),
       take(Rialto, "Emil", 2026, 2026, Seq(CatalogueId(CatalogueSources.Webedia.source, "99"))))) shouldBe empty
   }
+
+  it should "order a film's other sides by how many listings took them, the larger first, ties by film" in {
+    val takes = Seq(take(KinoMuza, "Emil", 1, 1931), take(Helios, "Emil", 2, 1931), take(Rialto, "Emil", 2, 1931), take(models.Multikino, "Emil", 3, 1931))
+    CatalogueSplits.of(takes).find(_.film == "tmdb:1").map(_.why) shouldBe
+      Some("webedia 1234 also names tmdb:2 (2 listings), tmdb:3 (1 listing); this film 1 listing")
+  }
 }

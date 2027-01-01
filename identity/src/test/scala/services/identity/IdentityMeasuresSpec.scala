@@ -1490,6 +1490,7 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     IdentityMeasures.countryRelation(Seq("Deutschland"), Some(Seq("XG"))) shouldBe Category("match")
     IdentityMeasures.countryRelation(Seq("Croatia"), Some(Seq("YU"))) shouldBe Category("match")
     IdentityMeasures.countryRelation(Seq("Serbia"), Some(Seq("CS"))) shouldBe Category("match")
+    IdentityMeasures.countryRelation(Seq("France"), Some(Nil)) shouldBe Missing("film")
     // two successors of one state are two countries
     IdentityMeasures.countryRelation(Seq("Slovakia"), Some(Seq("CZ"))) shouldBe Category("mismatch")
     IdentityMeasures.countryRelation(Seq("Ukraine"), Some(Seq("RU"))) shouldBe Category("mismatch")

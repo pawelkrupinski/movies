@@ -75,6 +75,10 @@ class VenueSlotMemoSpec extends AnyFlatSpec with Matchers {
     val base = VenueSlotMemo.fingerprint(7L, lalka, lean("Lalka"))
     VenueSlotMemo.fingerprint(7L, lalka, Seq(lean("Lalka").map { case (_, slot) => (CinemaShowing(KinoMuza, "other"): models.Source) -> slot }*)) should not be base
     VenueSlotMemo.fingerprint(7L, lalka, Seq(lean("Lalka").map { case (_, slot) => (CinemaShowing(KinoApollo, "lalka"): models.Source) -> slot }*)) should not be base
+    // a slot shown by a film database, not a venue, is named by its source
+    val imdb = VenueSlotMemo.fingerprint(7L, lalka, Seq(lean("Lalka").map { case (_, slot) => (models.Imdb: models.Source) -> slot }*))
+    imdb should not be base
+    imdb should not be VenueSlotMemo.fingerprint(7L, lalka, Seq(lean("Lalka").map { case (_, slot) => (models.Tmdb: models.Source) -> slot }*))
   }
 
   // A restarted worker's memo is seeded with the fingerprints the last run kept (VenueSlotFingerprints): before its first

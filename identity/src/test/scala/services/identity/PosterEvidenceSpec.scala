@@ -74,6 +74,11 @@ class PosterEvidenceSpec extends AnyFlatSpec with Matchers {
     PosterEvidence.veto(Some(TmdbId(1)), Seq(Map(TmdbId(1) -> None, TmdbId(2) -> Some(0)))) shouldBe Some(TmdbId(2) -> 0)
   }
 
+  it should "name the nearest of several candidates one poster matches, the lower id on a tie" in {
+    PosterEvidence.veto(Some(TmdbId(1)), Seq(Map(TmdbId(1) -> Some(30), TmdbId(5) -> Some(3), TmdbId(4) -> Some(2)))) shouldBe Some(TmdbId(4) -> 2)
+    PosterEvidence.veto(Some(TmdbId(1)), Seq(Map(TmdbId(1) -> Some(30), TmdbId(7) -> Some(2), TmdbId(6) -> Some(2)))) shouldBe Some(TmdbId(6) -> 2)
+  }
+
   it should "refuse a film one venue's poster names another candidate against, however near another venue's poster is" in {
     // PL "Dyrygent": Kino Marzenie's poster is Wajda's (8 bits), Patria's Provaznik's (6 bits, Wajda's 30)
     PosterEvidence.veto(Some(TmdbId(95269)), Seq(Map(TmdbId(95269) -> Some(8), TmdbId(1483477) -> Some(30)), Map(TmdbId(95269) -> Some(30), TmdbId(1483477) -> Some(6)))) shouldBe
