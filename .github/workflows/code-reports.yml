@@ -34,8 +34,11 @@ name: Code reports
 #   mutants gate        every module's mutation artifact into target/, then python3 -m ratchets.mutants_gate check:
 #                       test/resources/mutants-baseline.tsv, no kept mutants (test/resources/mutants-exceptions.tsv stays empty).
 # Each gate runs only over its report of EVERY module (the plan's coverage-gate / mutation-gate): a narrowed dispatch is
-# a report alone. A fall is recorded by `update` over the artifacts in a commit; a rise needs a test (or `Coverage:` /
-# `Mutation:` and its row raised).
+# a report alone. THE WEEKLY FALLS: no push measures either report, so no push can record its falls (the library's fall lock):
+# each gate's step first runs scripts/ci/report_gate_falls.py, which applies every measured fall (never a rise) to the run's
+# copy of the baseline, then the library's `check` fails on what is left (a rise, a new file, an unmeasured file, a thin
+# measure). The rewritten baseline is the artifact `<gate>-baseline-recorded`: recording the falls is downloading it over
+# test/resources/ and committing it (a fall needs no trailer). A rise needs a test (or `Coverage:` / `Mutation:` and its row raised).
 #
 # By hand: `gh workflow run code-reports.yml -f reports=mutation -f modules=base` (empty: both reports, every module;
 # a sharded module's row alone by its name, `-f modules=identity-2of12`; the method level's first pass:
@@ -216,10 +219,21 @@ jobs:
                   PYTHONPATH: vendor/ratchets/python
               run: |
                   status=0
-                  python3 -B -m ratchets.uncovered_gate check > target/uncovered-gate.txt 2>&1 || status=$?
-                  cat target/uncovered-gate.txt
+                  touch target/uncovered-falls.txt target/uncovered-gate.txt
+                  python3 -B scripts/ci/report_gate_falls.py uncovered --out target/uncovered-baseline.tsv > target/uncovered-falls.txt 2>&1 || status=$?
+                  [ "$status" != 0 ] || python3 -B -m ratchets.uncovered_gate check > target/uncovered-gate.txt 2>&1 || status=$?
+                  cat target/uncovered-falls.txt target/uncovered-gate.txt
                   { echo '### uncovered gate'; echo '```'; tail -40 target/uncovered-gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+                  { echo '### uncovered falls (recorded in the uncovered-baseline-recorded artifact)'; echo '```'; tail -60 target/uncovered-falls.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
                   exit "$status"
+            - uses: actions/upload-artifact@v6
+              if: ${{ !cancelled() && needs.plan.outputs.coverage-gate == 'true' }}
+              with:
+                  name: uncovered-baseline-recorded
+                  overwrite: true
+                  path: target/uncovered-baseline.tsv
+                  if-no-files-found: ignore
+                  retention-days: 90
             - uses: actions/upload-artifact@v6
               if: ${{ !cancelled() }}
               with:
@@ -231,6 +245,7 @@ jobs:
                       target/coverage-report.tsv
                       target/coverage-report.log
                       target/uncovered-gate.txt
+                      target/uncovered-falls.txt
                   if-no-files-found: ignore
                   retention-days: 90
             - uses: ./.github/actions/job-telemetry
@@ -420,10 +435,24 @@ jobs:
                   PYTHONPATH: vendor/ratchets/python
               run: |
                   status=0
-                  python3 -B -m ratchets.mutants_gate check > target/mutants-gate.txt 2>&1 || status=$?
-                  cat target/mutants-gate.txt
+                  touch target/mutants-falls.txt target/mutants-gate.txt
+                  python3 -B scripts/ci/report_gate_falls.py mutants --out target/mutants-baseline.tsv > target/mutants-falls.txt 2>&1 || status=$?
+                  [ "$status" != 0 ] || python3 -B -m ratchets.mutants_gate check > target/mutants-gate.txt 2>&1 || status=$?
+                  cat target/mutants-falls.txt target/mutants-gate.txt
                   { echo '### surviving-mutants gate'; echo '```'; tail -40 target/mutants-gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+                  { echo '### surviving-mutants falls (recorded in the mutants-baseline-recorded artifact)'; echo '```'; tail -60 target/mutants-falls.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
                   exit "$status"
+            - uses: actions/upload-artifact@v6
+              if: ${{ !cancelled() }}
+              with:
+                  name: mutants-baseline-recorded
+                  overwrite: true
+                  path: |
+                      target/mutants-baseline.tsv
+                      target/mutants-falls.txt
+                      target/mutants-gate.txt
+                  if-no-files-found: ignore
+                  retention-days: 90
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:

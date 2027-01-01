@@ -161,8 +161,12 @@ files** (the owner, 2026-12-26): `test/resources/mutants-exceptions.tsv` stays e
 equivalent mutant is made catchable: inject the clock or randomness so a test hits the exact boundary, delete the redundant code (verified
 from every caller, in its own commit), or rewrite it; behaviour is pinned by a test first and never changes. **A log call BELOW ERROR is
 Ignored and untested** (the owner, 2026-12-28 "1b": ERROR and alert texts stay mutated and asserted -- someone acts on them; it narrowed 2026-12-27's all-levels rule, which had widened 2026-12-26's below-ERROR rule): the mutation job's fork overlay sets `strykerMacroCalls := Seq("trace", "debug", "info", "warn")`, matched by
-method NAME alone, so no production method of ours carries one of those names (a test holds it). A rise needs a test, or its baseline row raised under `Coverage:` / `Mutation:` -- record a fall with `PYTHONPATH=vendor/ratchets/python
-python3 -m ratchets.<gate> update` over the run's artifacts (the gate reads them at their repository paths). Both go highest-value code first -- movies has no money path, so: the identity
+method NAME alone, so no production method of ours carries one of those names (a test holds it). A rise needs a test, or its baseline row raised under `Coverage:` / `Mutation:` -- the weekly run records its own falls (2027-01-01: no push
+measures either report, so the library's fall lock had turned every lane's improvement into the next weekly red, Code reports 52976613528):
+each gate's step first runs `scripts/ci/report_gate_falls.py <gate>`, applying every measured fall and no rise to the run's baseline,
+so the gate fails only on a rise, a new or unmeasured file, or a thin measure; recording them is downloading the
+`<gate>-baseline-recorded` artifact over `test/resources/` and committing it. A local run records with `PYTHONPATH=vendor/ratchets/python
+python3 -m ratchets.<gate> update` over its reports (the gate reads them at their repository paths). Both go highest-value code first -- movies has no money path, so: the identity
 resolver, the scrapers' parsing, the read-model projection. Never on a push: the reports take hours, so a red is the weekly run's issue, not THE GATE.
 
 ## Lists: `Nil`, and prepend
