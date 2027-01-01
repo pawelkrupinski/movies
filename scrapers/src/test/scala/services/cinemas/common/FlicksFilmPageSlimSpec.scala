@@ -53,4 +53,29 @@ class FlicksFilmPageSlimSpec extends AnyFlatSpec with Matchers {
     FlicksFilmPage.slimmed(tabsFirst) shouldBe tabsFirst
     "application/ld\\+json\">".r.findAllMatchIn(FlicksFilmPage.slimmed(inlineJs)).size shouldBe 1
   }
+
+  // ---- what is kept, over plain page text ----
+  private val Json = """<script type="application/ld+json">{"@type":"Movie"}</script>"""
+  private val Head = """<html><div class="movie-hero-v6">hero</div>"""
+  private val Tabs = """<div id="movie-tabs">tab tab tab</div>"""
+
+  "FlicksFilmPage.slimmed" should "keep the page whole when it has no tabs mark, or hero markup after it" in {
+    val plain = "<html><body>no tabs here</body></html>"
+    FlicksFilmPage.slimmed(plain) shouldBe plain
+    val heroAfter = """<div id="movie-tabs"></div><div class="movie-hero-v6"></div>"""
+    FlicksFilmPage.slimmed(heroAfter) shouldBe heroAfter
+  }
+
+  it should "keep everything before the tabs and then each schema.org block after them, in order" in {
+    FlicksFilmPage.slimmed(s"$Head$Tabs$Json<p>between</p>$Json<footer/>") shouldBe s"$Head$Json$Json"
+  }
+
+  it should "not take a mention of the schema type in inline script, or in another tag's attribute, for a block" in {
+    val html = s"""$Head<div id="movie-tabs"></div><script>var t = "application/ld+json";</script><div data-x="application/ld+json">x</div>"""
+    FlicksFilmPage.slimmed(html) shouldBe Head
+  }
+
+  it should "stop at a block whose script never closes" in {
+    FlicksFilmPage.slimmed(s"""$Head<div id="movie-tabs"></div><script type="application/ld+json">{""") shouldBe Head
+  }
 }
