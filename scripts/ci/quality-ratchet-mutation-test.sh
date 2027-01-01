@@ -66,10 +66,12 @@ sys.exit(0 if n == 1 else 1)
 PY
   check "the mutant '$name' is aimed at exactly one check in the tool" 0 "$?"
 done
-# -f: unittest stops at a mutant's first failing test, all it takes to kill one (the clean run below stays whole)
+# a mutant's run stops at its first failing test, all it takes to kill one (the clean run below stays whole), and
+# killer_first.py asks the test quality-ratchet-killers.tsv names for it first
 # shellcheck disable=SC2016 # expanded by the inner bash
-seq 1 "$i" | "$REPO_ROOT/scripts/gov-parallel" --job mutation-tests -P 4 -I{} bash -c 'RATCHETS_LIBRARY_PYTHON="$1/mutants/$2/library" QUALITY_RATCHET_UNDER_TEST="$1/mutants/$2/quality_ratchet.py" python3 "$3" -f > "$1/mutants/$2.out" 2>&1; echo $? > "$1/mutants/$2.rc"; printf .' \
-  _ "$work" {} "$RATCHET_SUITE"
+seq 1 "$i" | "$REPO_ROOT/scripts/gov-parallel" --job mutation-tests -P 4 -I{} bash -c 'RATCHETS_LIBRARY_PYTHON="$1/mutants/$2/library" QUALITY_RATCHET_UNDER_TEST="$1/mutants/$2/quality_ratchet.py" python3 "$4" "$3" "$5" "$(cat "$1/mutants/$2.name")" > "$1/mutants/$2.out" 2>&1; echo $? > "$1/mutants/$2.rc"; printf .' \
+  _ "$work" {} "$RATCHET_SUITE" \
+  "$REPO_ROOT/scripts/lib/harness/killer_first.py" "$REPO_ROOT/scripts/ci/quality-ratchet-killers.tsv"
 echo
 for n in $(seq 1 "$i"); do
   check "quality_ratchet_test.py fails against the mutant: $(cat "$work/mutants/$n.name")" 1 \
@@ -87,4 +89,6 @@ python3 -u "$RATCHET_SUITE" -v 2>&1 | tee "$work/out" | awk '/ \.\.\. /{printf "
 suite_status=${PIPESTATUS[0]}
 echo
 check "quality_ratchet_test.py passes against the tool itself" 0 "$suite_status"
+# the mutants that took the whole suite: their rows are missing from the table, or name a test that no longer kills them
+sed -n 's/^killer: /  record in quality-ratchet-killers.tsv: /p' "$work"/mutants/*.out
 spec_summary

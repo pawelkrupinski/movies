@@ -138,10 +138,12 @@ PY
   check "the mutant '$name' is aimed at exactly one check in the tool" 0 "$?"
 done
 export COUPLING_PURE_MOVE_CHECK="$REPO_ROOT/scripts/pure_move_check.py"  # beside the tool, not beside each mutant
-# -f: unittest stops at a mutant's first failing test, all it takes to kill one (the clean run below stays whole)
+# a mutant's run stops at its first failing test, all it takes to kill one (the clean run below stays whole), and
+# killer_first.py asks the test coupling-ratchet-killers.tsv names for it first
 # shellcheck disable=SC2016 # expanded by the inner bash
-seq 1 "$i" | "$REPO_ROOT/scripts/gov-parallel" --job mutation-tests -P 4 -I{} bash -c 'COUPLING_RATCHET_UNDER_TEST="$1/mutants/$2/coupling_ratchet.py" python3 "$3" -f > "$1/mutants/$2.out" 2>&1; echo $? > "$1/mutants/$2.rc"' \
-  _ "$work" {} "$REPO_ROOT/scripts/ci/coupling_ratchet_test.py"
+seq 1 "$i" | "$REPO_ROOT/scripts/gov-parallel" --job mutation-tests -P 4 -I{} bash -c 'COUPLING_RATCHET_UNDER_TEST="$1/mutants/$2/coupling_ratchet.py" python3 "$4" "$3" "$5" "$(cat "$1/mutants/$2.name")" > "$1/mutants/$2.out" 2>&1; echo $? > "$1/mutants/$2.rc"' \
+  _ "$work" {} "$REPO_ROOT/scripts/ci/coupling_ratchet_test.py" \
+  "$REPO_ROOT/scripts/lib/harness/killer_first.py" "$REPO_ROOT/scripts/ci/coupling-ratchet-killers.tsv"
 for n in $(seq 1 "$i"); do
   check "coupling_ratchet_test.py fails against the mutant: $(cat "$work/mutants/$n.name")" 1 \
     "$([ "$(cat "$work/mutants/$n.rc" 2> /dev/null)" != 0 ] && echo 1 || echo 0)"
@@ -153,4 +155,6 @@ check "coupling_ratchet_test.py stopped at the first failure against every mutan
 # ...and passes against the tool itself, so the failures above are the mutants'
 python3 "$REPO_ROOT/scripts/ci/coupling_ratchet_test.py" > "$work/out" 2>&1
 check "coupling_ratchet_test.py passes against the tool itself" 0 "$?"
+# the mutants that took the whole suite: their rows are missing from the table, or name a test that no longer kills them
+sed -n 's/^killer: /  record in coupling-ratchet-killers.tsv: /p' "$work"/mutants/*.out
 spec_summary

@@ -1,0 +1,21 @@
+# The quality_ratchet_test.py test that kills each mutant of quality-ratchet-mutation-test.sh, asked first (scripts/lib/harness/killer_first.py: a hint, never the verdict).
+# mutant	killer
+baseline_ratchet.py: a frozen row rising passes	QualityRatchetTest.test_a_below_limit_family_whose_score_rises_is_refused
+baseline_ratchet.py: a same-named source is a move	QualityRatchetTest.test_a_renamed_family_root_carries_its_rows_but_a_rise_in_the_move_is_refused
+baseline_ratchet.py: a deleted source counts as renamed	QualityRatchetTest.test_a_same_named_source_git_does_not_call_a_rename_is_no_move
+baseline_ratchet.py: a move may change the method name	QualityRatchetTest.test_a_moved_source_keeps_only_its_own_method_names
+baseline_ratchet.py: a move is growth	QualityRatchetTest.test_a_source_moved_to_another_package_keeps_its_rows
+baseline_ratchet.py: a new row of a spec recording every row passes unrecorded	QualityRatchetTest.test_a_new_family_within_the_limit_is_recorded_with_its_components
+baseline_ratchet.py: a gone row of a spec recording every row passes unrecorded	QualityRatchetTest.test_a_vanished_family_at_zero_must_be_recorded_gone
+family: a trailer admits a family rise	QualityRatchetTest.test_a_below_limit_family_whose_score_rises_is_refused
+baseline_ratchet.py: a new family past the limit is admitted as fresh	QualityRatchetTest.test_a_design_trailer_no_longer_admits_a_family_rise
+baseline_ratchet.py: a new family is never admitted	QualityRatchetTest.test_a_new_family_within_the_limit_is_recorded_with_its_components
+family: a renamed root carries nothing	QualityRatchetTest.test_a_renamed_family_root_carries_its_rows_but_a_rise_in_the_move_is_refused
+baseline_ratchet.py: a new key past the limit passes	QualityRatchetTest.test_a_clone_group_and_a_repeat_read_the_exceptions_hold_are_theirs_too
+baseline_ratchet.py: the measure's limit is not compared	QualityRatchetTest.test_a_measure_counting_only_longer_clones_fails
+baseline_ratchet.py: a missing limit row passes	QualityRatchetTest.test_a_measure_without_a_limit_row_is_an_error_not_a_pass
+baseline_ratchet.py: a raised limit is no growth	QualityRatchetTest.test_a_raised_clone_token_limit_is_growth
+baseline_ratchet.py: an added or raised row is no growth	QualityRatchetTest.test_a_below_limit_family_whose_score_rises_is_refused
+baseline_ratchet.py: violations never fail	QualityRatchetTest.test_a_below_limit_family_whose_score_rises_is_refused
+baseline_ratchet.py: a move needs no departure	QualityRatchetTest.test_a_moved_source_growing_fails
+baseline_ratchet.py: a move may grow	QualityRatchetTest.test_a_moved_source_growing_fails
