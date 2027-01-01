@@ -10,7 +10,7 @@ class RepositoryWriteOutcomeSpec extends AnyFlatSpec with Matchers {
   private val logger = Logger("services.movies.RepositoryWriteOutcomeSpec")
 
   "A composite write" should "run its next step after a write that landed, and stop at the first that did not" in {
-    var steps = List.empty[String]
+    var steps: List[String] = Nil
     val failed = WriteOutcome.Failed("movies", "upsert", new RuntimeException("boom"))
     WriteOutcome.Written.andThen { steps ::= "second"; WriteOutcome.Written } shouldBe WriteOutcome.Written
     failed.andThen { steps ::= "never"; WriteOutcome.Written } shouldBe failed
