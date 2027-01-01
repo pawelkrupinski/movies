@@ -136,7 +136,6 @@ surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/KinoZbyszekClient.
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/KinoZorzaClient.scala	10
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/KinomuzeumClient.scala	7
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/McswElektrowniaCinemaClient.scala	17
-surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/ModernEventsCalendarClient.scala	13
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/MsiClient.scala	12
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/MultikinoParser.scala	1
 surviving-mutants	scrapers/src/main/scala/services/cinemas/pl/MuranowClient.scala	7
@@ -245,14 +244,11 @@ surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/TheOldCourtClient.
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/TicketTailorClient.scala	2
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/TicketTailorPages.scala	3
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/TicketsolveClient.scala	9
-surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/TivoliWimborneParser.scala	7
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/UkFeed.scala	2
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/UkPrintedTime.scala	2
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/UkSourcesData.scala	2
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/UltimatePicturePalaceParser.scala	5
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/VeeziSessionsParser.scala	1
-surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/VillagePictureHouseCuddingtonParser.scala	9
-surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala	14
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/VistaChain.scala	6
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/VistaParser.scala	5
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/VistaSource.scala	4
@@ -260,8 +256,6 @@ surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/WhitbyPavilionPars
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/WixEventsCinemaParser.scala	4
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/WooCommerceCinemaClient.scala	3
 surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/WooCommerceCinemaParser.scala	4
-surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/WtwCinemasClient.scala	1
-surviving-mutants	scrapers/src/main/scala/services/cinemas/uk/WtwCinemasParser.scala	9
 surviving-mutants	scrapers/src/main/scala/services/cinemas/us/AlamoDrafthouseClient.scala	2
 surviving-mutants	scrapers/src/main/scala/services/cinemas/us/AlamoDrafthouseParser.scala	8
 surviving-mutants	scrapers/src/main/scala/services/cinemas/us/AmcClient.scala	8

@@ -9,7 +9,6 @@ import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.{ModernEventsCalendarClient, ModernEventsCalendarPage}
 
 import java.time.{LocalDate, LocalDateTime}
-import scala.util.chaining.*
 
 /** Replays two venues' Modern Events Calendar pages, captured 2026-09-27 with
  *  the `admin-ajax.php` month loads the calendar's own "next month" arrow
@@ -120,17 +119,19 @@ class ModernEventsCalendarClientSpec extends AnyFlatSpec with Matchers with Opti
   }
 
   it should "count a month as live by a slot in it, though its load also carries another month's" in {
-    // Every load answers September's and October's together: a slot in the requested month or not, the walk ends after three months without one.
+    // Every load answers October's and a copy of it in November together: a slot in the requested month or not, the walk ends after three months without one.
     val loads = new java.util.concurrent.atomic.AtomicInteger(0)
     val replay = new FakeHttpFetch("kino-ck-zambrow") {
       override def post(url: String, body: String, contentType: String): String = {
         loads.incrementAndGet()
-        val both = Seq("9", "10").flatMap(month => super.post(url, body.replaceAll("mec_month=\\d+", s"mec_month=$month"), contentType).pipe(play.api.libs.json.Json.parse).as[play.api.libs.json.JsObject].fields.map((name, value) => s"$month$name" -> value))
+        val october = super.post(url, body.replaceAll("mec_month=\\d+", "mec_month=10"), contentType)
+        val both = Seq("10" -> october, "11" -> october.replace("202610", "202611")).flatMap((month, answer) =>
+          play.api.libs.json.Json.parse(answer).as[play.api.libs.json.JsObject].fields.map((name, value) => s"$month$name" -> value))
         play.api.libs.json.JsObject(both).toString
       }
     }
     new ModernEventsCalendarClient(replay, ModernEventsCalendarPage("https://kino.mokzambrow.pl/"), KinoCKZambrow, today).fetch()
-    loads.get shouldBe 4
+    loads.get shouldBe 5
   }
 
   it should "refuse a page with no calendar skin, naming the page" in {
