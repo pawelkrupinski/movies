@@ -61,4 +61,24 @@ class TruncationTolerantHttpErrorsSpec extends AnyFlatSpec with Matchers {
               new RuntimeException("L6", truncation()))))))
     handler.isClientTruncation(deep) shouldBe false
   }
+
+  private val loggerName = classOf[TruncationTolerantHttpErrors].getName
+
+  private def serverError(cause: Throwable) = {
+    val request = play.api.test.FakeRequest("POST", "/uptime/img-event")
+    scala.concurrent.Await.result(handler.onServerError(request, cause), _root_.tools.SpecTimeouts.Io)
+  }
+
+  "a server error from a truncated body" should "be logged once, at WARN, naming the request and the cause, and still answer 500" in {
+    var status = 0
+    val events = _root_.tools.LogCapture.thisThread(loggerName) { status = serverError(truncation("Entity stream truncation")).header.status }
+    status shouldBe 500
+    events.map(e => e.getLevel.toString -> e.getFormattedMessage) shouldBe
+      Seq("WARN" -> "Client truncated request body for POST /uptime/img-event: EntityStreamException: Entity stream truncation")
+  }
+
+  "a server error of any other kind" should "keep Play's default ERROR, not the truncation WARN" in {
+    val events = _root_.tools.LogCapture.thisThread(loggerName) { serverError(new IllegalStateException("Mongo blip")) }
+    events.map(_.getLevel.toString) shouldBe Seq("ERROR")
+  }
 }

@@ -39,4 +39,12 @@ class FilmRefSpec extends AnyFlatSpec with Matchers {
     FilmRef.tmdb(TmdbId(122)).tmdb shouldBe Some(TmdbId(122))
     FilmRef("imdb", "tt0167260").tmdb shouldBe None
   }
+
+  "a film ref" should "name its page on its own site where the id alone builds one, and none for an unknown source" in {
+    Seq(FilmRef("tmdb", "1"), FilmRef("imdb", "tt2"), FilmRef("filmweb", "3"), FilmRef("wikidata", "Q4"), FilmRef("rt", "5-x"),
+      FilmRef("letterboxd", "6-x"), FilmRef("metacritic", "7-x"), FilmRef("other", "8")).map(_.url) shouldBe Seq(
+      Some("https://www.themoviedb.org/movie/1"), Some("https://www.imdb.com/title/tt2/"), Some("https://www.filmweb.pl/film/x-0-3"),
+      Some("https://www.wikidata.org/wiki/Q4"), Some("https://www.rottentomatoes.com/m/5-x"), Some("https://letterboxd.com/film/6-x/"),
+      Some("https://www.metacritic.com/movie/7-x/"), None)
+  }
 }
