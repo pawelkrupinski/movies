@@ -45,6 +45,21 @@ class KeyedStoreEdgesSpec extends AnyFlatSpec with Matchers {
     calls.toList shouldBe List("replace", "delete", "editAbsent")
   }
 
+  "marking all but some keys" should "need no other ids to leave alone" in {
+    val store = KeyedStore.text(new InMemoryStoreDocuments(), noted)
+    store.put("kept", "x")
+    store.put("gone", "y")
+
+    store.markAllBut(Seq("kept"), "gone", DocumentEdit(Seq("gone" -> new org.bson.BsonBoolean(true)), Nil)) shouldBe 1
+  }
+
+  "a counter" should "be raised by one, with no ceiling, unless asked otherwise" in {
+    val store = KeyedStore.text(new InMemoryStoreDocuments(), noted)
+
+    store.increment("counted", "n") shouldBe Some(1L)
+    store.increment("counted", "n") shouldBe Some(2L)
+  }
+
   "a stored value" should "keep the key's _id, whatever _id its codec writes" in {
     val documents = new InMemoryStoreDocuments()
     val store     = KeyedStore.text(documents, noted)

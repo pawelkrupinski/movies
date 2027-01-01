@@ -1,6 +1,6 @@
 package services.movies
 
-import models.{CacheKey, FilmId}
+import models.{CacheKey, FilmId, MovieRecord}
 import modules.moviestore.{MongoMovies, MovieStoreSources}
 import org.mongodb.scala.{MongoClient, MongoDatabase}
 import org.scalatest.BeforeAndAfterAll
@@ -33,6 +33,14 @@ class UnwiredAndUnreachableMovieStoresSpec extends AnyFlatSpec with Matchers wit
     all(unwired.findManyChecked(ids)) shouldBe a[ReadOutcome.Absent]
     unwired.findByKeyChecked(cacheKey) shouldBe a[ReadOutcome.Absent]
     unwired.findByIdWithSlotsChecked(ids.head) shouldBe a[ReadOutcome.Absent]
+  }
+
+  "the writes of a store with no database" should "be declined, and update nothing" in {
+    val unwired = repository(None)
+
+    unwired.upsert(ids.head, cacheKey, MovieRecord()) shouldBe WriteOutcome.Declined("no-store")
+    unwired.delete(ids.head) shouldBe WriteOutcome.Declined("no-store")
+    unwired.updateIfPresent(ids.head, cacheKey, MovieRecord(), MovieRecord(imdbRating = Some(7.0))) shouldBe false
   }
 
   "the reads of a store whose database cannot be reached" should "fail every film, never answer it absent" in {
