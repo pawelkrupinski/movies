@@ -14,7 +14,7 @@ import services.cinemas.pl.FilmwebCinemaIdResolver.{Fuzzy, Override, OverrideSup
 
 /** What FilmwebDiff reports per cinema: the verdict of one comparison, the RESOLUTION, SUMMARY and CSV texts, the JSON
  *  row, and a report file written or not. Pure over values; the one file test writes a temp file. */
-class FilmwebDiffReportSpec extends AnyFlatSpec with Matchers {
+class FilmwebDiffReportSpec extends AnyFlatSpec with Matchers with tools.ScratchDirectories {
   private val titles    = services.titles.TitleNormalizer.forCountry(models.Country.Poland)
   private val now       = LocalDateTime.of(2026, 11, 20, 12, 0)
   private val windowEnd = Some(now.toLocalDate.plusDays(3))
@@ -96,12 +96,10 @@ class FilmwebDiffReportSpec extends AnyFlatSpec with Matchers {
 
   "writeReport" should "say where it wrote a file, or why it could not" in {
     val said = scala.collection.mutable.Buffer.empty[String]
-    val file = Files.createTempFile("filmweb-diff", ".txt")
-    try {
-      FilmwebDiff.writeReport(said += _, file.toString, "body", "written")
-      Files.readString(file) shouldBe "body"
-      FilmwebDiff.writeReport(said += _, "/no/such/dir/x.txt", "body", "written", "\n")
-    } finally Files.delete(file)
+    val file = tempFile("filmweb-diff", ".txt")
+    FilmwebDiff.writeReport(said += _, file.toString, "body", "written")
+    Files.readString(file) shouldBe "body"
+    FilmwebDiff.writeReport(said += _, "/no/such/dir/x.txt", "body", "written", "\n")
     said.toSeq.head shouldBe "written"
     said.toSeq(1) should startWith("\nCould not write /no/such/dir/x.txt: ")
   }
