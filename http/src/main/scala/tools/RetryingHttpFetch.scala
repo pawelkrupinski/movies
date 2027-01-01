@@ -13,9 +13,11 @@ import scala.concurrent.duration.*
  * trips it and is asked no more — its [[CircuitOpenException]] is never retried. GETs only: a POST may not be safe to
  * send twice.
  *
- * Logs the call's outcome once ([[RetryWithBackoff]]: a call that still fails warns, naming its attempts; one that
- * recovered says nothing above DEBUG); the wire below, built knowing it ([[GetFailures.WarnedByRetryAbove]]), keeps each
- * attempt's own line at DEBUG. The line names the URL masked ([[RedactedUrl]]): a URL may carry a key.
+ * Logs the call's failure once, at WARN ([[RetryWithBackoff.GivenUp.Attempt]]): the call is one attempt of its caller's,
+ * whose own give-up is the ERROR (a scrape's `RetryingCinemaScraper`, a task's `TaskSettlement`). At ERROR here, one venue
+ * answering 520 wrote 9 of these beside its scrape's 3 a round (Alert backtest #169). A call that recovered says nothing
+ * above DEBUG; the wire below, built knowing it ([[GetFailures.WarnedByRetryAbove]]), keeps each attempt's own line at
+ * DEBUG. The line names the URL masked ([[RedactedUrl]]): a URL may carry a key.
  */
 final class RetryingHttpFetch(underlying: HttpFetch, sleep: Long => Unit, attempts: Int = RetryingHttpFetch.Attempts,
                               initialBackoff: FiniteDuration = RetryingHttpFetch.InitialBackoff)
@@ -26,7 +28,7 @@ final class RetryingHttpFetch(underlying: HttpFetch, sleep: Long => Unit, attemp
     def describe(failure: Throwable): String =
       s"${failure.getClass.getSimpleName}: ${Option(failure.getMessage).fold("null")(_.replace(url, shown))}"
     RetryWithBackoff(s"GET $shown", attempts, initialBackoff, sleep, retryOn = RetryingHttpFetch.recoverable,
-      describe = describe)(call(underlying))
+      givenUp = RetryWithBackoff.GivenUp.Attempt(describe))(call(underlying))
   }
 
   override def post(url: String, body: String, contentType: String): String = underlying.post(url, body, contentType)

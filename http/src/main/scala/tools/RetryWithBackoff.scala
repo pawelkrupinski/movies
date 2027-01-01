@@ -21,9 +21,9 @@ import play.api.Logging
  * when the caller knows its time budget.
  *
  * Logs the call's OUTCOME, not each attempt: a call that ran out of attempts,
- * or failed after at least one retry, warns ONCE with the label, how many
- * attempts it made and the last failure (`describe`); every attempt, and a
- * call that recovered on a retry, is logged at DEBUG. Warned per attempt, a
+ * or failed after at least one retry, says so ONCE with the label, how many
+ * attempts it made and the last failure, at ERROR or WARN as [[GivenUp]]
+ * says; every attempt, and a call that recovered on a retry, is logged at DEBUG. Warned per attempt, a
  * request failing for good wrote a line a try and one that recovered still
  * wrote one (~600 a quiet day, 2,500 on a bad one, 2026-11-05..12). A failure
  * its first attempt may not retry is the caller's to log, as before, and one
@@ -56,6 +56,17 @@ object RetryWithBackoff extends Logging {
     case class Failure(attempt: Int, error: Throwable, isFinal: Boolean, durationMs: Long) extends AttemptOutcome
   }
 
+  /** What a call that ran out of attempts is to whoever asked, and so how loudly it says so (CLAUDE.md, "Log levels": the
+   *  level is decided where the outcome is known). `describe` is how its failure reads: a caller whose failures repeat a
+   *  URL that may carry a key masks it. */
+  enum GivenUp {
+    def describe: Throwable => String
+    /** Nobody asks again: ERROR, someone must act. */
+    case Outcome(describe: Throwable => String)
+    /** One attempt of a caller that asks again and logs the outcome itself: WARN. */
+    case Attempt(describe: Throwable => String)
+  }
+
   def apply[T](
     label:          String,
     maxAttempts:    Int            = 3,
@@ -72,17 +83,17 @@ object RetryWithBackoff extends Logging {
     random:         () => Double = () => java.util.concurrent.ThreadLocalRandom.current().nextDouble(),
     // The longest a server's Retry-After is honoured for.
     maxRetryAfter:  FiniteDuration = RetryWithBackoff.DefaultMaxRetryAfter,
-    // How a failure reads in the log: a caller whose failures repeat a URL that may carry a key masks it.
-    describe:       Throwable => String = RetryWithBackoff.describe
+    // Who owns the call's outcome, and how its failure reads in the log.
+    givenUp:        GivenUp = GivenUp.Outcome(RetryWithBackoff.describe)
   )(block: => T): T = {
     require(maxAttempts >= 1, s"maxAttempts must be ≥ 1 (got $maxAttempts)")
-    val call = Call(label, maxAttempts, onAttempt, retryOn, describe)
+    val call = Call(label, maxAttempts, onAttempt, retryOn, givenUp)
     @scala.annotation.tailrec
     def from(attempt: Int): T = call.attempt(attempt)(block) match {
       case Right(result) => result
       case Left(failure) =>
         val wait = waitBefore(attempt, failure, initialBackoff, maxRetryAfter, random)
-        logger.debug(s"$label attempt $attempt/$maxAttempts failed: ${describe(failure)}; retrying in ${wait.toMillis}ms")
+        logger.debug(s"$label attempt $attempt/$maxAttempts failed: ${givenUp.describe(failure)}; retrying in ${wait.toMillis}ms")
         sleep(wait.toMillis)
         from(attempt + 1)
     }
@@ -93,7 +104,7 @@ object RetryWithBackoff extends Logging {
    *  answer (`Right`), throw the failure that ends the call (attempts exhausted, or one `retryOn` refuses), or hand
    *  back a failure worth another attempt (`Left`). */
   private final case class Call(label: String, maxAttempts: Int, onAttempt: AttemptOutcome => Unit,
-                                retryOn: Throwable => Boolean, describe: Throwable => String) {
+                                retryOn: Throwable => Boolean, givenUp: GivenUp) {
     def attempt[T](attempt: Int)(block: => T): Either[Throwable, T] = {
       val started = Stopwatch.start()
       try {
@@ -111,12 +122,16 @@ object RetryWithBackoff extends Logging {
       }
     }
 
-    /** Log the call's outcome once -- ERROR (retries exhausted) when it was retried, or could have been, and its caller still wanted it --
-     *  and throw its last failure. */
+    /** Log the call's outcome once -- at [[GivenUp]]'s level when it was retried, or could have been, and its caller still wanted
+     *  it -- and throw its last failure. */
     private def giveUp(attempt: Int, failure: Throwable): Nothing = {
       val attempts = if attempt == 1 then "1 attempt" else s"$attempt attempts"
-      val line     = s"$label failed after $attempts: ${describe(failure)}"
-      if (attempt > 1 || retryOn(failure)) && !CallerCancelled(failure) then logger.error(line) else logger.debug(line)
+      val line     = s"$label failed after $attempts: ${givenUp.describe(failure)}"
+      if !(attempt > 1 || retryOn(failure)) || CallerCancelled(failure) then logger.debug(line)
+      else givenUp match {
+        case GivenUp.Outcome(_) => logger.error(line)
+        case GivenUp.Attempt(_) => logger.warn(line)
+      }
       throw failure
     }
   }

@@ -71,15 +71,15 @@ class RetryingHttpFetchSpec extends AnyFlatSpec with Matchers {
     posts.get shouldBe 2
   }
 
-  // ERROR when the retries are exhausted: someone must act on it, so its text is asserted (the call, the failure, the URL masked).
-  "a call whose retries ran out" should "say at ERROR which GET failed, how, with its URL masked and a missing message named" in {
+  // WorkerErrorLogRate / WebErrorLogRate count ERROR lines: a GET given up here is one attempt of a caller that reports the outcome.
+  "a call whose retries ran out" should "leave the ERROR to its caller, saying itself which GET failed with its URL masked and a missing message named" in {
     val log    = ClassLog.named("tools.RetryWithBackoff")
-    val signed = s"https://retry-error-${java.util.UUID.randomUUID()}.test/x?api_key=SECRET"
+    val signed = s"https://retry-given-up-${java.util.UUID.randomUUID()}.test/x?api_key=SECRET"
     val shown  = RedactedUrl(signed)
-    def errors(failure: String => Throwable): List[String] =
-      log.addedBy("retry-error-")(scala.util.Try(retrying(failing(10, failure)).get(signed))).collect { case ("error", line) => line }
-    errors(_ => new HttpTimeoutException(null)) shouldBe List(s"GET $shown failed after 3 attempts: HttpTimeoutException: null")
-    errors(u => new HttpTimeoutException(s"no answer from $u")) shouldBe
-      List(s"GET $shown failed after 3 attempts: HttpTimeoutException: no answer from $shown")
+    def givenUp(failure: String => Throwable): List[(String, String)] =
+      log.addedBy("retry-given-up-")(scala.util.Try(retrying(failing(10, failure)).get(signed))).filter(_._1 != "debug")
+    givenUp(_ => new HttpTimeoutException(null)) shouldBe List("warn" -> s"GET $shown failed after 3 attempts: HttpTimeoutException: null")
+    givenUp(u => new HttpTimeoutException(s"no answer from $u")) shouldBe
+      List("warn" -> s"GET $shown failed after 3 attempts: HttpTimeoutException: no answer from $shown")
   }
 }
