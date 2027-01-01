@@ -40,7 +40,7 @@ ratchets_path.enable()
 from ratchets import baseline_ratchet, exemptions, gate_run, mutants_gate, report_gate, tool_git, uncovered_gate  # noqa: E402
 from ratchets.checkout import Checkout  # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+sys.path.insert(0, HERE)
 from mutation_modules import PRODUCTION_MODULES, SHARD_FILE, SHARDED_MODULES, pinned_shards  # noqa: E402  the mutation rows' modules and shards
 
 INTRODUCTIONS = os.path.join("test", "resources", "mutants-introductions.tsv")

@@ -79,6 +79,7 @@ from collections import Counter
 from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "ci"))
 from mutation_modules import PRODUCTION_MODULES, SHARD_FILE, SHARDED_MODULES, pinned_shards  # noqa: E402,F401  (code_reports.X for its callers)
 from mutation_check import fork_laid, fork_token_absent, newest_report, settings  # noqa: E402
 from mutation_tuning import (  # noqa: E402
