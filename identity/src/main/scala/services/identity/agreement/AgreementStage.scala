@@ -2,7 +2,7 @@ package services.identity.agreement
 
 import models.{ListingKey, TmdbId}
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
-import services.identity.vocabulary.{Question, VoterFamily}
+import services.identity.vocabulary.{Question, QuestionKind, VoterFamily}
 
 /**
  * The film a cluster the model left unmatched is, when ≥3 other film database families agree on it ([[Agreement]]) —
@@ -88,7 +88,7 @@ final class AgreementStage private[agreement] (
                             *  resolution, an apply at a time — what is read when, kept how long, served how. Built with
                             *  everything it reads by the stage's builders ([[AgreementStageComposition]]). */
                            private[agreement] val pipeline: AgreementPipeline,
-                           private[agreement] val ask: Set[Question] => Unit = _ => (), private[agreement] val metrics: AgreementStage.Metrics = AgreementStage.Metrics.Silent,
+                           private[agreement] val ask: Set[Question] => Unit, private[agreement] val metrics: AgreementStage.Metrics = AgreementStage.Metrics.Silent,
                            private[agreement] val correctionPostersAtOnce: Int = AgreementStage.CorrectionPostersAtOnce,
                            private[agreement] val correctionsPerApply: Int = AgreementStage.CorrectionsPerApply,
                            private[agreement] val backfillPerApply: Int = AgreementStage.BackfillPerApply,
@@ -359,11 +359,11 @@ object AgreementStage {
       val byBasis   = decisions.groupMapReduce(_.basis)(_ => 1)(_ + _)
       def taken(basis: ResolverDecision.Basis) = byBasis.getOrElse(basis, 0)
       val open      = wanted.toSeq.collect { case Question.Family(family, _) => family }.groupMapReduce(identity)(_ => 1)(_ + _)
-      def asking(kind: PartialFunction[Question, Unit]): Int = wanted.count(kind.isDefinedAt)
-      val finds         = asking { case Question.Find(_) => }
-      val postersOpen   = asking { case Question.Poster(_) => }
-      val catalogueOpen = asking { case Question.Catalogue(_) => }
-      val undated       = asking { case Question.Record(_) => }
+      val askedOf       = wanted.toSeq.map(_.kind).groupMapReduce(identity)(_ => 1)(_ + _).withDefaultValue(0)
+      val finds         = askedOf(QuestionKind.Find)
+      val postersOpen   = askedOf(QuestionKind.Poster)
+      val catalogueOpen = askedOf(QuestionKind.CataloguePage) + askedOf(QuestionKind.CatalogueId)
+      val undated       = askedOf(QuestionKind.Record)
       Applied(waiting = waiting, verdicts = held().count(_.correction.isEmpty), agreed = held().count(_.agreed.isDefined),
         takenTmdb = agreedNow.count(_.film.isDefined), takenFallback = agreedNow.count(_.fallback.isDefined),
         open = open, finds = finds, resolves = pass.resolves, seconds = seconds,

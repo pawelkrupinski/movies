@@ -16,7 +16,7 @@ class AgreementStageDefaultsSpec extends AnyFlatSpec with Matchers {
 
   private def defaulted: AgreementStage = {
     val pipeline = PinnedStage(families, NoFilmLookups, new InMemoryAgreementVerdicts, tmdb = Some(NoFilmLookups)).pipeline
-    new AgreementStage(pipeline, clusterKeys = new ClusterKeys(new InMemoryAgreementKeys))
+    new AgreementStage(pipeline, ask = _ => (), clusterKeys = new ClusterKeys(new InMemoryAgreementKeys))
   }
 
   "a stage left to its defaults" should "ask nothing, give up on every attempt, and settle a cluster whose every question it gave up on" in {
