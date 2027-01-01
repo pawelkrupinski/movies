@@ -87,6 +87,22 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
     failedBody(HttpRead.jsonUnlessEmpty(answering("<html/>"), url, "nothing")((p: Probe) => Answered(p))) should include("not JSON")
   }
 
+  "a parser that fetched a follow-up page" should "fail the read on the wire's failure, not call the body unexpected" in {
+    val wire = HttpRead.json(answering("""{"name":"a"}"""), url)((_: Probe) => throw new HttpStatusException(503, "GET", url, None))
+    val gone = HttpRead.json(answering("""{"name":"a"}"""), url)((_: Probe) => throw new HttpStatusException(404, "GET", url, None))
+    val cut  = HttpRead.json(answering("""{"name":"a"}"""), url)((_: Probe) => throw new java.io.IOException("reset"))
+    wire shouldBe a[Failed]
+    gone shouldBe a[Absent]
+    thePoint {
+      cut shouldBe a[Failed]
+    }
+  }
+
+  "a parser that finds its own body unexpected" should "fail the read as an unexpected body, naming why" in {
+    failedBody(HttpRead.json(answering("""{"name":"a"}"""), url)((_: Probe) => throw new UnexpectedBodyException(url, "a login wall", "<html>"))) should
+      include("a login wall")
+  }
+
   "jsonList" should "hand a JSON array's decoded elements to the parser" in {
     HttpRead.jsonList(answering("""[1,2]"""), url)((a: Seq[Int]) => Answered(a.size)) shouldBe Answered(2)
   }

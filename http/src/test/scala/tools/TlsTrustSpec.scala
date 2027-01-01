@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import java.security.MessageDigest
 import java.security.cert.{CertificateFactory, X509Certificate}
 import scala.util.Using
+import ratchets.testsupport.ThePoint.thePoint
 
 class TlsTrustSpec extends AnyFlatSpec with Matchers {
 
@@ -187,6 +188,15 @@ class TlsTrustSpec extends AnyFlatSpec with Matchers {
 
   "compositeTrustManager" should "judge a client chain as the platform does: an empty one is no chain" in {
     an[IllegalArgumentException] should be thrownBy TlsTrust.compositeTrustManager(Nil, Nil).checkClientTrusted(Array.empty[X509Certificate], "RSA")
+  }
+
+  "compositeTrustManager" should "refuse an expired leaf it has no pinned copy of, with or without extra roots" in {
+    val expired = Array(pinnedLeafFor("kinoroma.zabrze.pl"))
+    a[java.security.cert.CertificateException] should be thrownBy TlsTrust.compositeTrustManager(Nil, Nil).checkServerTrusted(expired, "RSA")
+    thePoint {
+      a[java.security.cert.CertificateException] should be thrownBy
+        TlsTrust.compositeTrustManager(TlsTrust.bundledCerts, Nil).checkServerTrusted(expired, "RSA")
+    }
   }
 
   "compositeTrustManager" should "build with no extra roots, no pinned leaves, or both, trusting what the platform does" in {

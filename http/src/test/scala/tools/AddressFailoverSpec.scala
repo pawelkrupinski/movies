@@ -53,6 +53,16 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  "the JDK resolver" should "answer a reverse lookup from the resolver it wraps, untouched by the failover" in {
+    val base = new java.net.spi.InetAddressResolver {
+      override def lookupByName(host: String, policy: java.net.spi.InetAddressResolver.LookupPolicy): java.util.stream.Stream[InetAddress] =
+        java.util.stream.Stream.of(dead)
+      override def lookupByAddress(address: Array[Byte]): String = "reverse-of-" + address.length
+    }
+    new FailoverAddressResolver(new AddressFailover(new MutableClock(t0), FailoverMode.Active), base)
+      .lookupByAddress(dead.getAddress) shouldBe "reverse-of-4"
+  }
+
   "the JDK resolver provider" should "be named for the failover" in {
     new FailoverAddressResolverProvider().name() shouldBe "kinowo-address-failover"
   }

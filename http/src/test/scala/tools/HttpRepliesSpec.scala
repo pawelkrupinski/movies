@@ -43,6 +43,11 @@ class HttpRepliesSpec extends AnyFlatSpec with Matchers {
     reply.finalUrl shouldBe Some("https://example.test/served")
   }
 
+  it should "be rethrown as it was when a retry above is the one to warn about it" in {
+    an[java.io.IOException] should be thrownBy
+      replies(GetFailures.WarnedByRetryAbove).sentLogged("GET", url, throw new java.io.IOException("reset"))
+  }
+
   "a refused status" should "throw a typed failure carrying the status, Retry-After and headers" in {
     val refused = StubHttpResponse(429, Array.emptyByteArray, Map("Retry-After" -> List("7"), "X-Why" -> List("slow")))
     val thrown  = the[HttpStatusException] thrownBy replies().body("POST", url, refused)
