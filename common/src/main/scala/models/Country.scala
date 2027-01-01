@@ -101,7 +101,7 @@ sealed abstract class Country(
    *  offering a filter that can only ever match nothing, which is what Germany
    *  and Spain were shipped with; no country is currently in that position, but
    *  a country whose every screening is in one language would be. */
-  def versionTokens: Option[VersionTokens] = None
+  def versionTokens: Option[VersionTokens]
 
   /** The language version a showtime naming none is taken to be, or `None` where an unmarked screening says nothing
    *  (the original version, in the UK and the US). Poland's is NAP: Multikino tags only its dubbed screenings, and its
