@@ -78,4 +78,12 @@ class FlicksFilmPageSlimSpec extends AnyFlatSpec with Matchers {
   it should "stop at a block whose script never closes" in {
     FlicksFilmPage.slimmed(s"""$Head<div id="movie-tabs"></div><script type="application/ld+json">{""") shouldBe Head
   }
+
+  it should "keep a block that opens where the previous one closed" in {
+    FlicksFilmPage.slimmed(s"$Head$Tabs$Json$Json<footer/>") shouldBe s"$Head$Json$Json"
+  }
+
+  it should "cut at the first tabs mark when the page carries more than one" in {
+    FlicksFilmPage.slimmed(s"$Head$Tabs$Json<p>between</p>$Tabs<footer/>") shouldBe s"$Head$Json"
+  }
 }

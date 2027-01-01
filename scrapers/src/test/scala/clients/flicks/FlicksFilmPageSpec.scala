@@ -87,6 +87,25 @@ class FlicksFilmPageSpec extends AnyFlatSpec with Matchers with OptionValues {
     FlicksFilmPage.parse("<html><body></body></html>", "nothing", today) shouldBe FilmDetail()
   }
 
+  private val OpeningHero = "movie-hero-v6__poster\""
+
+  it should "read the og:image as the poster only where it is a poster, when the hero has none" in {
+    val noHero = page("a-night-at-the-opera").replace(OpeningHero, "movie-hero-v6__no-poster\"")
+    FlicksFilmPage.parse(noHero, "a-night-at-the-opera", today).posterUrl shouldBe None
+    val posterOg = noHero.replaceFirst("(property=\"og:image\" content=\"[^\"]*?)/images/movies/backdrop/", "$1/images/movies/poster/")
+    FlicksFilmPage.parse(posterOg, "a-night-at-the-opera", today).posterUrl.value should include("/images/movies/poster/")
+  }
+
+  it should "take no poster from a hero image that states no source" in {
+    val blank = page("a-night-at-the-opera").replaceFirst("(?s)(movie-hero-v6__poster\".*?<img src=\")[^\"]*\"", "$1\"")
+    FlicksFilmPage.parse(blank, "a-night-at-the-opera", today).posterUrl shouldBe None
+  }
+
+  it should "state no runtime for a hero line giving none but zero minutes" in {
+    val zero = page("a-night-at-the-opera").replaceAll("96\\s*mins", "0mins")
+    FlicksFilmPage.parse(zero, "a-night-at-the-opera", today).runtimeMinutes shouldBe None
+  }
+
   "A Flicks venue" should "share one detail group with every venue of its market, and only of its market" in {
     def client(cinema: models.Cinema, market: FlicksMarket) =
       new FlicksClient(new ScriptedByUrlHttpFetch(_ => ""), FlicksCinemaSlug("slug"), cinema, market, detailHttp = new ScriptedByUrlHttpFetch(_ => ""), today = today)

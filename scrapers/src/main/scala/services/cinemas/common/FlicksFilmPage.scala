@@ -34,7 +34,8 @@ object FlicksFilmPage extends SlimmedPage {
   private[common] def parseDocument(document: Document, slug: String, today: LocalDate): FilmDetail = {
     val movie    = movieBlock(document)
     val heroMeta = document.select(".movie-hero-v6__meta > span").asScala.map(_.text.trim).toSeq
-    val title    = movie.flatMap(_.name).orElse(Option(document.selectFirst(".movie-hero-v6__title h1")).map(_.text.trim)).getOrElse("")
+    val title    = movie.flatMap(_.name).orElse(Option(document.selectFirst(".movie-hero-v6__title h1")).map(_.text.trim))
+    val billing  = title.fold(slug)(name => s"$name $slug") // what [[ReReleaseBilling]] reads: the title, when the page has one, and the slug
     val year     = movie.flatMap(_.dateCreated).flatMap(YearPattern.findFirstIn).orElse(heroMeta.find(YearPattern.matches))
       .flatMap(_.toIntOption)
     FilmDetail(
@@ -43,7 +44,7 @@ object FlicksFilmPage extends SlimmedPage {
       director       = movie.fold(Nil)(_.director).distinct,
       runtimeMinutes = heroMeta.flatMap(MinutesPattern.findFirstMatchIn).headOption.map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
         .orElse(movie.flatMap(_.duration).flatMap(isoMinutes)).filter(_ > 0),
-      releaseYear    = year.flatMap(ReReleaseBilling.filmYear(_, s"$title $slug", today)),
+      releaseYear    = year.flatMap(ReReleaseBilling.filmYear(_, billing, today)),
       countries      = movie.flatMap(_.countryOfOrigin).toSeq.flatMap(ScraperParse.commaItems),
       genres         = movie.fold(Nil)(_.genre).distinct,
       posterUrl      = heroPoster(document).orElse(ScrapeImages.ogImage(document).filter(_.contains(PosterPath))),
@@ -64,18 +65,21 @@ object FlicksFilmPage extends SlimmedPage {
     // forward from the tabs, never `lastIndexOf` from the end: a page with any non-Latin-1 character is a UTF-16 string,
     // whose backward search is a plain loop over the whole ~350 KB -- 16% of a US resolve (JFR, 2026-10-15) -- where
     // the forward one is the JVM's vectorised intrinsic
-    case tabs if tabs < 0 || html.indexOf(HeroMark, tabs) >= 0 => Array(0, html.length)
+    case tabs if tabs == -1 || html.indexOf(HeroMark, tabs) != -1 => Array(0, html.length)
     case tabs =>
       val cut    = html.lastIndexOf('<', tabs)
       val ranges = Array.newBuilder[Int]
       ranges += 0; ranges += cut
       var keptTo = cut
       var at     = html.indexOf(SchemaType, cut)
-      while at >= 0 do {
+      while at != -1 do {
         val open  = html.lastIndexOf("<script", at)
         val close = html.indexOf("</script>", at)
-        val inOpeningTag = open >= keptTo && html.indexOf('>', open) > at
-        if inOpeningTag && close >= 0 then { ranges += open; ranges += close + "</script>".length; keptTo = close + "</script>".length }
+        val inOpeningTag = open >= keptTo && !html.substring(open, at).contains('>')
+        if inOpeningTag && close != -1 then {
+          val end = close + "</script>".length
+          ranges += open; ranges += end; keptTo = end
+        }
         at = html.indexOf(SchemaType, math.max(at + 1, keptTo))
       }
       ranges.result()
