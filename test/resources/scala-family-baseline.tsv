@@ -49,7 +49,7 @@ family	services.identity.vocabulary.CatalogueAnswers	0
 family	services.identity.vocabulary.PosterAnswers	0
 family	services.identitymodel.IdentityModelMetrics	0
 family	services.movies.ChangeStreamMetrics	0
-family	services.movies.MovieRepositoryReader	0
+family	services.movies.MovieChangeFeed	0
 family	services.movies.SideCollectionChangeMetrics	0
 family	services.movies.SlotKeyedRows	0
 family	services.readmodel.ReadModelWriter	0
