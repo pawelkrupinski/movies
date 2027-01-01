@@ -230,7 +230,7 @@ object FilmwebDiff {
       emit(s"… ${cinema.displayName}")
       val fwTry = completeListing(new FilmwebShowtimesClient(run.filmweb, fwIdByCinema(cinema), cinema).fetch())
       run.filmwebPace.fetched(fwTry)
-      diffFor(resolutionByCinema(cinema), ourResults(cinema), fwTry, run)
+      diffFor(resolutionByCinema(cinema), ourResults(cinema), fwTry, run.now, run.windowEnd, run.titles)
     }
   }
 
@@ -267,8 +267,8 @@ object FilmwebDiff {
    *  unresolved cinemas too, so its `cinemas` set is stable. */
   private def writeReports(run: Run, diffs: Seq[CinemaDiff], unresolvedDiffs: Seq[CinemaDiff]): Unit = {
     val options = run.options
-    writeReport(run, options.txt, run.report.text, s"\nText report written to ${options.txt}", "\n")
-    writeReport(run, options.csv, csvReport(run.today, diffs), s"CSV summary written to ${options.csv}")
+    writeReport(run.emit, options.txt, run.report.text, s"\nText report written to ${options.txt}", "\n")
+    writeReport(run.emit, options.csv, csvReport(run.today, diffs), s"CSV summary written to ${options.csv}")
     val meta = FilmwebDiffJson.Meta(
       date        = run.today.toString,
       generatedAt = run.clock.instant().toString,
@@ -276,17 +276,17 @@ object FilmwebDiff {
       commit      = run.commit
     )
     val json = Json.prettyPrint(FilmwebDiffJson.render((diffs ++ unresolvedDiffs).map(cinemaResult), meta))
-    writeReport(run, options.json, json + "\n", s"JSON report written to ${options.json}")
+    writeReport(run.emit, options.json, json + "\n", s"JSON report written to ${options.json}")
   }
 
-  private def writeReport(run: Run, path: String, content: String, written: String, lead: String = ""): Unit =
+  private[diagnostics] def writeReport(emit: String => Unit, path: String, content: String, written: String, lead: String = ""): Unit =
     writeFile(path, content) match {
-      case Success(_) => run.emit(written)
-      case Failure(e) => run.emit(s"${lead}Could not write $path: ${e.getMessage}")
+      case Success(_) => emit(written)
+      case Failure(e) => emit(s"${lead}Could not write $path: ${e.getMessage}")
     }
 
   /** Map a per-cinema [[CinemaDiff]] to the JSON renderer's input. */
-  private def cinemaResult(d: CinemaDiff): FilmwebDiffJson.CinemaResult =
+  private[diagnostics] def cinemaResult(d: CinemaDiff): FilmwebDiffJson.CinemaResult =
     FilmwebDiffJson.CinemaResult(
       city        = City.forCinema(d.cinema).map(_.slug.value).getOrElse(""),
       cinema      = d.cinema.displayName,
@@ -327,7 +327,7 @@ object FilmwebDiff {
 
   /** The RESOLUTION section: each cinema → its resolved id and how (override /
    *  fuzzy), then a clear list of cinemas with NO Filmweb id. */
-  private def resolutionReport(resolutions: Seq[Resolution]): String = {
+  private[diagnostics] def resolutionReport(resolutions: Seq[Resolution]): String = {
     val resolved   = resolutions.flatMap(r => r.filmwebId.map(r -> _))
     val unresolved = resolutions.filterNot(_.resolved)
     val nameW = resolutions.map(_.cinema.displayName.length).maxOption.getOrElse(20)
@@ -395,7 +395,8 @@ object FilmwebDiff {
       .groupMapReduce(_._1)(_._2)(_ ++ _)
   }
 
-  private def diffFor(resolution: Resolution, oursTry: Try[Seq[CinemaMovie]], fwTry: Try[Seq[CinemaMovie]], run: Run): CinemaDiff = {
+  private[diagnostics] def diffFor(resolution: Resolution, oursTry: Try[Seq[CinemaMovie]], fwTry: Try[Seq[CinemaMovie]],
+                                    now: LocalDateTime, windowEnd: Option[LocalDate], titles: services.titles.TitleNormalizer): CinemaDiff = {
     val Resolution(cinema, filmwebId, source) = resolution
     (oursTry, fwTry) match {
       case (Failure(e), _) =>
@@ -405,8 +406,8 @@ object FilmwebDiff {
         CinemaDiff(cinema, filmwebId, source, 0, 0, 0, 0, 0, FW_FETCH_FAILED,
           s"  Filmweb fetch failed: ${message(e)}", Map.empty, Map.empty)
       case (Success(ours), Success(fw)) =>
-        val oursByFilm = withinWindow(ours, run.now, run.windowEnd, run.titles)
-        val fwByFilm   = withinWindow(fw, run.now, run.windowEnd, run.titles)
+        val oursByFilm = withinWindow(ours, now, windowEnd, titles)
+        val fwByFilm   = withinWindow(fw, now, windowEnd, titles)
 
         val oursTimes = oursByFilm.values.flatten.toSeq
         val fwTimes   = fwByFilm.values.flatten.toSeq
@@ -458,7 +459,7 @@ object FilmwebDiff {
     times.sorted.map(_.format(MonthDayClock))
       .mkString(", ")
 
-  private def summaryTable(diffs: Seq[CinemaDiff]): String = {
+  private[diagnostics] def summaryTable(diffs: Seq[CinemaDiff]): String = {
     val nameW = (diffs.map(_.cinema.displayName.length).maxOption.getOrElse(20)).max("cinema".length)
     val header = f"  ${"cinema".padTo(nameW, ' ')}  ${"ours#"}%6s  ${"fw#"}%6s  ${"shared"}%6s  ${"ours-only"}%9s  ${"fw-only"}%7s  verdict"
     val rows = diffs.map { d =>
