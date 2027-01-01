@@ -97,4 +97,32 @@ class PionierClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "return None when the detail-page fetch fails (no fixture)" in {
     client.fetchFilmDetail("https://pionier1907.pl/event/nie-ma-takiego-filmu") shouldBe None
   }
+
+  it should "group its film details under its own name" in {
+    new PionierClient(http, KinoPionier).detailGroup shouldBe "kino-pionier"
+  }
+
+  "PionierClient.labelledValuesOf" should "read each known label's value off its line, keyed by the lower-cased label" in {
+    PionierClient.labelledValuesOf(Seq("Reżyseria: Federico Fellini", "TYTUŁ ORYGINALNY : La Strada", "Rok: 1954")) shouldBe Map(
+      "reżyseria" -> "Federico Fellini", "tytuł oryginalny" -> "La Strada", "rok" -> "1954")
+  }
+
+  it should "keep the value after the first colon, whole, and the first occurrence of a label" in {
+    PionierClient.labelledValuesOf(Seq("Czas trwania: 1h: 22min", "Czas trwania: 90 min")) shouldBe Map("czas trwania" -> "1h: 22min")
+  }
+
+  it should "skip a line with no label, an unknown label, or no value" in {
+    PionierClient.labelledValuesOf(Seq(": no label", "Muzyka: Nino Rota", "Obsada:   ", "no colon at all")) shouldBe empty
+  }
+
+  "PionierClient.synopsisOf" should "join the paragraphs of prose, over 80 characters and free of metadata markers, by blank lines" in {
+    val first  = "a" * 81
+    val second = "b" * 120
+    PionierClient.synopsisOf(Seq(first, "short", "Reżyseria: " + "c" * 100, second)) shouldBe Some(s"$first\n\n$second")
+  }
+
+  it should "not take a paragraph of exactly 80 characters, and give none when nothing qualifies" in {
+    PionierClient.synopsisOf(Seq("a" * 80)) shouldBe None
+    PionierClient.synopsisOf(Nil) shouldBe None
+  }
 }

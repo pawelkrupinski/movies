@@ -75,6 +75,35 @@ object PionierClient {
   val BaseUrl = "https://pionier1907.pl"
   val PageUrl = s"$BaseUrl/repertuar/"
 
+  // The metadata fields we read, lower-cased. `tytuł oryginalny` is an extra
+  // TMDB-resolution hint the retrospective pages expose.
+  private val KnownLabels = Set(
+    "reżyseria", "rok", "gatunek", "produkcja", "obsada", "czas trwania", "tytuł oryginalny")
+  // Label markers (with their colon) that flag a `<p>` as metadata/awards rather
+  // than synopsis prose. The colon is what keeps them out of a sentence — bare
+  // "Nagrody" appears in prose ("Nagrody Nobla"), "Nagrody:" does not.
+  private val MetadataMarkers =
+    Seq("Reżyseria:", "Scenariusz:", "Produkcja:", "Obsada:", "Czas trwania:", "Nagrody:", "Tytuł oryginalny:", "Muzyka:")
+
+  /** The `label → value` map of the `Label: value` `lines`, keyed by lower-cased label, only the labels read ([[KnownLabels]]) and
+    * only with a value; the first occurrence of a label wins. */
+  def labelledValuesOf(lines: Seq[String]): Map[String, String] =
+    lines.flatMap { line =>
+      val idx = line.indexOf(':')
+      if idx <= 0 then None
+      else {
+        val label = line.substring(0, idx).trim.toLowerCase(java.util.Locale.ROOT)
+        val value = line.substring(idx + 1).trim
+        if KnownLabels.contains(label) && value.nonEmpty then Some(label -> value) else None
+      }
+    }.reverse.toMap // reverse so the first occurrence wins on duplicate labels
+
+  /** The synopsis out of a page's paragraphs: the ones of prose (over 80 characters, carrying none of the [[MetadataMarkers]]), blank-line joined. */
+  def synopsisOf(paragraphs: Seq[String]): Option[String] = {
+    val paras = paragraphs.filter(t => t.length > 80 && !MetadataMarkers.exists(t.contains))
+    Some(paras.mkString("\n\n")).filter(_.nonEmpty)
+  }
+
   private val DayIdPat = """dzien_(\d{4}-\d{2}-\d{2})""".r
 
   /** Walk `.repertuar-list` children in document order: day headings set the
@@ -139,32 +168,13 @@ object PionierClient {
   private def yearOf(s: String): Option[Int] =
     ScraperParse.yearTokenIn(s)
 
-  // The metadata fields we read, lower-cased. `tytuł oryginalny` is an extra
-  // TMDB-resolution hint the retrospective pages expose.
-  private val KnownLabels = Set(
-    "reżyseria", "rok", "gatunek", "produkcja", "obsada", "czas trwania", "tytuł oryginalny")
-  // Label markers (with their colon) that flag a `<p>` as metadata/awards rather
-  // than synopsis prose. The colon is what keeps them out of a sentence — bare
-  // "Nagrody" appears in prose ("Nagrody Nobla"), "Nagrody:" does not.
-  private val MetadataMarkers =
-    Seq("Reżyseria:", "Scenariusz:", "Produkcja:", "Obsada:", "Czas trwania:", "Nagrody:", "Tytuł oryginalny:", "Muzyka:")
-
   /** `label → value` map from the `Label: value` lines, keyed by lower-cased
     * label. Reads the rendered text with `<br/>` turned into line breaks so it
     * works whether the label is bold (`<b>Label: </b>value`, most pages) or
     * plain text (the Fellini retrospective pages). First occurrence of a label
     * wins; empty values are dropped so a blank `Reżyseria:` can't shadow a real
     * one. */
-  private def labelledValues(content: Element): Map[String, String] =
-    textLines(content).flatMap { line =>
-      val idx = line.indexOf(':')
-      if idx <= 0 then None
-      else {
-        val label = line.substring(0, idx).trim.toLowerCase(java.util.Locale.ROOT)
-        val value = line.substring(idx + 1).trim
-        if KnownLabels.contains(label) && value.nonEmpty then Some(label -> value) else None
-      }
-    }.reverse.toMap // reverse so the first occurrence wins on duplicate labels
+  private def labelledValues(content: Element): Map[String, String] = labelledValuesOf(textLines(content))
 
   /** The content block's text split into trimmed, non-empty lines, with `<br/>`
     * and `<p>` boundaries rendered as line breaks. */
@@ -179,12 +189,8 @@ object PionierClient {
     * metadata/awards markers. When a page folds the synopsis into the same `<p>`
     * as the metadata + awards (the retrospective pages), no `<p>` qualifies and
     * TMDB's synopsis is used instead. */
-  private def parseSynopsis(content: Element): Option[String] = {
-    val paras = content.select("p").asScala.toSeq
-      .map(p => denbsp(p.text).trim)
-      .filter(t => t.length > 80 && !MetadataMarkers.exists(t.contains))
-    Some(paras.mkString("\n\n")).filter(_.nonEmpty)
-  }
+  private def parseSynopsis(content: Element): Option[String] =
+    synopsisOf(content.select("p").asScala.toSeq.map(p => denbsp(p.text).trim))
 
   /** "176 min", "70 min.", "108 min." or "1h 22min" → minutes, clamped to a
     * plausible feature length so a stray number can't masquerade as a runtime. */
