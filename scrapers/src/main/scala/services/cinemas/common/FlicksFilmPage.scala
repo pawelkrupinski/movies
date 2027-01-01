@@ -94,7 +94,7 @@ object FlicksFilmPage extends SlimmedPage {
       .filter(src => src.nonEmpty && !src.contains(PlaceholderPoster))
 
   /** "T2H33M" → 153. */
-  private def isoMinutes(duration: String): Option[Int] =
+  private[common] def isoMinutes(duration: String): Option[Int] =
     IsoDuration.findFirstMatchIn(duration).map(m => Option(m.group(1)).fold(0)(_.toInt) * 60 + Option(m.group(2)).fold(0)(_.toInt))
 
   private val YearPattern       = """\d{4}""".r
