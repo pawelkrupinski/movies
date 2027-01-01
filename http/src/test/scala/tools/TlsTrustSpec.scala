@@ -185,6 +185,10 @@ class TlsTrustSpec extends AnyFlatSpec with Matchers {
     TlsTrust.bundledCerts.map(c => sha256(c.getEncoded)).foreach(fingerprint => issuers should contain (fingerprint))
   }
 
+  "compositeTrustManager" should "judge a client chain as the platform does: an empty one is no chain" in {
+    an[IllegalArgumentException] should be thrownBy TlsTrust.compositeTrustManager(Nil, Nil).checkClientTrusted(Array.empty[X509Certificate], "RSA")
+  }
+
   "compositeTrustManager" should "build with no extra roots, no pinned leaves, or both, trusting what the platform does" in {
     val platform = TlsTrust.compositeTrustManager(Nil, Nil).getAcceptedIssuers
     platform should not be empty
