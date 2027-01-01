@@ -2,12 +2,12 @@ package services.cinemas
 
 import services.cinemas.FallbackHarness.{Service, boom, filmwebWith}
 import services.cinemas.ScriptedCinemaScraper.{NoShowtimes, OneMovie}
-import models.{CinemaMovie, UkRoster}
+import models.{CinemaMovie, Multikino, UkRoster}
 import services.cinemas.UnreadLedger.unreadLedger
 import services.fallback.{FallbackEvent, FallbackState}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
-import services.cinemas.common.FallbackAfter
+import services.cinemas.common.{FallbackAfter, ListingReads, SourceFallbackScraper}
 
 import java.time.Instant
 import scala.concurrent.duration.*
@@ -555,5 +555,145 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
       h.state.value.droppedFallback shouldBe None
       h.state.value.emptyFallback.map(_.since) shouldBe Some(h.clock)
     }
+  }
+
+  // ---- what a tick reports: completeness, and the source that served ----
+
+  it should "report a tick served from an empty fallback as the primary's, complete, though the primary was skipped" in {
+    val filmweb = ScriptedCinemaScraper(List(Right(OneMovie), Right(NoShowtimes)), repeatLast = true)
+    val h = new FallbackHarness(Seq(Left(boom)), Some(filmweb))
+    h.onFallbackFor(hours = 0)
+    h.advance(1.minute)                   // within the backoff: the primary is not read, Filmweb lists nothing
+    val tick = h.scraper.fetchWithSource()
+    tick.movies shouldBe empty
+    tick.viaFallback shouldBe false
+    tick.complete shouldBe true
+  }
+
+  it should "report a fallback tick complete only when the fallback's own pages all read" in {
+    val partial = new StubCinemaScraper(Multikino, { ListingReads.pageFailed(new RuntimeException("day 2 down")); OneMovie })
+    val h = new FallbackHarness(Seq(Left(boom)), Some(partial))
+    h.tickSwallowing(); h.advance(6.hours + 1.minute)
+    val tick = h.scraper.fetchWithSource()
+    tick.viaFallback shouldBe true
+    tick.complete shouldBe false
+  }
+
+  it should "report a primary tick incomplete when one of its pages failed, whatever the fallback read" in {
+    val partial = new StubCinemaScraper(Multikino, { ListingReads.pageFailed(new RuntimeException("day 2 down")); OneMovie })
+    val h = new FallbackHarness(Seq(Right(OneMovie)), Some(filmwebWith(OneMovie)))
+    val scraper = new SourceFallbackScraper(partial, () => Some(filmwebWith(OneMovie)), "Filmweb", () => None, h.monitor, h.store, () => h.clock)
+    val tick = scraper.fetchWithSource()
+    tick.viaFallback shouldBe false
+    tick.complete shouldBe false
+  }
+
+  // ---- a stored spell with no re-probe time is still on the fallback, and is re-probed ----
+
+  it should "re-probe the primary of an active spell that has no next-probe time, and record its recovery in words" in {
+    val h = new FallbackHarness(Seq(Right(OneMovie)), Some(filmwebWith(NoShowtimes)))
+    val longAgo = h.clock.minusMillis(2.days.toMillis)
+    h.store.put(FallbackState(
+      cinema = Service, active = true, fallbackSource = "Filmweb", fallbackRef = None,
+      failingSince = Some(longAgo), since = Some(longAgo), lastReason = Some("HTTP 503"),
+      consecutiveFailures = 2, lastPrimaryProbeAt = Some(longAgo), nextPrimaryProbeAt = None,
+      updatedAt = longAgo, history = Nil
+    ))
+    h.scraper.fetch() shouldBe OneMovie
+    h.events.map(_._2.reason) shouldBe List("primary recovered")
+    h.state.flatMap(_.lastReason) shouldBe Some("primary recovered")
+  }
+
+  it should "leave a clean stored state untouched by a healthy primary tick" in {
+    val h = new FallbackHarness(Seq(Right(OneMovie)), Some(filmwebWith(OneMovie)))
+    val longAgo = h.clock.minusMillis(2.days.toMillis)
+    h.store.put(FallbackState(
+      cinema = Service, active = false, fallbackSource = "Filmweb", fallbackRef = Some("2180"),
+      failingSince = None, since = None, lastReason = Some("primary recovered"),
+      consecutiveFailures = 0, lastPrimaryProbeAt = Some(longAgo), nextPrimaryProbeAt = None,
+      updatedAt = longAgo, history = Nil
+    ))
+    val before = h.state
+    h.scraper.fetch() shouldBe OneMovie
+    h.state shouldBe before
+  }
+
+  // ---- the state's history: newest first, kept on every transition ----
+
+  it should "record each transition at the head of the stored history" in {
+    val h = new FallbackHarness(Seq(Left(boom), Left(boom), Left(boom), Right(OneMovie)), Some(filmwebWith(OneMovie)))
+    h.tickSwallowing(); h.advance(6.hours + 1.minute)
+    h.scraper.fetch()                        // ENTER
+    h.state.map(_.history.map(_.event)) shouldBe Some(List(FallbackEvent.Enter))
+    h.advance(11.minutes)
+    h.scraper.fetch()                        // PROBE_FAILED
+    h.state.map(_.history.map(_.event)) shouldBe Some(List(FallbackEvent.ProbeFailed, FallbackEvent.Enter))
+    h.advance(21.minutes)
+    h.scraper.fetch() shouldBe OneMovie      // RECOVERED
+    h.state.map(_.history.map(_.event)) shouldBe Some(List(FallbackEvent.Recovered, FallbackEvent.ProbeFailed, FallbackEvent.Enter))
+  }
+
+  // ---- an EMPTY primary while on the fallback ----
+
+  it should "enter the fallback on an empty primary, then count an empty primary the fallback still covers as a failed re-probe" in {
+    val h = new FallbackHarness(Seq(Left(boom), Right(NoShowtimes)), Some(filmwebWith(OneMovie)))
+    h.tickSwallowing(); h.advance(6.hours + 1.minute)
+    h.scraper.fetch() shouldBe OneMovie       // the primary listed nothing, Filmweb did → ENTER
+    h.advance(11.minutes)
+    h.scraper.fetch() shouldBe OneMovie       // past the backoff: still empty → a failed re-probe, not a second ENTER
+    h.events.map(_._2.event) shouldBe List(FallbackEvent.Enter, FallbackEvent.ProbeFailed)
+    h.state.map(_.consecutiveFailures) shouldBe Some(2)
+  }
+
+  it should "count an empty primary as a failed re-probe while on the fallback even when the fallback lists nothing now" in {
+    val filmweb = ScriptedCinemaScraper(List(Right(OneMovie), Right(NoShowtimes)), repeatLast = true)
+    val h = new FallbackHarness(Seq(Left(boom), Right(NoShowtimes)), Some(filmweb))
+    h.tickSwallowing(); h.advance(6.hours + 1.minute)
+    h.scraper.fetch() shouldBe OneMovie
+    h.advance(11.minutes)
+    h.scraper.fetch() shouldBe NoShowtimes
+    h.events.map(_._2.event) shouldBe List(FallbackEvent.Enter, FallbackEvent.ProbeFailed)
+    h.state.map(_.active) shouldBe Some(true)
+  }
+
+  it should "re-raise the primary's throw on a re-probe while on the fallback when the fallback fails too" in {
+    val filmweb = ScriptedCinemaScraper(List(Right(OneMovie), Left(new RuntimeException("filmweb down"))))
+    val h = new FallbackHarness(Seq(Left(boom)), Some(filmweb))
+    h.tickSwallowing(); h.advance(6.hours + 1.minute)
+    h.scraper.fetch() shouldBe OneMovie       // ENTER
+    h.advance(11.minutes)
+    intercept[RuntimeException] { h.scraper.fetch() }.getMessage shouldBe "primary down"
+    h.events.map(_._2.event) shouldBe List(FallbackEvent.Enter, FallbackEvent.ProbeFailed)
+    h.bucket.failures should be >= 1
+  }
+
+  // ---- counting separate failed runs ----
+
+  it should "with a failed-runs trigger, count a persisted spell's first failure after a restart as a further run" in {
+    val h = new FallbackHarness(Seq(Left(boom)), Some(filmwebWith(OneMovie)), trigger = Some(FallbackAfter.FailedRuns(2)))
+    h.store.put(FallbackState(
+      cinema = Service, active = false, fallbackSource = "Filmweb", fallbackRef = Some("2180"),
+      failingSince = Some(h.clock.minusMillis(1.hour.toMillis)), since = None, lastReason = Some("down"),
+      consecutiveFailures = 0, lastPrimaryProbeAt = None, nextPrimaryProbeAt = None,
+      updatedAt = h.clock.minusMillis(1.hour.toMillis), history = Nil, failedRuns = 1
+    ))
+    h.scraper.fetch() shouldBe OneMovie
+    h.events.map(_._2.event) shouldBe List(FallbackEvent.Enter)
+  }
+
+  it should "with a failed-runs trigger, keep the runs counted when a retry follows within the gap" in {
+    val h = new FallbackHarness(Seq(Left(boom)), Some(filmwebWith(OneMovie)), trigger = ThreeRuns)
+    h.tickSwallowing(); h.advance(1.hour); h.tickSwallowing()
+    h.advance(1.minute); h.tickSwallowing()   // a retry of the second run
+    h.state.map(_.failedRuns) shouldBe Some(2)
+  }
+
+  it should "fire UNCOVERED for the spell after a recovery even when its first failure already reaches a one-run trigger" in {
+    val h = new FallbackHarness(Seq(Left(boom), Left(boom), Right(OneMovie), Left(boom)), None, trigger = Some(FallbackAfter.FailedRuns(1)))
+    h.tickSwallowing()                       // spell 1 → UNCOVERED
+    h.advance(1.minute); h.tickSwallowing()  // a retry of the same run: already fired
+    h.advance(1.minute); h.scraper.fetch() shouldBe OneMovie   // recovered: no spell
+    h.advance(1.hour); h.tickSwallowing()    // spell 2's first failure
+    h.events.map(_._2.event) shouldBe List(FallbackEvent.Uncovered, FallbackEvent.Uncovered)
   }
 }
