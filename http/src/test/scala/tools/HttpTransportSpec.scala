@@ -47,12 +47,11 @@ class HttpTransportSpec extends AnyFlatSpec with Matchers {
   }
 
   "a connect refused at the host's first address" should "be asked again on the next, each blamed, until the most addresses are tried" in {
-    val closed   = { val s = new ServerSocket(0); val port = s.getLocalPort; s.close(); port }
     val failover = new AddressFailover(new TickingClock, FailoverMode.Active)
     val (a, b, c) = (dead, live, java.net.InetAddress.getByAddress(Array[Byte](10, 0, 0, 3)))
     val three     = (_: String) => Seq(a, b, c)
     failover.lookup("localhost", policy, three)
-    an[java.net.ConnectException] should be thrownBy transport(failover).send(get(s"http://localhost:$closed/refused"))
+    an[java.net.ConnectException] should be thrownBy transport(failover).send(get("http://localhost:1/refused"))
     // the first two tries each blamed the address they went to; the third was the last (AddressFailover.MostAddressesTried)
     failover.lookup("localhost", policy, three) shouldBe Seq(c, a, b)
   }
