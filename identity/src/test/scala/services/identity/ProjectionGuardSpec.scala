@@ -37,6 +37,13 @@ class ProjectionGuardSpec extends AnyFlatSpec with Matchers {
     ProjectionGuard.refusal(draftOf(kept, gone), corpus, now, corpus = corpus).get should startWith("3 of 100 films would vanish")
   }
 
+  it should "name only the first films it lists, alphabetically, and say there are more" in {
+    val (kept, gone) = corpus.splitAt(60)
+    val refusal = ProjectionGuard.refusal(draftOf(kept, gone), corpus, now, corpus = corpus).get
+    val listed  = gone.map(_.title).sorted.take(ProjectionGuard.NamedFilms)
+    refusal shouldBe s"40 of 100 films would vanish (more than 2.0%): ${listed.mkString(", ")}, …"
+  }
+
   it should "not count a film whose screenings are all past as a card lost" in {
     val finished = (101 to 110).map(stored(_, upcoming = 0, past = 3))
     ProjectionGuard.refusal(draftOf(corpus, finished), corpus ++ finished, now, corpus = corpus ++ finished) shouldBe None

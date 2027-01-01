@@ -27,6 +27,15 @@ class VenueNamesSpec extends AnyFlatSpec with Matchers {
     (named -- named) should be theSameInstanceAs VenueNames.None
   }
 
+  "Venue names" should "equal only a set of their own kind holding the same hashes" in {
+    val named = VenueNames.of(Seq("Gong Li and He Saifei"))
+    named shouldBe VenueNames.ofHashes(named.hashes)
+    named should not be VenueNames.of(Seq("Tilda Swinton"))
+    // the wrong kind of set, or no set at all, is never equal, even over the same hashes
+    named.equals(ProseWords.ofHashes(named.hashes)) shouldBe false
+    named.equals("Gong Li and He Saifei") shouldBe false
+  }
+
   "Venue names" should "be made again from the hashes a stored record keeps of them" in {
     val named = VenueNames.of(Seq("Gong Li and He Saifei"))
     VenueNames.ofHashes(named.hashes) shouldBe named
