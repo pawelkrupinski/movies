@@ -47,4 +47,20 @@ class ProcessConfigurationDefaultsSpec extends AnyFlatSpec with Matchers {
     resolvedFrom("KINOWO_FILMWEB_DROP_THRESHOLD" -> "12").filmwebDropThreshold(FilmwebDropThreshold(5)) shouldBe FilmwebDropThreshold(12)
     resolvedFrom().filmwebDropThreshold(FilmwebDropThreshold(5)) shouldBe FilmwebDropThreshold(5)
   }
+
+  "The settings' plain values" should "read back as the text or number the environment held" in {
+    val resolved = resolvedFrom("COMMIT_SHA" -> "c0ffee", "KINOWO_SOURCE_REFRESH_RUN" -> "run-7", "KINOWO_COUNTRIES" -> "pl,zz",
+      "KINOWO_SHARE_CARD_DIR" -> "/cards", "PORT" -> "9001", "GITHUB_SHA" -> "abc123")
+    resolved.commit.value shouldBe "c0ffee"
+    resolved.sourceRefreshRun.map(_.value) shouldBe Some("run-7")
+    resolved.unknownCountryCodes.map(_.value) shouldBe Seq("zz")
+    resolved.shareCardDirectory.value shouldBe "/cards"
+    resolved.healthPort(HealthPort(8080)).value shouldBe 9001
+    resolved.githubCommit.value shouldBe "abc123"
+  }
+
+  "A gated integration's missing settings" should "name each key it lacks, as text" in {
+    resolvedFrom("DECODO_PROXY_USER" -> "u").missingFor(GatedIntegration.ResidentialProxy).map(_.value) shouldBe Seq("DECODO_PROXY_PASS")
+    resolvedFrom("TMDB_API_KEY" -> "k").missingFor(GatedIntegration.Tmdb) shouldBe Nil
+  }
 }
