@@ -98,27 +98,28 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
     ()
   }
 
+  /** How many distinct session fingerprints the index holds: one per listing of every venue's latest scrape, none left over from an earlier one. */
+  private[roster] def indexedListings: Int = landings.run(owners.size)
+
   /** The pairs whose one venue lists the other's sessions, each once. */
   def copiedPairs: Set[(String, String)] = landings.run(pairsNow)
 
   private def land(cinema: Cinema, fingerprints: Array[Long]): Unit = {
-    val shared       = fingerprints.iterator.flatMap(owners.get).flatMap(_.iterator).filter(other => other != cinema && watched(other))
+    val shared       = fingerprints.iterator.flatMap(owners.get).flatMap(_.iterator).filter(_ != cinema)
       .toSeq.groupMapReduce(identity)(_ => 1)(_ + _)
     val copied = shared.collect {
       case (other, n) if n >= MinListings && n >= MinShare * fingerprints.length && !DistinctVenuePairs.contains(cinema, other) => other
     }.toSet
     hold(cinema, fingerprints)
     val before = copying.getOrElse(cinema, Set.empty)
-    if copied != before then {
-      if copied.isEmpty then copying -= cinema else copying(cinema) = copied
-      (copied -- before).foreach(other => logger.warn(s"copied feed ($countryCode): '${cinema.displayName}' lists " +
-        s"${shared(other)} of its ${fingerprints.length} listings through '${other.displayName}'s own booking sessions — " +
-        "one venue's feed under another's name? Check both in CinemaScraperCatalog; two venues genuinely sharing " +
-        "sessions go on DistinctVenuePairs."))
-      (before -- copied).foreach(other => logger.info(s"copied feed ($countryCode): '${cinema.displayName}' no longer " +
-        s"lists '${other.displayName}'s sessions."))
-      publish()
-    }
+    copying(cinema) = copied
+    (copied -- before).foreach(other => logger.warn(s"copied feed ($countryCode): '${cinema.displayName}' lists " +
+      s"${shared(other)} of its ${fingerprints.length} listings through '${other.displayName}'s own booking sessions — " +
+      "one venue's feed under another's name? Check both in CinemaScraperCatalog; two venues genuinely sharing " +
+      "sessions go on DistinctVenuePairs."))
+    (before -- copied).foreach(other => logger.info(s"copied feed ($countryCode): '${cinema.displayName}' no longer " +
+      s"lists '${other.displayName}'s sessions."))
+    publish()
   }
 
   /** `cinema`'s listings indexed by `fingerprints` in place of the ones it held before. */
@@ -132,7 +133,7 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
 
   private def pairsNow: Set[(String, String)] =
     copying.iterator.flatMap { case (a, others) => others.iterator.map(b =>
-      if a.displayName <= b.displayName then (a.displayName, b.displayName) else (b.displayName, a.displayName)) }.toSet
+      (Ordering.String.min(a.displayName, b.displayName), Ordering.String.max(a.displayName, b.displayName))) }.toSet
 
   private def publish(): Unit = if seeded then { pairs.labelValues(countryCode).set(pairsNow.size.toDouble); () }
 }
@@ -246,9 +247,15 @@ object CopiedFeedDetector {
     case i  =>
       val host     = i + 3
       val path     = pathStart(url, host)
-      val firstDot = url.indexOf('.', host)
-      val dot      = if firstDot < 0 || firstDot >= path then -1 else domainDot(url, firstDot, path)
-      if dot > firstDot && firstDot >= 0 then (host, firstDot, dot) else (host, host, host)
+      val firstDot = dotFrom(url, host, path)
+      (host, firstDot, domainDot(url, firstDot, path))
+  }
+
+  /** The first `.` in `url` from `from` up to `until`, or `until` when there is none. */
+  private def dotFrom(url: String, from: Int, until: Int): Int = {
+    var i = from
+    while i < until && url.charAt(i) != '.' do i += 1
+    i
   }
 
   /** Where the host starting at `host` ends: its path or query, or the end of `url`. */
@@ -258,13 +265,17 @@ object CopiedFeedDetector {
     path
   }
 
-  /** The dot before the host's domain, walking back from `path` over its labels of three letters or fewer (a
-   *  `.co.uk`); at or before `firstDot` when the host has no label between its first and its domain. */
+  /** The dot before the host's domain: the one before its rightmost label longer than three letters, past the first label
+   *  (what follows is the domain and its `.co.uk`); `firstDot` itself when the host has no label between its first and its domain. */
   private def domainDot(url: String, firstDot: Int, path: Int): Int = {
-    var labelEnd = path
-    var dot      = url.lastIndexOf('.', labelEnd - 1)
-    while dot > firstDot && labelEnd - dot - 1 <= 3 do { labelEnd = dot; dot = url.lastIndexOf('.', labelEnd - 1) }
-    dot
+    var domain = firstDot
+    var dot    = firstDot
+    while dot < path do {
+      val next = dotFrom(url, dot + 1, path)
+      if next - dot - 1 > 3 then domain = dot
+      dot = next
+    }
+    domain
   }
 
   /** `hash64(sessionOf(url))`: two MurmurHash3 string hashes of the session, read in place. */

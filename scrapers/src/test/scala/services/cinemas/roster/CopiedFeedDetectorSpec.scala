@@ -107,6 +107,24 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
     CopiedFeedDetector.sessionOf("veezi-session-1") shouldBe "veezi-session-1"
   }
 
+  it should "be read from the host's first scheme separator, with three-letter labels part of the domain and dots past the host ignored" in {
+    CopiedFeedDetector.sessionOf("https://t.mirror.cdn.example.com/s/1?next=http://y.z/w") shouldBe "t.example.com/s/1?next=http://y.z/w"
+    CopiedFeedDetector.sessionOf("https://t.mirror.abc.com/s") shouldBe "t.mirror.abc.com/s"
+    CopiedFeedDetector.sessionOf("https://t.mirror.abcd.com/s") shouldBe "t.abcd.com/s"
+    CopiedFeedDetector.sessionOf("https://t.mirror.example.co.uk/a.longname") shouldBe "t.example.co.uk/a.longname"
+    CopiedFeedDetector.sessionOf("https://t.a.b.example.com?x=y.zzzz") shouldBe "t.example.com?x=y.zzzz"
+    CopiedFeedDetector.sessionOf("https://host/a.b.cdef.g") shouldBe "host/a.b.cdef.g"
+  }
+
+  "a session's hash" should "be what hashing its cut-out string gives, a label dropped or not" in {
+    Seq("https://ticketing.us.veezi.com/purchase/1", "https://www.kino.pl/b?id=1", "https://host/b", "veezi-session-1", "https://a.b.c.d.example.co.uk/x").foreach { url =>
+      val session = CopiedFeedDetector.sessionOf(url)
+      CopiedFeedDetector.sessionHash(url) shouldBe
+        ((scala.util.hashing.MurmurHash3.stringHash(session, 0x9747b28c).toLong << 32) |
+          (scala.util.hashing.MurmurHash3.stringHash(session, 0x5bd1e995) & 0xffffffffL))
+    }
+  }
+
   "CopiedFeedDetector" should "not flag chain-mates running one grid, each booking through its own sessions" in {
     val w = new World
     w.detector.venueScraped(parkRidge, feed(parkRidge, "097"))
@@ -127,6 +145,42 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
     w.detector.venueScraped(parkRidge, feed(parkRidge, "parkridge"))
     w.detector.venueScraped(pickwick, feed(pickwick, "parkridge", films = 2) ++ feed(pickwick, "pickwick", films = 5).drop(2))
     w.detector.copiedPairs shouldBe empty
+  }
+
+  // MinListings (3) of them and MinShare (half) exactly: 3 of 6 is a copy; 3 of 7 is under half, 2 of 4 under three.
+  it should "flag a venue sharing exactly three listings, exactly half of its six" in {
+    val w = new World
+    w.detector.venueScraped(parkRidge, feed(parkRidge, "parkridge"))
+    w.detector.venueScraped(pickwick, feed(pickwick, "parkridge", films = 3) ++ feed(pickwick, "pickwick", films = 6).drop(3))
+    w.detector.copiedPairs shouldBe Set(pickwickAndParkRidge)
+  }
+
+  it should "not flag a venue sharing three listings of seven, under half" in {
+    val w = new World
+    w.detector.venueScraped(parkRidge, feed(parkRidge, "parkridge"))
+    w.detector.venueScraped(pickwick, feed(pickwick, "parkridge", films = 3) ++ feed(pickwick, "pickwick", films = 7).drop(3))
+    w.detector.copiedPairs shouldBe empty
+  }
+
+  it should "not flag a venue against its own earlier scrape" in {
+    val w = new World
+    w.detector.venueScraped(pickwick, feed(pickwick, "pickwick"))
+    w.detector.venueScraped(pickwick, feed(pickwick, "pickwick"))
+    w.detector.copiedPairs shouldBe empty
+  }
+
+  it should "index a listing with more sessions than its first buffer holds" in {
+    val busy = feed(pickwick, "busy", films = 1).map(film => film.copy(showtimes = (1 to 40).map(n =>
+      Showtime(start.plusHours(n.toLong), Some(s"https://host.example/session/$n")))))
+    CopiedFeedDetector.fingerprintsOf(busy).toSeq shouldBe
+      Seq((1 to 40).map(n => CopiedFeedDetector.sessionHash(s"https://host.example/session/$n")).min)
+  }
+
+  it should "hold no fingerprint of a venue's earlier scrape once a later one replaced it" in {
+    val w = new World
+    w.detector.venueScraped(pickwick, feed(pickwick, "one"))
+    w.detector.venueScraped(pickwick, feed(pickwick, "two"))
+    w.detector.indexedListings shouldBe 5
   }
 
   it should "not flag a pair on the shared distinct-venue allowlist" in {
@@ -200,6 +254,34 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
     w.detector.copiedPairs shouldBe empty
   }
 
+  "Its gauge" should "stay unpublished while landings find a copy before the seed completes" in {
+    val w = new World
+    w.detector.venueScraped(parkRidge, feed(parkRidge, "parkridge"))
+    w.detector.venueScraped(pickwick, feed(pickwick, "parkridge"))
+    w.detector.copiedPairs should have size 1
+    w.gauge shouldBe None
+    w.detector.seedComplete()
+    w.gauge shouldBe Some(1.0)
+  }
+
+  it should "say what it counts, and which alert reads it, in its help text" in {
+    val w = new World
+    w.detector.seedComplete()
+    PrometheusExposition.render(w.registry).linesIterator.find(_.startsWith(s"# HELP ${CopiedFeedDetector.Name} ")).getOrElse("") should
+      include("Alerted by DuplicateVenueListing.")
+  }
+
+  "The venues it watches" should "be the scrapers whose client is known to copy feeds" in {
+    def scraperOf(venue: Cinema, client: String): services.cinemas.common.CinemaScraper = new services.cinemas.common.CinemaScraper {
+      def cinema: Cinema = venue
+      def scrapeHosts: Set[String] = Set.empty
+      def fetch()(using ledger: services.cinemas.common.ListingLedger): Seq[CinemaMovie] = Nil
+      override def clientName: String = client
+    }
+    CopiedFeedDetector.watchedVenues(Seq(scraperOf(pickwick, "FlicksClient"), scraperOf(parkRidge, "Bilety24OrganizerClient"), scraperOf(unwatched, "RialtoClient"))) shouldBe
+      Set(pickwick, parkRidge)
+  }
+
   "Its boot seed" should "find a copy already in the archive, and publish only once the archive was read whole" in {
     val archive = new InMemoryScrapeArchiveRepository
     recordBothSharingParkRidgesSessions(archive)
@@ -232,6 +314,25 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
     cancelledOne.stop()
     cancelled.isShutdown shouldBe true
     cancelled.advance(java.time.Duration.ofSeconds(120)); cancelledOne.copiedPairs shouldBe empty
+  }
+
+  it should "seed on a scheduler named for its country, and say at ERROR a seed that failed" in {
+    val names    = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+    val manual   = new tools.ManualScheduler(new tools.MutableClock(Instant.EPOCH))
+    val pools    = new tools.ThreadPools {
+      def scheduler(name: String, threads: Int) = { names.add(name); manual }
+      def virtualThreadEC(name: String)         = tools.ThreadPools.Unmanaged.virtualThreadEC(name)
+      def singleThreadExecutor(name: String, queueCapacity: Int) = tools.ThreadPools.Unmanaged.singleThreadExecutor(name, queueCapacity)
+    }
+    val unreadable = new InMemoryScrapeArchiveRepository {
+      override def scan(consume: Seq[ArchivedScrape] => Unit): tools.ScanOutcome = throw new IllegalStateException("archive closed")
+    }
+    val detector = new CopiedFeedDetector(CopiedFeedDetector.gauge(new PrometheusRegistry()), Country.Poland, watched, pools)
+    detector.start(unreadable, scala.concurrent.duration.Duration(1, "seconds"))
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[CopiedFeedDetector].getName)(manual.advance(java.time.Duration.ofSeconds(1)))
+    detector.stop()
+    names.toArray.toSeq shouldBe Seq("copied-feed-seed-pl")
+    lines shouldBe Seq("copied feed (pl) seed tick failed: java.lang.IllegalStateException: archive closed")
   }
 
   it should "not let a venue's archived listing undo a scrape that landed since boot" in {
