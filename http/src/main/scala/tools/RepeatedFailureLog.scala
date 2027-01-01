@@ -25,8 +25,7 @@ import tools.concurrent.SerialRunner
  * Only the LOG line is deduplicated; callers still get the full exception every time.
  *
  * Memory is bounded: at most `maxEntries` keys (least-recently-asked evicted first), each
- * holding the detail's hash rather than the detail. An evicted key with held-back repeats
- * says so at INFO, and simply warns afresh if it fails again.
+ * holding the detail's hash rather than the detail. An evicted key simply warns afresh if it fails again.
  *
  * State is per instance — each `FallbackHttpFetch` owns one.
  *
@@ -39,13 +38,7 @@ final class RepeatedFailureLog(logger: Logger, settings: RepeatedFailureLog.Sett
   // The least-recently-asked order is state of ONE writer: every touch of `entries` runs on it, in turn, with no lock held.
   private val writer  = new SerialRunner
   private val entries = new java.util.LinkedHashMap[String, Entry](16, 0.75f, true) {
-    override def removeEldestEntry(eldest: java.util.Map.Entry[String, Entry]): Boolean = {
-      val evict = size() > settings.maxEntries
-      if evict && eldest.getValue.suppressed > 0 then
-        logger.info(s"${eldest.getKey} — ${eldest.getValue.suppressed} repeat(s) of its failure were not logged " +
-                    "(no longer tracked)")
-      evict
-    }
+    override def removeEldestEntry(eldest: java.util.Map.Entry[String, Entry]): Boolean = size() > settings.maxEntries
   }
 
   /** Records a failure of `key` with `detail`, warning unless it repeats the last one. `sameness` is what two
@@ -67,9 +60,9 @@ final class RepeatedFailureLog(logger: Logger, settings: RepeatedFailureLog.Sett
 
   /** `key` produced an outcome other than a logged failure (an answer, a not-found). A
    *  remembered failure ending is news, so it is logged; otherwise nothing is. */
-  def cleared(key: String, outcome: String): Unit = {
+  def cleared(key: String): Unit = {
     val removed = writer.run(Option(entries.remove(key)))
-    removed.foreach(e => logger.info(s"$key — $outcome after its logged failure (${e.suppressed} unlogged repeat(s))"))
+    removed.foreach(e => logger.info(s"$key — ended after its logged failure (${e.suppressed} unlogged repeat(s))"))
   }
 
   private[tools] def tracked: Int = writer.run(entries.size)

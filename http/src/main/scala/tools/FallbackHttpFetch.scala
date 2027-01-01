@@ -115,14 +115,14 @@ class FallbackHttpFetch(
    *  own failure message often repeats the URL it was asked. */
   private final class Ask(verb: String, url: String) {
     private val shown = RedactedUrl(url)
-    private val key   = s"$verb $shown"
+    private val key   = FallbackHttpFetch.keyOf(verb, url)
 
     private def masked(message: String): String = Option(message).fold("null")(_.replace(url, shown))
 
     /** The key the "all failed" warning is told apart by: the URL's, unless a leg found its host's breaker open
      *  (`hostKey`). */
     private def incidentKey(failed: Seq[FallbackHttpFetch.LegFailure]): String =
-      if LegFailures.hostWide(failed.map(_.failure)) then hostKey(verb, url) else key
+      FallbackHttpFetch.incidentKey(verb, url, failed.map(_.failure))
 
     /** One leg's answer, or its failure -- unless the failure is the origin's own answer (`endsChain`), thrown as
      *  it is, the rest of the chain untried. */
@@ -140,7 +140,7 @@ class FallbackHttpFetch(
           safeOutcome(name, Some(message))
           if endsChain(t) then {
             logger.debug(s"FallbackHttpFetch $verb $shown — $message; the origin answered, not trying later backends")
-            failureLog.cleared(key, s"the origin answered (${masked(t.getMessage)})")
+            failureLog.cleared(key)
             throw t
           }
           // DEBUG, not WARN: falling through is what a fallback chain is FOR, and a
@@ -158,8 +158,8 @@ class FallbackHttpFetch(
 
     /** A leg answered: any failure remembered for the URL, or for its host, is over. */
     def answered(): Unit = {
-      failureLog.cleared(key, "answered")
-      failureLog.cleared(hostKey(verb, url), "answered")
+      failureLog.cleared(key)
+      failureLog.cleared(FallbackHttpFetch.hostKey(verb, url))
     }
 
     /** Every leg failed (`failed`, in order): throw what the caller must see. */
@@ -180,7 +180,7 @@ class FallbackHttpFetch(
       LegFailures.notFound(failed.map(_.failure)).foreach[Unit] { absent =>
         logger.debug(s"FallbackHttpFetch $verb $shown — every backend failed and the last says NOT FOUND; " +
                      s"propagating that rather than a composite failure")
-        failureLog.cleared(key, s"answered not found (${masked(absent.getMessage)})")
+        failureLog.cleared(key)
         throw absent
       }
       val composite = new AllBackendsFailedException(detail, failed.map(_.name).toList, failed.map(_.failure).toList)
@@ -189,7 +189,7 @@ class FallbackHttpFetch(
       // exception is how a chain fails silently. Once per distinct failure, though: a
       // repeat of the identical failure is held back (RepeatedFailureLog); the exception
       // still carries the full detail every time.
-      failureLog.failed(incidentKey(failed), s"FallbackHttpFetch $detail", sameness(detail))
+      failureLog.failed(incidentKey(failed), detail, sameness(detail))
       // A rate limit from ANY leg is the origin telling us to slow down, and the gate outside this
       // chain (ThrottledHttpFetch) can only pause and retry on the typed status — inside the
       // composite it saw a plain RuntimeException, so TMDB's 429s through the recording's
@@ -202,11 +202,6 @@ class FallbackHttpFetch(
       throw composite
     }
   }
-
-  /** The key a failure is remembered under when a leg found the HOST's breaker open: an open circuit is the host
-   *  down, not the URL, so every URL asked while it stays open is one incident. Flicks' stalls (2026-10-29..11-12)
-   *  warned once per chunk URL instead — 2,135 nine-line warnings, each naming the same open circuit. */
-  private def hostKey(verb: String, url: String): String = s"$verb host ${UrlHost.of(url).getOrElse("?")}"
 
   /** What a host-wide failure must share to be the same one: the detail less what changes on every ask (the
    *  URL, and the open circuit's countdown). */
@@ -267,6 +262,19 @@ object FallbackHttpFetch {
    *  ([[LegFailures]] says what each one ends on). */
   val OriginAnswered: Throwable => Boolean   = LegFailures.OriginAnswered
   val SameOnEveryRoute: Throwable => Boolean = LegFailures.SameOnEveryRoute
+
+  /** The key an ask's failure is remembered under: the verb and the URL masked ([[RedactedUrl]]). */
+  private[tools] def keyOf(verb: String, url: String): String = s"$verb ${RedactedUrl(url)}"
+
+  /** The key a failure is remembered under when a leg found the HOST's breaker open: an open circuit is the host
+   *  down, not the URL, so every URL asked while it stays open is one incident. Flicks' stalls (2026-10-29..11-12)
+   *  warned once per chunk URL instead -- 2,135 nine-line warnings, each naming the same open circuit. A URL without
+   *  a host is its own incident. */
+  private[tools] def hostKey(verb: String, url: String): String = s"$verb host ${UrlHost.of(url).getOrElse(url)}"
+
+  /** The key the "all failed" warning is told apart by: the URL's, unless a leg found its host's breaker open. */
+  private[tools] def incidentKey(verb: String, url: String, failures: Seq[Throwable]): String =
+    if LegFailures.hostWide(failures) then hostKey(verb, url) else keyOf(verb, url)
 
   /** An open circuit's countdown in its message ([[CircuitOpenException]]): different on every fast-fail. */
   private val Countdown   = """ \(\d+ms before half-open\)""".r

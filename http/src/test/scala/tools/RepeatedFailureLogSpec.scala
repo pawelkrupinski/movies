@@ -15,13 +15,13 @@ class RepeatedFailureLogSpec extends AnyFlatSpec with Matchers {
 
   "a recovery" should "stop tracking the key it clears, and a key that never failed is never tracked" in {
     val rig = new Rig
-    rig.log.cleared("never", "answered")
+    rig.log.cleared("never")
     rig.log.tracked shouldBe 0
     rig.log.failed("k", "boom")
     rig.log.failed("k", "boom")
     rig.log.tracked shouldBe 1
-    rig.log.cleared("k", "answered")
-    rig.log.cleared("k", "answered")
+    rig.log.cleared("k")
+    rig.log.cleared("k")
     rig.log.tracked shouldBe 0
   }
 
@@ -51,13 +51,14 @@ class RepeatedFailureLogSpec extends AnyFlatSpec with Matchers {
   }
 
   /** A log on a clock the spec moves, on a logger of its own, and what it warned about one key. */
-  private final class Timed(relogEvery: Duration) {
+  private final class Timed(relogEvery: Duration, maxEntries: Int = 16384) {
     private val name = s"RepeatedFailureLogSpec.${java.util.UUID.randomUUID()}"
     private val now  = new java.util.concurrent.atomic.AtomicLong(0L)
-    private val log  = new RepeatedFailureLog(play.api.Logger(name), RepeatedFailureLog.Settings(relogEvery = relogEvery), new Stopwatch(() => now.get))
+    private val log  = new RepeatedFailureLog(play.api.Logger(name), RepeatedFailureLog.Settings(maxEntries, relogEvery), new Stopwatch(() => now.get))
     def pass(elapsed: Duration): Unit = { now.addAndGet(elapsed.toNanos); () }
-    /** The level and text of every line `failed(key, detail)` logs. */
-    def failed(detail: String): List[(String, String)] = ClassLog.named(name).addedBy("")(log.failed("k", detail))
+    /** The level and text of every line `failed(key, detail, sameness)` logs. */
+    def failed(detail: String, key: String = "k", sameness: String = ""): List[(String, String)] =
+      ClassLog.named(name).addedBy("")(log.failed(key, detail, sameness))
   }
 
   "a failure that keeps failing" should "be warned again, with its held-back count, once the relog window has passed" in {
@@ -84,5 +85,43 @@ class RepeatedFailureLogSpec extends AnyFlatSpec with Matchers {
     the[IllegalArgumentException] thrownBy RepeatedFailureLog.Settings(maxEntries = 0) should have message
       "requirement failed: maxEntries must be positive"
     RepeatedFailureLog.Settings(maxEntries = 1).maxEntries shouldBe 1
+  }
+
+  "a failure that fails again" should "relog exactly when the window has fully passed, not a nanosecond before" in {
+    val timed = new Timed(Duration.ofMinutes(10))
+    timed.failed("boom") shouldBe List("warn" -> "boom")
+    timed.pass(Duration.ofMinutes(10).minusNanos(1))
+    timed.failed("boom").map(_._1) shouldBe List("debug")
+    timed.pass(Duration.ofNanos(1))      // loggedAt stays the first warning's: the window is now exactly over
+    thePoint {
+      timed.failed("boom") shouldBe List("warn" -> "boom\n  (still failing; 1 identical repeat(s) since last logged)")
+    }
+  }
+
+  "a failure whose detail changes with nothing held back" should "be warned as itself, with no count" in {
+    val timed = new Timed(Duration.ofHours(1))
+    timed.failed("first") shouldBe List("warn" -> "first")
+    timed.failed("second") shouldBe List("warn" -> "second")
+  }
+
+  "two failures' sameness" should "decide whether they are one failure, the detail only when none is given" in {
+    val timed = new Timed(Duration.ofHours(1))
+    timed.failed("retry in 5s", sameness = "blocked") shouldBe List("warn" -> "retry in 5s")
+    timed.failed("retry in 4s", sameness = "blocked").map(_._1) shouldBe List("debug")
+    timed.failed("retry in 4s", sameness = "other") shouldBe List("warn" -> "retry in 4s\n  (changed after 1 unlogged repeat(s) of the previous failure)")
+    timed.failed("plain one", key = "p") shouldBe List("warn" -> "plain one")
+    timed.failed("plain two", key = "p") shouldBe List("warn" -> "plain two")
+  }
+
+  "an evicted key" should "warn afresh when it fails again, the eldest by ask order going first" in {
+    val timed = new Timed(Duration.ofHours(1), maxEntries = 2)
+    timed.failed("boom", key = "a")
+    timed.failed("boom", key = "a").map(_._1) shouldBe List("debug")
+    timed.failed("boom", key = "b")
+    timed.failed("boom", key = "a").map(_._1) shouldBe List("debug")      // a asked after b: b is the eldest now
+    timed.failed("boom", key = "c")                                        // evicts b
+    thePoint {
+      timed.failed("boom", key = "b") shouldBe List("warn" -> "boom")     // b was forgotten; this evicts a
+    }
   }
 }

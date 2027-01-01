@@ -96,4 +96,24 @@ class SmallSurvivorsSpec extends AnyFlatSpec with Matchers {
       a[java.net.ConnectException] should be thrownBy naming.get(url)
     }
   }
+
+  "a fallback chain's incident keys" should "tell asks apart by verb and masked URL, and by host while a leg's breaker is open" in {
+    FallbackHttpFetch.keyOf("get", "https://a.test/x?api_key=SECRET") should (startWith("get https://a.test/x") and not include "SECRET")
+    FallbackHttpFetch.hostKey("get", "https://a.test:8443/x") shouldBe "get host a.test"
+    FallbackHttpFetch.hostKey("post", "not a url") shouldBe "post host not a url"
+    val plain = List(new IOException("reset"))
+    val open  = List(new IOException("reset"), new CircuitOpenException("a.test", 100, None))
+    FallbackHttpFetch.incidentKey("get", "https://a.test/x", plain) shouldBe FallbackHttpFetch.keyOf("get", "https://a.test/x")
+    thePoint {
+      FallbackHttpFetch.incidentKey("get", "https://a.test/x", open) shouldBe "get host a.test"
+    }
+  }
+
+  "a host policy" should "match the host itself and its sub-domains, never a host merely ending in its name, nor an unparseable URL" in {
+    val policed = HostPolicies.requestTimeoutFor("https://metacritic.com/x")
+    policed should not be HostPolicies.DefaultRequestTimeout
+    HostPolicies.requestTimeoutFor("https://www.metacritic.com/x") shouldBe policed
+    HostPolicies.requestTimeoutFor("https://notmetacritic.com/x") shouldBe HostPolicies.DefaultRequestTimeout
+    HostPolicies.requestTimeoutFor("not a url") shouldBe HostPolicies.DefaultRequestTimeout
+  }
 }
