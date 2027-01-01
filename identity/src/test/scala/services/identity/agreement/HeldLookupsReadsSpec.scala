@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.{AnswerSource, FilmTable, ForwardingIdentityLookups, IdentityLookups}
 import services.identity.measures.{DecisionTrace, Film, Listing, ResolverDecision}
-import services.identity.vocabulary.{Answer, CandidateQuery, CatalogueAnswers, Dependency, PosterAnswers, Question}
+import services.identity.vocabulary.{Answer, CandidateQuery, CatalogueAnswers, Dependency, DetailFacts, PosterAnswers, Question}
 import services.movies.SingleCountryNormalizer
 import ratchets.testsupport.ThePoint.thePoint
 
@@ -112,5 +112,14 @@ class HeldLookupsReadsSpec extends AnyFlatSpec with Matchers {
     val blind  = new CatalogueBlind(has)
     val entry  = listing.copy(page = Some("https://www.flicks.co.uk/movie/lalka/"))
     (blind.hasDetail(listing), blind.hasDetail(entry), has.hasDetail(entry)) shouldBe ((true, false, true))
+  }
+  it should "answer such a listing's page as no page, and any other listing's as the lookups behind do" in {
+    val facts = DetailFacts(None, Seq("Has"), None, None)
+    val has   = new ForwardingIdentityLookups(new FilmTable(Nil, SingleCountryNormalizer.titleNormalizer)) {
+      override def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(Some(facts))
+    }
+    val blind = new CatalogueBlind(has)
+    val entry = listing.copy(page = Some("https://www.flicks.co.uk/movie/lalka/"))
+    (blind.detail(entry), blind.detail(listing)) shouldBe ((Answer.Known(None), Answer.Known(Some(facts))))
   }
 }
