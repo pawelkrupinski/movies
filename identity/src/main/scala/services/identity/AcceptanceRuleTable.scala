@@ -43,8 +43,8 @@ private[identity] final class AcceptanceRuleTable(titleRules: AcceptanceTitleRul
   /** At its own probability. */
   private[identity] lazy val atItsOwn: AcceptanceRule.Take = (_, scored) => Right(atOwn(scored))
   private[identity] def atOwn(scored: Scored): Accepted = scored -> scored.probability
-  /** At what the priors lend the best eligible candidate ([[AcceptanceRule.Weighing.lentToTheBest]]). */
-  private[identity] lazy val atWhatThePriorsLend: AcceptanceRule.Take = (weighing, best) => Right(best -> weighing.lentToTheBest)
+  /** At what the priors lend the picked candidate ([[AcceptanceRule.Weighing.lentTo]]). */
+  private[identity] lazy val atWhatThePriorsLend: AcceptanceRule.Take = (weighing, best) => Right(best -> weighing.lentTo(best))
   /** At what its evidence CLASS measured, its evidence read as `measures` makes it ([[classAccepted]]). */
   private[identity] def atItsClass(measures: Scored => Map[String, Measure]): AcceptanceRule.Take =
     (weighing, scored) => classAccepted(weighing, scored, measures(scored))
@@ -107,9 +107,9 @@ private[identity] final class AcceptanceRuleTable(titleRules: AcceptanceTitleRul
   private lazy val Uncontradicted = NeedOf("a published fact contradicts it", (_, scored) => !contradicted(scored), (_, scored) => contradiction(scored))
   /** A film the title numbers as ANOTHER instalment than its own ([[IdentityMeasures.OtherInstalment]]). */
   private lazy val NotAnotherInstalment = NeedOf("the title numbers another instalment", (_, scored) => !otherInstalment(scored), (_, scored) => numeral(scored))
-  /** The best eligible candidate's probability, the priors lending ([[AcceptanceRule.Weighing.lentToTheBest]]), clears the cut. */
-  private lazy val ClearsTheCut = NeedOf("below the rating cut", (weighing, _) => weighing.weights.calibration.showsRatings(weighing.lentToTheBest),
-    (weighing, _) => cut(weighing.weights.calibration, weighing.lentToTheBest))
+  /** The picked candidate's probability, the priors lending ([[AcceptanceRule.Weighing.lentTo]]), clears the cut. */
+  private lazy val ClearsTheCut = NeedOf("below the rating cut", (weighing, best) => weighing.weights.calibration.showsRatings(weighing.lentTo(best)),
+    (weighing, best) => cut(weighing.weights.calibration, weighing.lentTo(best)))
   private lazy val BestEligible = First(_.eligible, "no eligible candidate", bestDenied)
 
   /** A film the title shares words with only in its BANNER ([[IdentityMeasures.namesAnotherWork]]): the series' title

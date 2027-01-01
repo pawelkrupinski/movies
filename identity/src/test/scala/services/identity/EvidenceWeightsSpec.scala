@@ -30,4 +30,12 @@ class EvidenceWeightsSpec extends AnyFlatSpec with Matchers {
     weights.factsAnswered(fits, unstated) should not be weights.facts(fits)
     thePoint { weights.factsAnswered(fits, unstated) shouldBe weights.facts(fits.copy(measures = fits.measures - "runtime.delta")) }
   }
+
+  "What the priors lend a ranking's picked candidate" should "weigh it against the eligible candidates, and the calibrated rule take it at that" in {
+    val weighing = new AcceptanceRule.Weighing(Seq(fits, misdated), weights)
+    weighing.lentTo(fits) shouldBe weights.priorsLent(fits, Seq(fits, misdated))
+    weighing.lentTo(fits) should be >= fits.probability
+    val acceptance = new Acceptance(IdentityCalibration.resolver)
+    acceptance.calibrated(Seq(fits, misdated)).toOption.map(_._2) shouldBe Some(weighing.lentTo(fits)).filter(IdentityCalibration.resolver.showsRatings)
+  }
 }
