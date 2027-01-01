@@ -201,15 +201,6 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
-      # The hosts import modules from the private bitcashier/fleetkit flake input, and version-dashboard's
-      # npm ci fetches that repository and pawelkrupinski/mobile-tools: the job token cannot read them, a
-      # read-only deploy key on each can.
-      - name: Reach fleetkit and mobile-tools
-        env:
-          FLEETKIT_DEPLOY_KEY: ${{ secrets.FLEETKIT_DEPLOY_KEY }}
-          MOBILE_TOOLS_DEPLOY_KEY: ${{ secrets.MOBILE_TOOLS_DEPLOY_KEY }}
-        run: .github/scripts/fleetkit-access.sh mobile-tools
-
       # github.com's hosted runners start with an empty nix: keep the flake inputs' fetcher cache (nixpkgs and the
       # rest, keyed by the lock) between runs.
       - name: Cache the flake inputs (github.com)
@@ -389,12 +380,6 @@ jobs:
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
-
-      # The hosts import modules from the private bitcashier/fleetkit flake input, which the job token cannot read.
-      - name: Reach fleetkit
-        env:
-          FLEETKIT_DEPLOY_KEY: ${{ secrets.FLEETKIT_DEPLOY_KEY }}
-        run: .github/scripts/fleetkit-access.sh
 
       - name: Build, sign, copy and pin -- activating nothing
         working-directory: infra

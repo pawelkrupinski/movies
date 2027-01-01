@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Purpose: Reboot this fleet's hosts one at a time, each proven serving before the next
 # Reboot this fleet's hosts ONE AT A TIME, each proven serving before the next -- fleetkit's
-# rolling-reboot (bitcashier/fleetkit, shared with bitcashier's fleet), run with profile `movies`
-# over this checkout: k3s-worker-1, then monitoring-1 (the only k3s server, and the monitoring
+# rolling-reboot, run with this
+# fleet's profile (rolling_reboot_profile.py beside this file) over this checkout: k3s-worker-1, then monitoring-1 (the only k3s server, and the monitoring
 # host), then mongo-1 LAST; root at each host's fleet.publicAddress, no jump host.
 #
 #   bin/rolling-reboot --dry-run           # the plan and every pre-check; touches nothing
@@ -26,8 +26,9 @@
 # progress is finished and proven serving, then it stops before the next. `exec`, so the signal
 # reaches the run itself.
 #
-# Its guards are proved in fleetkit (rolling-reboot/prove: PROFILE=movies cases); this repo's
-# rolling-reboot-test.sh checks only that this wrapper reaches it.
+# Its guards are proved in fleetkit (rolling-reboot/prove, over an invented fleet of this shape); this
+# repo's rolling-reboot-test.sh checks only that this wrapper reaches it, and the dashboard's
+# rolling-reboot-profile.test.ts that the profile loads in the pinned version.
 set -euo pipefail
 INFRA="$(cd "$(dirname "$0")/.." && pwd)"
 TOOL="${INFRA}/version-dashboard/node_modules/fleetkit/rolling-reboot/bin/rolling-reboot"
@@ -35,4 +36,4 @@ if [ ! -f "${TOOL}" ]; then
     echo "rolling-reboot: ${TOOL} is missing -- run \`npm ci\` in infra/version-dashboard; NOTHING was rebooted" >&2
     exit 2
 fi
-exec python3 -B "${TOOL}" --profile movies --repo "${INFRA}" "$@"
+exec python3 -B "${TOOL}" --profile "${INFRA}/bin/rolling_reboot_profile.py" --repo "${INFRA}" "$@"

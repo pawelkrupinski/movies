@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Purpose: Print the shared mobile-tools checkout: MOBILE_TOOLS_ROOT if set, else the one beside this repository, else ~/projects/mobile-tools
-# A private repository, on the laptop only: no CI job has it. Exit 2 when it is not there.
+# A checkout on the laptop only: no CI job has it. Exit 2 when it is not there.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tools="${MOBILE_TOOLS_ROOT:-}"

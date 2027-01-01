@@ -47,9 +47,8 @@
     # The NixOS modules this fleet shares with bitcashier's (nix/modules/fleet/default.nix imports them).
     # PINNED TO A TAG, and infra/bin/nix-update leaves it alone: a change to shared code reaches this
     # fleet when somebody moves the tag here (`nix flake update fleetkit`) and reads what it changes.
-    # A private repository, so CI fetches it with .github/scripts/fleetkit-access.sh's deploy key.
     fleetkit = {
-      url = "git+ssh://git@github.com/bitcashier/fleetkit.git?ref=refs/tags/v0.6.1";
+      url = "git+https://github.com/pawelkrupinski/fleetkit.git?ref=refs/tags/v0.7.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

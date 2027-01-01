@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (342)
+## Landing and CI (341)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -43,7 +43,6 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `.github/actions/upstream-run/action.yml` | ONE RESOLVER FOR UPSTREAM RUNS: the run of the producing workflow that a workflow_run-triggered workflow reads | `uses: ./.github/actions/upstream-run` | wf identity-findings-report, identity-live-drift; 1 tool | - | - |
 | `.github/scripts/fixture-server.sh` | Boot FixtureServerMain in the background, wait for the port it writes, and relaunch it if it exits before writing one | `.github/scripts/fixture-server.sh` | wf ci; 5 tools | fixture_server_test.py | KEEP |
 | `.github/scripts/fixture_server.py` | Boot FixtureServerMain in the background, wait for the port it writes, and RELAUNCH it if it exits before writing one. | `.github/scripts/fixture_server.py` | 2 tools | fixture_server_test.py | Python |
-| `.github/scripts/fleetkit-access.sh` | Gives a CI job ssh access to the private fleetkit, and to mobile-tools when asked, with their deploy keys | `.github/scripts/fleetkit-access.sh` | wf nix-stage-closures, nix-update | fleetkit-access-test.sh | KEEP |
 | `.github/scripts/record_country_fixture.py` | Record the WHOLE country's fixture corpus into test/resources/fixtures/<dir> (default `today`) by running the real | `.github/scripts/record_country_fixture.py` | by hand | record_country_fixture_test.py | Python |
 | `.github/scripts/unpack-fixture-archive.sh` | Unpack a recorded-fixture archive, whichever compressor packed it | `.github/scripts/unpack-fixture-archive.sh` | wf country-convergence-leg; 7 tools | - | KEEP |
 | `.github/workflows/alert-backtest.yml` | Every alert rule in the tree, replayed over the last 14 days of production's metrics (infra/bin/backtest-alerts | `workflow: schedule, repository_dispatch, workflow_dispatch` | 4 tools | - | - |
@@ -229,7 +228,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduling/jobs.py` | The queue, pure: the jobs-API's queued jobs as each class's demand and each lane's queued jobs (oldest first, with | `imported` | wf alert-backtest, android, branch-ci +45; skill CLAUDE.md, agent-ops; 108 tools | - | Python |
 | `scripts/ci/runner_scheduling/loop.py` | The loop: a tick reads bitcashier's runners, GitHub's queue, ours and the host, decides, says what it saw and did in | `imported` | wf country-convergence-leg, nix-stage-closures, order-independence; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 40 tools | - | Python |
 | `scripts/ci/runner_scheduling/machine.py` | THE SCHEDULER'S ONE ADAPTER (test/resources/design-rules.tsv's `adapter` row): ci-runner's files (the cgroup tree, | `imported` | wf alert-backtest, android, ci +40; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 276 tools | - | Python |
-| `scripts/ci/runner_scheduling/model.py` | The scheduler's vocabulary: the job classes and their lanes' labels, the config every number of the rule lives in | `imported` | wf ci, convergence-bisect, country-convergence-leg +13; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 118 tools | - | Python |
+| `scripts/ci/runner_scheduling/model.py` | The scheduler's vocabulary: the job classes and their lanes' labels, the config every number of the rule lives in | `imported` | wf ci, convergence-bisect, country-convergence-leg +13; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 119 tools | - | Python |
 | `scripts/ci/runner_scheduling/readings.py` | The host's live readings (read_readings): its memory and ci.slice's, each class's slice's headroom and limit, bitcashier's | `imported` | skill identity-investigation; 24 tools | - | Python |
 | `scripts/ci/runner_scheduling/stops.py` | The idle runners a tick stops, pure (decide's first step): bitcashier saturated, past max_slots or memory short of | `imported` | wf code-reports, convergence-bisect, convergence-fill +5; hook pre-commit; skill agent-ops, identity-investigation, test-layers; 68 tools | - | Python |
 | `scripts/ci/sbt-deps-resolve.sh` | Resolve every dependency of the sbt build once (`sbt update` over the root aggregate | `scripts/ci/sbt-deps-resolve.sh` | wf ci; 2 tools | sbt-deps-resolve-test.sh | KEEP |
@@ -748,7 +747,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/prod-ops.sh` | The shared harness of the prod-ops scripts (scripts/mongo-grants, scripts/fleet-db-finish, and the next one) | `bash scripts/prod-ops.sh` | 5 tools | prod-ops-test.sh | KEEP |
 | `scripts/with-prod-mongo.sh` | Run one command against prod Mongo from a laptop: the credential from the Touch ID vault, the connection through the ssh tunnel | `scripts/with-prod-mongo.sh` | 13 tools | with-prod-mongo-test.sh | KEEP |
 
-## Infra and deploy (100)
+## Infra and deploy (101)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -777,7 +776,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/check_steps.py` | infra/bin/check's offline steps: terraform, the dashboard's plists and its lint + tests, and the test/ scripts (what | `imported` | 1 tool | - | Python |
 | `infra/bin/cloudflare-ci-edge-allow` | Let ci-runner's security-headers check past Cloudflare's Bot Fight Mode on kinowo.net and showtimes.cc | `infra/bin/cloudflare-ci-edge-allow` | wf security-headers; 2 tools | cloudflare_ci_edge_allow_test.py | KEEP |
 | `infra/bin/cloudflare_ci_edge_allow.py` | Let ci-runner's Security headers check (.github/workflows/security-headers.yml) past Cloudflare's Bot Fight Mode on | `infra/bin/cloudflare_ci_edge_allow.py` | 1 tool | cloudflare_ci_edge_allow_test.py | Python |
-| `infra/bin/deploy` | Deploy ONE NixOS host from this checkout: preview what the switch does, then (only with | `infra/bin/deploy` | wf branch-ci, ci, code-reports +8; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 62 tools | - | Python |
+| `infra/bin/deploy` | Deploy ONE NixOS host from this checkout: preview what the switch does, then (only with | `infra/bin/deploy` | wf branch-ci, ci, code-reports +8; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 61 tools | - | Python |
 | `infra/bin/deploy_decide.py` | What `bin/deploy` DECIDES from what it measured (infra/bin/deploy; unit-tested in infra/test/test_deploy.py): how to | `imported` | 2 tools | - | Python |
 | `infra/bin/deploy_parse.py` | What the host's scripts print, read back (infra/bin/deploy, deploy_scripts.py; unit-tested in | `imported` | 2 tools | - | Python |
 | `infra/bin/deploy_scripts.py` | The shell scripts `bin/deploy` runs on the host, each over one ssh session (`remote` appends nothing: every reply | `imported` | 2 tools | - | Python |
@@ -805,7 +804,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/push-k8s-secrets` | Push the current vault values into the kinowo cluster's Secrets, per infra/k8s-secrets/secrets.map | `infra/bin/push-k8s-secrets` | 3 tools | push_k8s_secrets_test.py | KEEP |
 | `infra/bin/push_gh_secrets.py` | Copy vault values (operator's Touch ID `secrets`, namespace `movies`) into GitHub Actions secrets, | `infra/bin/push_gh_secrets.py` | 1 tool | push_gh_secrets_test.py | Python |
 | `infra/bin/push_k8s_secrets.py` | Push the current vault values into the kinowo cluster's Secrets, per infra/k8s-secrets/secrets.map. | `infra/bin/push_k8s_secrets.py` | 1 tool | push_k8s_secrets_test.py | Python |
-| `infra/bin/rolling-reboot` | Reboot this fleet's hosts one at a time, each proven serving before the next | `infra/bin/rolling-reboot` | skill CLAUDE.md, agent-ops; 1 tool | rolling-reboot-test.sh | KEEP |
+| `infra/bin/rolling-reboot` | Reboot this fleet's hosts one at a time, each proven serving before the next | `infra/bin/rolling-reboot` | skill CLAUDE.md, agent-ops; 2 tools | rolling-reboot-test.sh | KEEP |
+| `infra/bin/rolling_reboot_profile.py` | This fleet, as fleetkit's rolling reboot needs it: k3s (monitoring-1 is its only server and the monitoring host, | `imported` | 1 tool | - | Python |
 | `infra/bin/secrets_map.py` | THE VAULT AND ITS MAPS, shared by infra/bin/push-gh-secrets and infra/bin/push-k8s-secrets: a map row is | `imported` | 2 tools | - | Python |
 | `infra/bin/snapshot-label-values` | Snapshot the fleet's REAL label values for every (metric, label) an alert or panel filters on. | `infra/bin/snapshot-label-values` | 3 tools | snapshot_label_values_test.py | Python |
 | `infra/bin/stage-nixos-closures` | Build each NixOS host's closure once and put it ON the host, WITHOUT activating it. | `infra/bin/stage-nixos-closures` | wf nix-stage-closures; 4 tools | - | Python |
@@ -877,7 +877,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-quality-report` | The Swift and Kotlin quality report and its ratchet (entry; the gate is the shared library's ratchets.file_quality, under the pinned lizard) | `scripts/mobile-quality-report` | hook pre-push; skill CLAUDE.md; 5 tools | - | - |
 | `scripts/mobile-release.sh` | Cut a mobile release: one version, one branch, both platforms | `scripts/mobile-release.sh` | 5 tools | mobile_release_test.py | KEEP |
 | `scripts/mobile-ship.sh` | Release main's app code to the App Store and Google Play with one command | `scripts/mobile-ship.sh` | wf android; skill CLAUDE.md, agent-ops; 2 tools | - | KEEP |
-| `scripts/mobile-tools` | Run a shared mobile tool over mobile-tools.toml: `scripts/mobile-tools <command> [arguments]` (compile-check, simulators) | `scripts/mobile-tools` | wf nix-stage-closures; 8 tools | mobile_tools_test.py | - |
+| `scripts/mobile-tools` | Run a shared mobile tool over mobile-tools.toml: `scripts/mobile-tools <command> [arguments]` (compile-check, simulators) | `scripts/mobile-tools` | 7 tools | mobile_tools_test.py | - |
 | `scripts/mobile-tools-root.sh` | Print the shared mobile-tools checkout: MOBILE_TOOLS_ROOT if set, else the one beside this repository, else ~/projects/mobile-tools | `scripts/mobile-tools-root.sh` | 2 tools | - | - |
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bin/rolling-reboot reaches fleetkit's tool with profile movies over this checkout, and without the
+# bin/rolling-reboot reaches fleetkit's tool with this fleet's profile over this checkout, and without the
 # dashboard's node_modules refuses with exit 2 rather than doing anything.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -16,8 +16,9 @@ import sys
 print("ARGS " + " ".join(sys.argv[1:]))
 PY
 out="$("${WORK}/infra/bin/rolling-reboot" --dry-run --only mongo-1 2>&1)"; status=$?
-want="ARGS --profile movies --repo $(cd "${WORK}/infra" && pwd) --dry-run --only mongo-1"
-if [ "${status}" -eq 0 ] && [ "${out}" = "${want}" ]; then echo "ok    runs profile movies over this checkout"; else echo "FAIL  got: ${out} (exit ${status}), want: ${want}"; fails=$((fails + 1)); fi
+root="$(cd "${WORK}/infra" && pwd)"
+want="ARGS --profile ${root}/bin/rolling_reboot_profile.py --repo ${root} --dry-run --only mongo-1"
+if [ "${status}" -eq 0 ] && [ "${out}" = "${want}" ]; then echo "ok    runs this fleet's profile over this checkout"; else echo "FAIL  got: ${out} (exit ${status}), want: ${want}"; fails=$((fails + 1)); fi
 # The dashboard starts a run only if the tool says it stops between hosts (fleetkit jobs.ts).
 for marker in "stop requested" "signal.SIGTERM"; do
     if grep -qF "${marker}" "${HERE}/rolling-reboot"; then echo "ok    says '${marker}'"; else echo "FAIL  no '${marker}'"; fails=$((fails + 1)); fi

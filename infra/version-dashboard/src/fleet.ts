@@ -1,5 +1,5 @@
 /**
- * kinowo's /nixos page: fleetkit's fleet page (~/bitcashier/fleetkit, shared with bitcashier's
+ * kinowo's /nixos page: fleetkit's fleet page (pawelkrupinski/fleetkit, shared with bitcashier's
  * dashboard), configured for this fleet. What is here is only what makes it THIS fleet.
  */
 import { join, relative } from "node:path";
@@ -52,7 +52,7 @@ export function kinowoFleet(github: FleetGitHub, env: NodeJS.ProcessEnv = system
     // Prometheus binds monitoring-1's PRIVATE address only (its UI has no auth) and nothing routes
     // there from a laptop: ssh to its public address, curl from there.
     prometheus: { via: "ssh", host: "monitoring-1" },
-    // infra/bin/rolling-reboot: fleetkit's tool (this package's pinned copy) with profile movies.
+    // infra/bin/rolling-reboot: fleetkit's tool (this package's pinned copy) with this fleet's profile.
     reboot: { tool: join(infraDir, "bin", "rolling-reboot") },
   };
 }

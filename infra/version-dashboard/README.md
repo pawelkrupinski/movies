@@ -6,7 +6,7 @@ http://127.0.0.1:8788 — two pages from one process:
   from Prometheus over ssh to monitoring-1), and "Bring to latest…" to activate the closure CI
   already staged (check → switch). "Reboot N machines that need it…"
   (shown only while a host owes one) runs `infra/bin/rolling-reboot` -- fleetkit's rolling reboot
-  with profile `movies` -- as bitcashier's page does: its `--dry-run` plan first, then, confirmed,
+  with this fleet's profile (`infra/bin/rolling_reboot_profile.py`) -- as bitcashier's page does: its `--dry-run` plan first, then, confirmed,
   `--yes --only <that plan's hosts>`, one host at a time; Stop ends it after the host in progress.
 - **/mobile** — what's in `ios/` and `android/` that neither store has shipped yet, diffed from
   each platform's own live version, and the release button. The page and the release lane
@@ -20,7 +20,7 @@ Layout: `src/` holds the process (server, the `pages.ts` composition root), the 
 thin entry points of the mobile lane (`mobile-ship.ts`, `android-signed.ts`); `src/shared/` and
 `src/host/` what they build on (config, the command, HTTP and file seams, fleetkit's html/store).
 
-**/nixos is fleetkit's page** (`~/bitcashier/fleetkit`, GitHub `bitcashier/fleetkit`), the same one
+**/nixos is fleetkit's page** (`~/bitcashier/fleetkit`, GitHub `pawelkrupinski/fleetkit`), the same one
 bitcashier's dashboard serves; `src/fleet.ts` is only this fleet's configuration of it (root at each
 host's public address, no jump host, Prometheus through monitoring-1, GitHub read with `gh`'s login and
 the checkout's cached `origin/main` when it cannot be). Its own tests run in fleetkit. It

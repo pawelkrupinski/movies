@@ -11,7 +11,6 @@
 .github/scripts/convergence-publish.sh	KEEP
 .github/scripts/convergence-setup.sh	KEEP
 .github/scripts/fixture-server.sh	KEEP
-.github/scripts/fleetkit-access.sh	KEEP
 .github/scripts/kick-convergence.sh	KEEP
 .github/scripts/pack-enrichment-tree.sh	KEEP
 .github/scripts/restore-enrichment-tree.sh	KEEP
