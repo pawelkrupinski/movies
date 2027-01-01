@@ -60,7 +60,7 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
       url
     } shouldBe empty
     finally never.countDown()
-    interrupted.await(5, java.util.concurrent.TimeUnit.SECONDS) shouldBe true
+    interrupted.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
   }
 
   it should "time each fetch from its own start, not the batch's (a queued fetch is not charged for the wait)" in {
