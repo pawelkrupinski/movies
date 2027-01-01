@@ -5,7 +5,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.UptimeMonitor.{BucketStore, bucketTimestamp}
 
-import java.time.{Clock, Instant, ZoneOffset}
 import scala.jdk.CollectionConverters.*
 
 /** What a process reads of the buckets another process wrote: the boot hydrate adds them to its own, the
@@ -15,8 +14,8 @@ class UptimeSyncIntegrationSpec extends AnyFlatSpec with Matchers with tools.Iso
 
   protected def databasePurpose: String = "uptime-sync"
 
-  private val now    = Instant.parse("2026-06-01T10:00:00Z")
-  private val clock  = Clock.fixed(now, ZoneOffset.UTC)
+  private val clock  = _root_.tools.MongoTtlSpecClock.Pinned
+  private val now    = clock.instant()
   private val slot   = bucketTimestamp(now.toEpochMilli)
   private def collection = isolated.database.getCollection[Document]("uptimeBuckets")
 

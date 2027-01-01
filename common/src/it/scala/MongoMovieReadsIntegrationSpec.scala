@@ -28,10 +28,10 @@ class MongoMovieReadsIntegrationSpec extends AnyFlatSpec with Matchers with tool
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "movie-reads-key") { db =>
       val repository = MongoMovies.repository(MongoMovieStores.splitSources(db, _root_.tools.SpecClock.Pinned))
       val stored     = StoredAnora.in(repository)
-      val key        = CacheKey("Anora", Some(2024), _.toLowerCase)
+      val key        = CacheKey("Anora", Some(2024), _.toLowerCase(java.util.Locale.ROOT))
 
       repository.findByKeyChecked(key).answered.map(_.id) shouldBe Some(stored)
-      repository.findByKeyChecked(CacheKey("Nomadland", Some(2020), _.toLowerCase)).answered shouldBe None
+      repository.findByKeyChecked(CacheKey("Nomadland", Some(2020), _.toLowerCase(java.util.Locale.ROOT))).answered shouldBe None
     }
   }
 }

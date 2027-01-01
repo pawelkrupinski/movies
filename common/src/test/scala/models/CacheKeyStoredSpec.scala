@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 class CacheKeyStoredSpec extends AnyFlatSpec with Matchers {
 
-  private val lower: String => String = _.toLowerCase
+  private val lower: String => String = _.toLowerCase(java.util.Locale.ROOT)
 
   "A key read from the store" should "answer to its stored key, whatever its display title says" in {
     val stored = CacheKey.stored("La luz que imaginamos", "la luz|2026")
