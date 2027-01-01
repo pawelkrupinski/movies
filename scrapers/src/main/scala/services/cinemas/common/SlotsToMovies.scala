@@ -241,16 +241,16 @@ private[cinemas] object SlotsToMovies {
     distinctBy:  SameShowing = byTimeAndBooking,
     order:       MovieOrder[K] = MovieOrder.byTitle[K]
   )(buildMovie: (K, SlotGroup[S], Seq[Showtime]) => Option[CinemaMovie]): Seq[CinemaMovie] =
-    order.arrange(blocks.groupBy(keyOf).toSeq.flatMap {
-      case (key, first +: rest) =>
-        val group     = new SlotGroup(first, rest.toList)
+    order.arrange(blocks.groupBy(keyOf).toSeq.flatMap { (key, members) =>
+      members.headOption.flatMap { first =>
+        val group     = new SlotGroup(first, members.drop(1).toList)
         val showtimes = group
           .flatMap(showtimesOf)
           .pipe(distinctBy.distinct)
           .sortBy(_.dateTime)
         if showtimes.isEmpty then None
         else buildMovie(key, group, showtimes).map(key -> _)
-      case (_, _) => None // groupBy makes no empty group
+      }
     }).map(_._2)
 
   /** Merge the same film's [[CinemaMovie]]s — one per day, chunk or listing section — into one per
