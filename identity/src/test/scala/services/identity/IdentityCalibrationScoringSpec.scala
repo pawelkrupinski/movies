@@ -58,6 +58,7 @@ class IdentityCalibrationScoringSpec extends AnyFlatSpec with Matchers {
     val oneFraction = ScopeModel(0.0, Map("gap" -> SignalWeights("number", bins = Seq(Bin(None, None, 1.0, 1, 1)))), model.calibration)
     IdentityCalibration("f", Map("s" -> oneFraction)).explain("s", Map("gap" -> Number(2.5))) shouldBe "gap=2.50(+1.00)"
     IdentityCalibration("f", Map("s" -> oneFraction)).evidence("s", Map("gap" -> Number(2.5))) shouldBe Seq("gap=*..* +1.00")
+    calibration.explain("listing-film", Map("year" -> Missing("film"))) shouldBe "year=missing:film(-0.50)"
   }
 
   "a calibration map" should "clamp at its ends, interpolate between knots and read a repeated knot as its upper probability" in {

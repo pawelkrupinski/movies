@@ -41,6 +41,12 @@ class InlineAskerSpec extends AnyFlatSpec with Matchers {
     never.mayAsk(5L, None) shouldBe false
   }
 
+  "The ask that is never wired" should "be untimed and return from any question it is asked" in {
+    val never = AgreementStage.AskNow.Never
+    never(Set(gap), scala.concurrent.duration.Duration.Zero)
+    never.timedBy shouldBe None
+  }
+
   "An inline ask's rounds" should "note the first round's questions as begun, ask each round now, and read what it asked again" in {
     val ticks = new Ticks
     val asks = new Recording(Some(new Stopwatch(() => ticks.nanos)))
