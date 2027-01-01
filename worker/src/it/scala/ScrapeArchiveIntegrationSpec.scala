@@ -178,6 +178,18 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
     }
   }
 
+  // A first-day read that fails costs the season, never the listing: the identity rules read the film without a season
+  // until the next scan dates it.
+  it should "scan lean a listing whose films' first days cannot be read, each film without its season" in {
+    val repository = new MongoScrapeArchiveRepository(Some(db)) {
+      override protected def firstDays(venues: Seq[String]) = throw new RuntimeException("injected: the first days' aggregate timed out")
+    }
+    purging {
+      repository.record(scraped(Noon, Seq(fullyPopulated, minimal)))
+      leanFilmsOfMultikino(repository).map(_._1.showtimes) shouldBe Seq(Nil, Nil)
+    }
+  }
+
   it should "scan whole a listing stored before its films carried a showtimes digest" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
     purging {
