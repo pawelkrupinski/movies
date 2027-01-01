@@ -9,6 +9,7 @@ import models.ListingKey
 import tools.HttpStatusException
 
 import scala.util.{Failure, Success}
+import scala.util.chaining.scalaUtilChainingOps
 import services.identity.measures.{Listing, ResolverDecision}
 
 /** "Why did this listing change film then?" answered from the history alone ([[TakeExplanation]]): a take moved by the
@@ -84,5 +85,41 @@ class TakeExplanationSpec extends AnyFlatSpec with Matchers {
       Some(ResolverDecision(Seq(l.key), Some(TmdbId(2)), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own"))())).fields.toMap
     fields("members") shouldBe Some(1)
     fields("reads").toString should include (s"${HistoryEntry.answer(TmdbKind.Query)} movie|$language|Lalka")
+  }
+
+  "a failure of a record no listed film names" should "still be an input when its address carries the billed title" in {
+    val w = new World
+    val multikino = listing(Multikino, "Lalka")
+    w.moved(multikino.key, 2, 4, ResolverDecision.Basis.PooledMatch, ResolverDecision.Basis.OwnMatch, Seq(multikino))
+    w.later()
+    w.history.append(Seq(HistoryEntry(HistoryEntry.Failure, "GET https://api.themoviedb.org/3/search/movie?query=Lalka", w.clock.millis(), None, None, "b1",
+      failure = Some("http 503"))))
+    w.later()
+    w.moved(multikino.key, 4, 2, ResolverDecision.Basis.OwnMatch, ResolverDecision.Basis.PooledMatch, Seq(multikino))
+
+    TakeExplanation.explain(w.history, ListingKey.serialised(multikino.key), w.clock.millis()).get.inputs.flatMap(_.failure) shouldBe Seq("http 503")
+  }
+
+  "an input's move" should "say what it was and became in one line" in {
+    def doc(fields: (String, org.bson.BsonValue)*) = new org.bson.BsonDocument().tap(d => fields.foreach((k, v) => d.put(k, v)))
+    def entry(kind: String, before: Option[org.bson.BsonDocument], after: Option[org.bson.BsonDocument]) =
+      HistoryEntry(kind, "id-1", 0L, before, after, "b1")
+    val long = "x" * 80
+
+    TakeExplanation.describe(entry(HistoryEntry.Listing, Some(doc()), None)) should endWith ("let go")
+    TakeExplanation.describe(entry(HistoryEntry.answer(TmdbKind.Film), Some(doc()), None)) should endWith ("deleted")
+    TakeExplanation.describe(entry(HistoryEntry.answer(TmdbKind.Film), None, None)) should endWith ("?")
+    TakeExplanation.describe(entry(HistoryEntry.answer(TmdbKind.Film), Some(doc("rating" -> new org.bson.BsonDouble(7.5), "same" -> new org.bson.BsonInt32(1), "gone" -> new org.bson.BsonString("a"))),
+      Some(doc("rating" -> new org.bson.BsonInt64(8), "same" -> new org.bson.BsonInt32(1), "note" -> new org.bson.BsonString(long), "flag" -> new org.bson.BsonBoolean(true))))) should
+      endWith (s"changed: flag: none -> BsonBoolean{value=true}, gone: a -> none, note: none -> ${"x" * 57}..., rating: 7.5 -> 8")
+  }
+
+  "an explanation whose take kept no line" should "render its dashes and the listings that left its decision" in {
+    val l = listing(Multikino, "Lalka")
+    val gone = listing(KinoMuza, "Lalka")
+    val take = HistoryEntry(HistoryEntry.Take, ListingKey.serialised(l.key), 0L, None, None, "b1")
+    val explained = TakeExplanation.Explained(ListingKey.serialised(l.key), take, None, Nil, Seq(ListingKey.serialised(gone.key)), Nil)
+
+    explained.render.mkString("\n") should (include ("tmdb - -> tmdb -") and include (s"left: ${gone.venue} | Lalka"))
   }
 }
