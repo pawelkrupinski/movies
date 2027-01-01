@@ -1,7 +1,7 @@
 package tools
 
 import io.prometheus.metrics.model.snapshots.Labels
-import services.movies.{CountingScreeningsRepository, CountingSlotsRepository}
+import services.movies.{ChangeStreamDemand, CountingScreeningsRepository, CountingSlotsRepository}
 import services.readmodel.ReadModelProjectionMetrics
 
 import scala.concurrent.duration.*
@@ -91,8 +91,8 @@ object FixpointPass {
       case None =>
         ledger
           .deliveries("movies change stream")(tick => w.movieRepository.watchChanges(_ => tick(), _ => tick()))
-          .deliveries("screenings change ring")(tick => w.screeningsRepository.watchApplied((_, ack) => { tick(); ack() }))
-          .deliveries("movie_slots change ring")(tick => w.slotsRepository.watchApplied((_, ack) => { tick(); ack() }))
+          .deliveries("screenings change ring")(tick => w.screeningsRepository.watchApplied((_, ack) => { tick(); ack() }, ChangeStreamDemand.unbounded))
+          .deliveries("movie_slots change ring")(tick => w.slotsRepository.watchApplied((_, ack) => { tick(); ack() }, ChangeStreamDemand.unbounded))
     }
     w.screeningsRepository match {
       case counting: CountingScreeningsRepository => ledger.counter("screenings writes")(counting.writes.get.toLong)

@@ -20,7 +20,7 @@ import org.scalatest.matchers.should.Matchers
 import org.mongodb.scala.{Document, MongoClient, SingleObservableFuture}
 import org.mongodb.scala.model.Filters
 import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
-import services.movies.{ChangeFeedOptions, MongoMovieChangeFeed, ChangeStreamMetrics, MongoMovieRepository, ResumeTokenStore, HydratedMovieCache}
+import services.movies.{ChangeFeedOptions, ChangeStreamDemand, MongoMovieChangeFeed, ChangeStreamMetrics, MongoMovieRepository, ResumeTokenStore, HydratedMovieCache}
 import tools.Eventually
 import tools.Eventually.awaitStreamLive
 
@@ -600,11 +600,11 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       Seq(filmA, filmB, filmC, filmWarm).foreach(repo1.deleteFilm)
       val gotA  = new CountDownLatch(1)
       val gotWarm = new CountDownLatch(1)
-      val handle1 = repo1.watchApplied { (fid, applied) =>
+      val handle1 = repo1.watchApplied({ (fid, applied) =>
         if fid == filmWarm then gotWarm.countDown()
         if fid == filmA then gotA.countDown()
         applied()
-      }
+      }, ChangeStreamDemand.unbounded)
       handle1 should not be empty
       try {
         // THE STREAM IS ESTABLISHED WHEN IT DELIVERS, NOT AFTER A FIXED NAP. This was
@@ -632,7 +632,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         val repo2   = new MongoScreeningsRepository(Some(db), resumeTokens = ResumeTokenStore.in(Some(db)), stopwatch = _root_.tools.Stopwatch.System)
         val seen    = ConcurrentHashMap.newKeySet[models.FilmId]()
         val gotBC   = new CountDownLatch(2)
-        val handle2 = repo2.watchApplied((fid, applied) => { if (fid == filmB || fid == filmC) && seen.add(fid) then gotBC.countDown(); applied() })
+        val handle2 = repo2.watchApplied((fid, applied) => { if (fid == filmB || fid == filmC) && seen.add(fid) then gotBC.countDown(); applied() }, ChangeStreamDemand.unbounded)
         try {
           // No fresh write: B and C are delivered purely by resuming past the token.
           gotBC.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
@@ -657,7 +657,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val filmD    = models.FilmId("__it-screenings-drop-D__")
       val repo1    = new MongoScreeningsRepository(Some(db), resumeTokens = ResumeTokenStore.in(Some(db)), stopwatch = _root_.tools.Stopwatch.System)
       val gotWarm  = new CountDownLatch(1)
-      val handle1  = repo1.watchApplied { (fid, applied) => if fid == filmWarm then gotWarm.countDown(); applied() }
+      val handle1  = repo1.watchApplied({ (fid, applied) => if fid == filmWarm then gotWarm.countDown(); applied() }, ChangeStreamDemand.unbounded)
       handle1 shouldBe defined
       try {
         awaitStreamLive("a warm-up event", gotWarm.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) (warmUpSlot(repo1, filmWarm, at))
@@ -669,7 +669,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
       val repo2   = new MongoScreeningsRepository(Some(db), resumeTokens = ResumeTokenStore.in(Some(db)), stopwatch = _root_.tools.Stopwatch.System)
       val gotD    = new CountDownLatch(1)
-      val handle2 = repo2.watchApplied { (fid, applied) => if fid == filmD then gotD.countDown(); applied() }
+      val handle2 = repo2.watchApplied({ (fid, applied) => if fid == filmD then gotD.countDown(); applied() }, ChangeStreamDemand.unbounded)
       try {
         // A fresh hour each pass: the cursor works through invalidate → clear → reopen on its backoff,
         // and only a stream of real changes can catch it whenever it is back.
@@ -765,7 +765,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val repo   = new MongoScreeningsRepository(Some(db), metrics = sink, stopwatch = _root_.tools.Stopwatch.System)
     val film   = models.FilmId("__it-screenings-metrics__")
     val seen   = new CountDownLatch(1)
-    val handle = repo.watchApplied((fid, applied) => { if fid == film then seen.countDown(); applied() })
+    val handle = repo.watchApplied((fid, applied) => { if fid == film then seen.countDown(); applied() }, ChangeStreamDemand.unbounded)
     handle should not be empty
     try {
       // Write until one comes back rather than napping at the stream — the same
@@ -1018,12 +1018,12 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val drained  = new CountDownLatch(1)
     // Both latches and the counter are fed from ONE watcher, so they see one cursor's
     // ordering. Nothing here reads Mongo — the callback runs on the driver's event loop.
-    val handle   = repo.watchApplied { (fid, applied) =>
+    val handle   = repo.watchApplied({ (fid, applied) =>
       if fid == film then  { rings.incrementAndGet(); warmed.countDown() }
       if fid == after then tripwire.countDown()
       if fid == drain then drained.countDown()
       applied()
-    }
+    }, ChangeStreamDemand.unbounded)
     handle should not be empty
     try {
       // Establish by DELIVERY, not by napping: write a fresh hour each pass until one comes

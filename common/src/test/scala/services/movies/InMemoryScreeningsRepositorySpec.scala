@@ -108,7 +108,7 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
     val repo  = new InMemoryScreeningsRepository()
     val rings = new AtomicInteger(0)
     val lastFilm = new java.util.concurrent.atomic.AtomicReference[FilmId](FilmId(""))
-    val handle = repo.watchApplied((filmId, applied) => { rings.incrementAndGet(); lastFilm.set(filmId); applied() }).get
+    val handle = repo.watchApplied((filmId, applied) => { rings.incrementAndGet(); lastFilm.set(filmId); applied() }, ChangeStreamDemand.unbounded).get
 
     repo.upsertSlot(FilmId("f|2026"), "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant)
     rings.get()    shouldBe 1

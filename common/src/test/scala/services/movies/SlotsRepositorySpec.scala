@@ -158,7 +158,7 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
     val r     = repo
     val rings = new java.util.concurrent.atomic.AtomicInteger(0)
     val last  = new java.util.concurrent.atomic.AtomicReference[FilmId](FilmId(""))
-    val handle = r.watchApplied((filmId, applied) => { rings.incrementAndGet(); last.set(filmId); applied() }).get
+    val handle = r.watchApplied((filmId, applied) => { rings.incrementAndGet(); last.set(filmId); applied() }, ChangeStreamDemand.unbounded).get
 
     r.upsertSlot(FilmId("f1"), "a", sd("A"), _root_.tools.SpecClock.PinnedInstant)
     rings.get() shouldBe 1

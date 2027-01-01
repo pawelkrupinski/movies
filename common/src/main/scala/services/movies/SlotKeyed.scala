@@ -72,7 +72,7 @@ trait SlotKeyedRows {
    *  work to a queue rather than doing it in `onChange`). Impls that ring listeners
    *  synchronously have no backlog and can ignore it. */
   def watchApplied(onChange: (FilmId, () => Unit) => Unit,
-                   demand:   ChangeStreamDemand = ChangeStreamDemand.unbounded): Option[AutoCloseable] = None
+                   demand:   ChangeStreamDemand): Option[AutoCloseable] = None
 
   /** [[watchApplied]] naming the changed ROW — its composite `_id` ([[SlotKeyed.idOf]]) — where
    *  the store knows it, so a caller can tell which of a film's rows moved; else the film id, as
