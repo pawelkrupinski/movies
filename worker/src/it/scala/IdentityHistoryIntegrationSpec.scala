@@ -52,4 +52,15 @@ class IdentityHistoryIntegrationSpec extends AnyFlatSpec with Matchers with tool
       ttl.get("expireAfterSeconds").get.asNumber.longValue shouldBe IdentityHistory.Kept.toSeconds
     }
   }
+
+  // The history explains the system and never stops it: a write that cannot land is dropped, and the drop is an ERROR
+  // someone acts on (the identity_history TTL and the alert on a lost explanation depend on it).
+  it should "drop an append it cannot write, and say so at ERROR" in {
+    val unreachable = org.mongodb.scala.MongoClient("mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=200&connectTimeoutMS=200")
+    try {
+      val history = new MongoIdentityHistory(unreachable.getDatabase("identity-history-blind"), new tools.TtlIndexMismatches)
+      val errors  = tools.LogCapture.errorsThisThread(classOf[MongoIdentityHistory].getName)(history.append(entries.take(2)))
+      errors.exists(_.startsWith("identity_history: 2 entr(ies) not kept")) shouldBe true
+    } finally unreachable.close()
+  }
 }
