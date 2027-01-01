@@ -21,12 +21,14 @@ class RatingCadenceStoreIntegrationSpec extends AnyFlatSpec with Matchers with t
       val recorded = writer.record("imdb|tmdb:7", Some("7.1"), checkedAt)
       writer.record("imdb|tmdb:8", Some("6.0"), checkedAt)
       val reader = new MongoRatingCadenceReader(Some(isolated.database))
-      Eventually.eventually(reader.forKeys(Seq("imdb|tmdb:7", "imdb|tmdb:9")).keySet shouldBe Set("imdb|tmdb:7"))
+      // `record` writes in the background and a store hydrates once: a restart before both rows are stored misses one for good
+      Eventually.eventually(reader.all().map(_._1) shouldBe Seq("imdb|tmdb:7", "imdb|tmdb:8"))
+      reader.forKeys(Seq("imdb|tmdb:7", "imdb|tmdb:9")).keySet shouldBe Set("imdb|tmdb:7")
 
       val restarted = new MongoRatingCadenceStore(Some(isolated.database))
       SpecCleanup.afterwards(restarted.close()) {
         Eventually.eventually(restarted.statsFor("imdb|tmdb:7") shouldBe Some(recorded))
-        restarted.statsFor("imdb|tmdb:8") should not be empty
+        Eventually.eventually(restarted.statsFor("imdb|tmdb:8") should not be empty)
       }
       reader.forKeys(Nil) shouldBe Map.empty
     }
