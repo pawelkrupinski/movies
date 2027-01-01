@@ -184,13 +184,10 @@ object RialtoClient {
   /** The description's paragraphs, the runs of lines between blank ones, up to a "***" divider: what follows one
    *  repeats the description in another language. */
   private def paragraphs(lines: Array[String]): Seq[Seq[String]] =
-    lines.toSeq.takeWhile(_ != "***").foldLeft(Vector(Vector.empty[String])) { (acc, line) =>
-      if line.isEmpty then acc :+ Vector.empty
-      else acc match {
-        case earlier :+ current => earlier :+ (current :+ line)
-        case _                  => Vector(Vector(line)) // the fold starts with one paragraph, so never reached
-      }
-    }.filter(_.nonEmpty)
+    val (closed, last) = lines.toSeq.takeWhile(_ != "***").foldLeft((Vector.empty[Vector[String]], Vector.empty[String])) {
+      case ((done, current), line) => if line.isEmpty then (done :+ current, Vector.empty) else (done, current :+ line)
+    }
+    (closed :+ last).filter(_.nonEmpty)
 
   /** A synopsis line runs on; no head or credit line is this long. */
   private val ProseLine    = 150
