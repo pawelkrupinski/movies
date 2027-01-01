@@ -64,4 +64,15 @@ class RialtoGenreSpec extends AnyFlatSpec with Matchers {
   it should "return empty when the marker is absent" in {
     client.parseGenres("<p>no parameters here</p>") shouldBe empty
   }
+
+  it should "read a runtime of more than two digits, or one spaced widely, and a wide-spaced placeholder, as no genre" in {
+    client.parseGenres("""<p class="movie-parameters">120 min | 120 min</p>""") shouldBe empty
+    client.parseGenres("""<p class="movie-parameters">120  min | 120 min</p>""") shouldBe empty
+    client.parseGenres("""<p class="movie-parameters">gatunek  nieznany | 90 min</p>""") shouldBe empty
+    client.parseGenres("""<p class="movie-parameters">Od lat 16 | 99 min</p>""") shouldBe empty
+  }
+
+  it should "split genres written with a comma and a space between them" in {
+    client.parseGenres("""<p class="movie-parameters">Dramat, Komedia  / Thriller | 99 min</p>""") shouldBe Seq("Dramat", "Komedia", "Thriller")
+  }
 }

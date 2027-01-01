@@ -141,8 +141,7 @@ object VenueCredits {
     val year       = productionYear(loose)
     val runtime    = loose.flatMap(runtimeOf).headOption
     val production =
-      if countries.isEmpty && year.isEmpty then Nil
-      else if year.isEmpty && runtime.isEmpty && !besideLabelled then Nil
+      if year.isEmpty && runtime.isEmpty && !besideLabelled then Nil
       else countries.map(stripYear).distinct match {
         case Nil => year.map(YearStated(_)).toSeq
         case cs  => Seq(CountriesStated(cs)) ++ year.map(YearStated(_))

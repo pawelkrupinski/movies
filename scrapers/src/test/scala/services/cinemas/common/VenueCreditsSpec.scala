@@ -111,4 +111,9 @@ class VenueCreditsSpec extends AnyFlatSpec with Matchers {
     detail.cast shouldBe Seq("Anna Nowak", "Piotr Wiśniewski")
     detail.runtimeMinutes shouldBe Some(45)
   }
+
+  it should "read a credit whose line trails asterisks, and a name followed by its role in parentheses" in {
+    VenueCredits.parse(Seq("reżyseria: Jan Kowalski **")).director shouldBe Seq("Jan Kowalski")
+    VenueCredits.parse(Seq("reżyseria: David Lynch (scenariusz i reżyseria)")).director shouldBe Seq("David Lynch")
+  }
 }

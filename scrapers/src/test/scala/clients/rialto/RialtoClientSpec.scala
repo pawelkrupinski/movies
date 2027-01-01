@@ -1,6 +1,6 @@
 package clients.rialto
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{FakeHttpFetch, PatchedHttpFetch}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.LoneElement
 import org.scalatest.flatspec.AnyFlatSpec
@@ -284,5 +284,26 @@ class RialtoClientSpec extends AnyFlatSpec with Matchers with LoneElement with _
     gazelle.cast shouldBe Seq("Nadir Sarıbacak", "Salem Hadeed", "Faysal Ahmed", "Abraham Taylor", "Ayhan Hulagu")
     gazelle.movie.runtimeMinutes shouldBe Some(100)
     gazelle.showtimes should not be empty
+  }
+
+  // ── Relative links ─────────────────────────────────────────────────────────
+
+  private val Host = "https://www.kinorialto.poznan.pl"
+
+  it should "read a page whose event and booking links are relative as it reads the absolute ones" in {
+    val recorded = new FakeHttpFetch("rialto")
+    val relative = new PatchedHttpFetch(recorded)({
+      case url if url == s"$Host/repertuar/"    => recorded.get(url).replace(s"""href="$Host/wydarzenie""", """href="/wydarzenie""")
+      case url if url.contains("/wydarzenie/") => recorded.get(url).replace(s"""href="$Host/b24""", """href="/b24""")
+    })
+    new RialtoClient(relative).fetch() shouldBe client.fetch()
+  }
+
+  it should "group its film details as rialto" in {
+    client.detailGroup shouldBe "rialto"
+  }
+
+  "RialtoClient.normalizeTitle" should "keep a title that starts with the colon and space, with no prefix before them" in {
+    RialtoClient.normalizeTitle(": Ojczyzna") shouldBe ": Ojczyzna"
   }
 }

@@ -35,9 +35,9 @@ class RialtoClient(http: HttpFetch
   // first segment; the `|` is required so a duration-only line ("55 min") can't
   // masquerade as a genre.
   private val GenrePat    = """movie-parameters[^>]*>\s*([^<|]+?)\s*\|""".r
-  // Genre separators: a run of commas, slashes, and/or whitespace. Hyphens stay
-  // intact so "Sci-Fi" survives as one genre.
-  private val GenreSepPat = """[,/\s]+""".r
+  // Genre separators: a comma, slash or whitespace character (a run of them leaves empty pieces, which are dropped).
+  // Hyphens stay intact so "Sci-Fi" survives as one genre.
+  private val GenreSepPat = """[,/\s]""".r
   // A first segment that is itself an age rating ("Od lat 12", "b.o.") or a
   // runtime means the film simply has no genre — don't emit it as one. Nor does
   // the page's own placeholder "Gatunek nieznany" ("genre unknown"), which the
@@ -217,10 +217,10 @@ object RialtoClient {
   private def castOf(lines: Array[String]): Seq[String] = VenueCredits.parse(creditLines(lines)).cast
 
   /** The countries before the year on the first line naming a year that is not the director line; the optional
-   *  trailing comma of the "..Niemcy, 2026" form dropped. */
+   *  trailing comma of the "..Niemcy, 2026" form leaves an empty item, which the comma split drops. */
   private def countriesOf(lines: Array[String]): Seq[String] =
     lines.find(l => ScraperParse.YearToken.findFirstIn(l).isDefined && !l.toLowerCase(Locale.ROOT).startsWith("reż"))
-      .flatMap(l => CountriesPat.findFirstMatchIn(l).map(_.group(1).nn.trim.stripSuffix(","))) // `.nn`: the group is mandatory
+      .flatMap(l => CountriesPat.findFirstMatchIn(l).map(_.group(1).nn.trim)) // `.nn`: the group is mandatory
       .toSeq.flatMap(ScraperParse.commaItems)
 
   private def runtimeIn(text: String): Option[Int] = ScrapeRuntime.runtimeMinutesIn(text)
