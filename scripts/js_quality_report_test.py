@@ -43,7 +43,9 @@ def lock_key() -> str:
 LIMITS = "".join(f"limit\t{kind}\t{value}\n" for kind, value in (
     ("clone-tokens", 50), ("cognitive", 10), ("copies", 0), ("cycle", 0), ("cyclomatic", 10), ("distance", 0.2),
     ("fanout", 9), ("file-lines", 500), ("inner-defs", 2), ("method-lines", 50), ("family", 20), ("family-clones", 0),
-    ("family-concepts", 0), ("family-bypass", 0), ("family-over-limit", 0), ("family-drift", 0)))
+    ("family-concepts", 0), ("family-bypass", 0), ("family-over-limit", 0), ("family-drift", 0), ("parameters", 6), ("swallowed-error", 0),
+    ("partial-call", 0), ("string-id", 0), ("boolean-parameter", 0), ("default-boolean", 0), ("magic-duration", 0),
+    ("suppress-warnings", 0), ("loop-query", 0), ("hand-json", 0)))
 PAST = "cognitive\tweb/src/main/assets/js/a.js:f\t14\n"
 
 # A fake node: logs its argv, cwd and the two variables report.js reads, and plays report.js's part where asked (and

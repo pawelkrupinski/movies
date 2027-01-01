@@ -508,6 +508,14 @@ NEW type named for an action (`...Apart`, `...Stages`, `...Read(s)`, `...Reading
 `...Drafts`, `...Traces`, `...Denials`, `...Plans`) with at most one public def is warned about: fold it into the class
 whose data it reads, or name the one thing it is.
 
+**The source rules in JS/TS, Swift and Kotlin** (2027-01-01, the shared library's v0.69.0; its README, "The JS/TS, Swift and
+Kotlin source rules"): `swallowed-error`, `partial-call`, `string-id`, `boolean-parameter`, `default-boolean`, `magic-duration`,
+`suppress-warnings`, `hand-json` (JS/TS, Kotlin) and `loop-query` (JS/TS), limit 0 each, and `parameters` at 6, as rows of each
+language's quality baseline (the Twirl templates' inline scripts among the JS). Swift and Kotlin hold production sources, except
+`suppress-warnings` (tests too). What they found was frozen once by the bump's `--update` (THE INTRODUCTION: 41 JS/TS, 81 Kotlin
+and 62 Swift keys); a row only falls and no trailer admits a rise. One kept on purpose is a dated row of `quality-exceptions.tsv`
+under `Design:` (`parameters`: `Complexity:`).
+
 ## Injected effects
 
 **Injected effects** (the owner, 2026-11-27; every language): the clock, processes, the environment, FILES, STORAGE

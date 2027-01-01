@@ -105,11 +105,10 @@ const measureRules = {
   'sonarjs/cognitive-complexity': ['error', 0],
   complexity: ['error', { max: 0 }],
   'max-lines-per-function': ['error', { max: 0 }],
+  // the top-level parameter count (a destructured object or array, a rest and a defaulted parameter each count 1)
+  'max-params': ['error', { max: 0 }],
   'js-quality/functions': 'error',
 };
-// the top-level parameter count (core `max-params`: a destructured object or array, a rest and a defaulted parameter each count 1),
-// read only when asked for (the scoped areas file's `parameters` limit)
-const parameterRule = { 'max-params': ['error', { max: 0 }] };
 
 // Each message's value, by its rule: what the message says, the number in it.
 const readers = [
@@ -166,10 +165,10 @@ function rowsOf(result, relative) {
 
 // Every function of `files` (relative to `root`), with its measures; the files ESLint parsed (`scanned`) and those it could not
 // (`unparsed`, each with why). A file given but neither scanned nor unparsed was skipped by ESLint itself.
-async function measureFunctions(root, files, texts, { parameters = false } = {}) {
+async function measureFunctions(root, files, texts) {
   if (files.length === 0) return { functions: [], scanned: new Set(), unparsed: [] };
   const eslint = new ESLint({
-    cwd: root, overrideConfigFile: true, overrideConfig: configFor(files, texts, parameters ? { ...measureRules, ...parameterRule } : measureRules),
+    cwd: root, overrideConfigFile: true, overrideConfig: configFor(files, texts, measureRules),
     allowInlineConfig: false, warnIgnored: false, errorOnUnmatchedPattern: false,
   });
   const results = await eslint.lintFiles(files.map((file) => path.join(root, file)));

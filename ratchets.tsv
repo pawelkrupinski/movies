@@ -98,7 +98,7 @@ plumbing	scripts/ci/job-summary	CI job summaries
 plumbing	docs/	documents
 table	test/resources/coupling-exemptions.tsv	trailers=Coupling:root,registry,config,class,foundation,package;limited=yes
 table	quality/baselines/quality-data-tables.tsv	trailers=Length:table;limited=no;reason=data-table
-table	test/resources/quality-exceptions.tsv	trailers=Complexity:cognitive,cyclomatic,inner-defs|Length:method-lines,file-lines,test-method-lines|Duplication:copies|Coupling:cycle,ce,module-edge,databag,datafanout|Typing:pyright;limited=yes;standing=Functions, files, clone groups and cycles kept past a quality limit
+table	test/resources/quality-exceptions.tsv	trailers=Complexity:cognitive,cyclomatic,inner-defs,parameters|Length:method-lines,file-lines,test-method-lines|Duplication:copies|Coupling:cycle,ce,module-edge,databag,datafanout|Typing:pyright|Design:swallowed-error,partial-call,string-id,boolean-parameter,default-boolean,magic-duration,suppress-warnings,loop-query,hand-json;limited=yes;standing=Functions, files, clone groups and cycles kept past a quality limit
 table	test/resources/design-exemptions.tsv	trailers=Naming:suffix,abbreviation|Design:effect,state,import-io,mixed,optional-boolean,thread-local|Coupling:fanout,distance,layer,unplaced,dircycle,databag,datafanout;limited=yes
 table	test/resources/design-introductions.tsv	trailers=Design:scope;limited=yes
 table	test/resources/scala-warnings-introductions.tsv	trailers=Warnings:kind;limited=yes

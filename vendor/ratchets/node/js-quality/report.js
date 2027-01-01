@@ -15,7 +15,7 @@
 //     path holding no source file, a file not scanned or an import nothing explains.
 // --production-only leaves the `report` areas out (as the gate runs it: only the held rows are judged).
 //
-// Writes report.md (the markdown), functions.tsv (every function's measures), coupling.tsv (every module's fan-out,
+// Writes report.md (the markdown), functions.tsv (every function's measures), findings.tsv (each source rule's finding), coupling.tsv (every module's fan-out,
 // every directory's metrics) and over-limit.tsv (`kind<TAB>key<TAB>value`: the limits, then one row for each item over a limit -- the
 // rows js_quality.py holds to its baseline) into --out.
 'use strict';
@@ -27,13 +27,14 @@ const { measureFunctions } = require('./functions');
 const { findClones, MinTokens } = require('./clones');
 const { importEdges, globalEdges, measureCoupling } = require('./coupling');
 const { measureFacts } = require('./facts');
+const { sourceFindings, SourceKinds } = require('./source_rules');
 
 // The limits are the design rules': the gate writes them into the file --limits names.
 const LimitNames = ['cognitive', 'cyclomatic', 'innerDefs', 'lines', 'fileLines', 'fanOut', 'distance', 'distanceMinModules'];
 function readLimits(file) {
   const limits = JSON.parse(fs.readFileSync(file, 'utf8'));
   for (const name of LimitNames) if (typeof limits[name] !== 'number') throw new Error(`${file}: no limit ${name}`);
-  // `parameters` is optional: the scoped areas file's limit (main refuses a scoped run without it)
+  if (typeof limits.parameters !== 'number') throw new Error(`${file}: no limit parameters`);
   return limits;
 }
 let Limits = null;
@@ -203,14 +204,14 @@ function worst(title, rows, limit, cells) {
   return [`### ${title} (${over} over ${limit})`, '', ...table(cells.header, top.map(cells.row)), ''];
 }
 
-function markdown(areas, summaries, functions, files, clones, couplings, coverage, scoped) {
+function markdown(areas, summaries, functions, files, clones, couplings, coverage) {
   const header = ['area', 'files', 'lines', 'functions', `cognitive > ${Limits.cognitive}`, `cyclomatic > ${Limits.cyclomatic}`,
-    `inner defs > ${Limits.innerDefs}`, `function > ${Limits.lines} lines`, ...(scoped ? [`parameters > ${Limits.parameters}`] : []), `file > ${Limits.fileLines} lines`,
+    `inner defs > ${Limits.innerDefs}`, `function > ${Limits.lines} lines`, `parameters > ${Limits.parameters}`, `file > ${Limits.fileLines} lines`,
     `clone groups (${MinTokens}+ tokens)`, `fan-out > ${Limits.fanOut}`, 'module cycles', 'directory cycles',
     `D > ${Limits.distance} (dirs of ${Limits.distanceMinModules}+)`];
   const summaryRows = areas.map((area) => {
     const s = summaries.get(area.name);
-    return [`${area.name} (${area.kind})`, s.files, s.lines, s.functions, s.cognitive, s.cyclomatic, s.innerDefs, s.lines50, ...(scoped ? [s.parameters] : []),
+    return [`${area.name} (${area.kind})`, s.files, s.lines, s.functions, s.cognitive, s.cyclomatic, s.innerDefs, s.lines50, s.parameters,
       s.fileLines, s.clones, s.fanOut, s.moduleCycles, s.packageCycles, s.distance];
   });
   const fn = (field) => ({
@@ -237,7 +238,7 @@ function markdown(areas, summaries, functions, files, clones, couplings, coverag
     ...worst('Cyclomatic complexity', byField('cyclomatic'), Limits.cyclomatic, fn('cyclomatic')),
     ...worst('Inner defs', byField('innerDefs'), Limits.innerDefs, fn('inner defs')),
     ...worst('Function length', byField('lines'), Limits.lines, fn('lines')),
-    ...(scoped ? worst('Parameters', byField('parameters'), Limits.parameters, fn('parameters')) : []),
+    ...worst('Parameters', byField('parameters'), Limits.parameters, fn('parameters')),
     ...worst('File length', files.map((file) => ({ ...file, value: file.lines })), Limits.fileLines,
       { header: ['file', 'area', 'lines'], row: (row) => [`\`${row.file}\``, row.area, row.value] }),
     ...worst('Clone groups', clones.map((group) => ({ ...group, value: group.tokens })), MinTokens - 1,
@@ -254,7 +255,7 @@ function markdown(areas, summaries, functions, files, clones, couplings, coverag
 // The ratchet's limits (js_quality.py reads them from the rows, as the JVM ratchets do).
 // The scoped dialect holds fan-out and distance here too (the design gate's rules hold them for the other).
 const limitRows = (scoped) => [['cognitive', Limits.cognitive], ['cyclomatic', Limits.cyclomatic], ['inner-defs', Limits.innerDefs],
-  ...(scoped ? [['parameters', Limits.parameters]] : []), ['method-lines', Limits.lines], ['file-lines', Limits.fileLines], ['copies', 0], ['clone-tokens', MinTokens],
+  ['parameters', Limits.parameters], ...SourceKinds.map((kind) => [kind, 0]), ['method-lines', Limits.lines], ['file-lines', Limits.fileLines], ['copies', 0], ['clone-tokens', MinTokens],
   ...(scoped ? [['fanout', Limits.fanOut], ['distance', Limits.distance]] : []), ['cycle', 0]];
 
 // A function's ratchet key: `<file>:<name>`, no line (an edit above it must not re-key it), `#2`, `#3`... for the later
@@ -275,13 +276,12 @@ function functionKeys(functions) {
 const exceeding = (kind, key, value, limit) => (value > limit ? [[kind, key, value]] : []);
 
 // each function measure held: [row kind, the function row's field, the limit's name]
-const functionMeasures = (scoped) => [['cognitive', 'cognitive'], ['cyclomatic', 'cyclomatic'], ['inner-defs', 'innerDefs'],
-  ...(scoped ? [['parameters', 'parameters']] : []), ['method-lines', 'lines']];
+const FunctionMeasures = [['cognitive', 'cognitive'], ['cyclomatic', 'cyclomatic'], ['inner-defs', 'innerDefs'],
+  ['parameters', 'parameters'], ['method-lines', 'lines']];
 
-function functionRows(functions, scoped) {
+function functionRows(functions) {
   const keys = functionKeys(functions);
-  const measures = functionMeasures(scoped);
-  return functions.flatMap((row) => measures.flatMap(([kind, field]) => exceeding(kind, keys.get(row), row[field], Limits[field])));
+  return functions.flatMap((row) => FunctionMeasures.flatMap(([kind, field]) => exceeding(kind, keys.get(row), row[field], Limits[field])));
 }
 
 // a clone group's files joined (sorted, each once), the value the copies of every group spanning exactly them
@@ -307,10 +307,18 @@ const couplingRows = ({ coupling }, scoped) => [...(scoped ? scopedCouplingRows(
 
 // The rows a ratchet freezes, `kind<TAB>key<TAB>value`: the limits, then every item over one. A key naming several files
 // joins them with `|`: a clone group's files, a cycle's members.
-function overLimitRows(functions, files, clones, couplings, scoped) {
+// each source rule's count under each key holding any: the file, or what the rule keys below it
+function findingRows(findings) {
+  const counts = new Map();
+  for (const { kind, file, key = file } of findings) counts.set(`${kind}\t${key}`, (counts.get(`${kind}\t${key}`) || 0) + 1);
+  return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([row, count]) => [row, count]);
+}
+
+function overLimitRows({ functions, files, clones, couplings, findings }, scoped) {
   const rows = [
     ...limitRows(scoped).map(([kind, value]) => ['limit', kind, value]),
-    ...functionRows(functions, scoped),
+    ...functionRows(functions),
+    ...findingRows(findings),
     ...files.flatMap((file) => exceeding('file-lines', file.file, file.lines, Limits.fileLines)),
     ...copyRows(clones),
     ...couplings.flatMap((coupling) => couplingRows(coupling, scoped)),
@@ -383,7 +391,6 @@ function areasOf(options) {
 function selectedAreas(options) {
   if (!options.areas.length && !options.areasFile) throw new Error('--areas or --area is required');
   const { areas: allAreas, aliases, scoped } = areasOf(options);
-  if (scoped && typeof Limits.parameters !== 'number') throw new Error(`${options.limits}: no limit parameters (a scoped areas file holds them)`);
   return { areas: allAreas.filter((area) => !options.productionOnly || area.kind !== 'report'), aliases, scoped };
 }
 
@@ -413,9 +420,11 @@ function measureCouplings(options, { areas, aliases, scoped }, { areaOf, all, te
   return { couplings, unexplained: [] };
 }
 
-const functionsTsv = (functions, scoped) => ['file\tline\tname\tarea\tcognitive\tcyclomatic\tinner-defs\tlines' + (scoped ? '\tparameters' : ''),
-  ...functions.map((r) => [r.file, r.line, r.name, r.area, r.cognitive, r.cyclomatic, r.innerDefs, r.lines, ...(scoped ? [r.parameters] : [])].join('\t'))]
+const functionsTsv = (functions) => ['file\tline\tname\tarea\tcognitive\tcyclomatic\tinner-defs\tlines\tparameters',
+  ...functions.map((r) => [r.file, r.line, r.name, r.area, r.cognitive, r.cyclomatic, r.innerDefs, r.lines, r.parameters].join('\t'))]
   .join('\n') + '\n';
+
+const findingsTsv = (findings) => ['file\tline\tkind\twhat', ...findings.map((f) => [f.file, f.line, f.kind, f.what].join('\t'))].join('\n') + '\n';
 
 const couplingTsv = (couplings) => ['kind\tarea\tkey\tvalues',
   ...couplings.flatMap(({ area, coupling }) => [
@@ -434,7 +443,7 @@ async function main() {
   const sources = readSources(options.root, areas, scoped);
   const { areaOf, all, texts, files } = sources;
 
-  const { functions, scanned, unparsed } = await measureFunctions(options.root, all, texts, { parameters: scoped });
+  const { functions, scanned, unparsed } = await measureFunctions(options.root, all, texts);
   functions.forEach((row) => { row.area = areaOf.get(row.file); });
   const clones = findClones(options.root, all, texts, bin('jscpd'))
     .map((group) => ({ ...group, areas: [...new Set(group.copies.map((copy) => areaOf.get(copy.file)))] }));
@@ -444,20 +453,23 @@ async function main() {
   const coverage = scoped ? coverageOf(areas, areaOf, scanned, unparsed) : null;
 
   fs.mkdirSync(options.out, { recursive: true });
-  let report = markdown(areas, summaries, functions, files, clones, couplings, coverage, scoped);
+  let report = markdown(areas, summaries, functions, files, clones, couplings, coverage);
   if (unparsed.length) report += `\n### Not parsed\n\n${unparsed.map((u) => `- \`${u.file}\`: ${u.why}`).join('\n')}\n`;
   fs.writeFileSync(path.join(options.out, 'report.md'), report);
   // the scoped dialect holds the production areas' rows only; the legacy areas are all held
   const held = (file) => !scoped || areaKind(areas, areaOf.get(file)) === 'production';
-  fs.writeFileSync(path.join(options.out, 'over-limit.tsv'), overLimitRows(
-    functions.filter((row) => held(row.file)), files.filter((row) => held(row.file)),
-    clones.filter((group) => group.copies.some((copy) => held(copy.file))),
-    couplings.filter(({ area }) => !scoped || areaKind(areas, area) === 'production'), scoped));
-  // a .svelte file has no facts: the design gate reads scripts and modules
-  const { facts, unparsed: unread } = measureFacts(all.filter((file) => !file.endsWith('.svelte')), texts);
+  const measuredSources = sourceFindings(all.filter(held), texts);
+  fs.writeFileSync(path.join(options.out, 'over-limit.tsv'), overLimitRows({
+    functions: functions.filter((row) => held(row.file)), files: files.filter((row) => held(row.file)),
+    clones: clones.filter((group) => group.copies.some((copy) => held(copy.file))),
+    couplings: couplings.filter(({ area }) => !scoped || areaKind(areas, area) === 'production'), findings: measuredSources.findings,
+  }, scoped));
+  fs.writeFileSync(path.join(options.out, 'findings.tsv'), findingsTsv(measuredSources.findings));
+  const { facts, unparsed: unread } = measureFacts(all, texts);
+  unread.push(...measuredSources.unparsed);
   fs.writeFileSync(path.join(options.out, 'modules.json'), modulesJson(areaOf, facts, couplings));
-  for (const u of unread) process.stderr.write(`js-quality-report: ${u.file}: facts not read (${u.why})\n`);
-  fs.writeFileSync(path.join(options.out, 'functions.tsv'), functionsTsv(functions, scoped));
+  for (const u of unread) process.stderr.write(`js-quality-report: ${u.file}: not read (${u.why})\n`);
+  fs.writeFileSync(path.join(options.out, 'functions.tsv'), functionsTsv(functions));
   fs.writeFileSync(path.join(options.out, 'coupling.tsv'), couplingTsv(couplings));
   if (coverage) fs.writeFileSync(path.join(options.out, 'coverage.tsv'), coverageTsv(coverage));
   process.stdout.write(report);
