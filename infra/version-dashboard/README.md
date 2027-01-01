@@ -9,24 +9,16 @@ http://127.0.0.1:8788 — two pages from one process:
   with profile `movies` -- as bitcashier's page does: its `--dry-run` plan first, then, confirmed,
   `--yes --only <that plan's hosts>`, one host at a time; Stop ends it after the host in progress.
 - **/mobile** — what's in `ios/` and `android/` that neither store has shipped yet, diffed from
-  each platform's own live version. "Release to the App Store and Google Play…" runs
-  `scripts/mobile-ship.sh --dry-run` and shows its plan; under a plan with a version to ship (and
-  under 30 minutes old) "Ship X.Y.Z to both stores" runs the script for real, with any "What's new"
-  typed per language as its `--notes-dir`. Both run under `secrets run movies <keys>` (the vault
-  pins an unlock to the asking process, so the script's own lookups would be locked; the keys are
-  `RELEASE_SECRET_NAMES`), detached in a session of their own with output and exit code in
-  `~/.cache/kinowo-nixos-dashboard/mobile-release/`: a restart neither waits for a release nor
-  kills it, and the new process picks its console back up.
+  each platform's own live version, and the release button. The page and the release lane
+  (`scripts/mobile-ship.sh`) are **mobile-tools'** (`~/projects/mobile-tools`, shared with
+  bitcashier's dashboard; its README describes both); `src/mobile-project.ts` is only Kinowo's
+  configuration: app ids, privacy-policy links, store languages, the `movies` vault keys, and the
+  run state in `~/.cache/kinowo-nixos-dashboard/mobile-release/`. Like fleetkit it is a git
+  dependency on a tag.
 
-The same package also holds the mobile release lane, `src/mobile-release/` (run as
-`scripts/mobile-ship.sh`), which shares the page's App Store Connect and Play clients; it is a
-command-line tool, never served.
-
-Layout: `src/` holds the process (server, the `pages.ts` composition root) and the
-fleet page; `src/mobile/` and `src/mobile-release/` the mobile page and lane, and `src/app-stores/` the
-store clients, the vault holding their keys and the network retries both use; `src/shared/` what
-they all build on (config, the command and HTTP seams, fleetkit's html/store, the page type, time
-formatting), importing nothing back.
+Layout: `src/` holds the process (server, the `pages.ts` composition root), the fleet page and the
+thin entry points of the mobile lane (`mobile-ship.ts`, `android-signed.ts`); `src/shared/` and
+`src/host/` what they build on (config, the command, HTTP and file seams, fleetkit's html/store).
 
 **/nixos is fleetkit's page** (`~/bitcashier/fleetkit`, GitHub `bitcashier/fleetkit`), the same one
 bitcashier's dashboard serves; `src/fleet.ts` is only this fleet's configuration of it (root at each

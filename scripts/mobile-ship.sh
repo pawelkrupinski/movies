@@ -15,10 +15,10 @@
 # to production. A rerun reuses builds already uploaded for the version from the same commit,
 # and leaves an App Store review alone when it already holds that version and build.
 #
-# The logic is TypeScript beside the /mobile dashboard, which already holds the App Store Connect
-# and Play clients: infra/version-dashboard/src/mobile-release/.
+# The logic is mobile-tools' (shared with bitcashier), beside the /mobile dashboard's App Store
+# Connect and Play clients; infra/version-dashboard/src/mobile-project.ts is Kinowo's configuration.
 set -euo pipefail
 
 DASHBOARD="$(cd "$(dirname "${BASH_SOURCE[0]}")/../infra/version-dashboard" && pwd)"
-[ -d "$DASHBOARD/node_modules" ] || npm --prefix "$DASHBOARD" ci --silent
-exec "$DASHBOARD/node_modules/.bin/tsx" "$DASHBOARD/src/mobile-release/main.ts" "$@"
+[ -d "$DASHBOARD/node_modules/mobile-tools" ] || npm --prefix "$DASHBOARD" ci --silent
+exec "$DASHBOARD/node_modules/.bin/tsx" "$DASHBOARD/src/mobile-ship.ts" "$@"

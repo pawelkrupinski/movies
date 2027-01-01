@@ -35,7 +35,7 @@ class MobileToolsTest(cli_harness.ToolCase):
         for tool in ("scripts/mobile-tools-root.sh", "scripts/mobile-tools", "scripts/ios-compile-check.sh",
                      "scripts/ios-simulators", "runDevPanel.sh"):
             done = self.called(tool, root=missing)
-            self.assertEqual((2, "", f"no shared mobile tools under {missing} -- clone bitcashier/mobile-tools there or set "
+            self.assertEqual((2, "", f"no shared mobile tools under {missing} -- clone pawelkrupinski/mobile-tools there or set "
                                      "MOBILE_TOOLS_ROOT\n"), (done.code, done.stdout, done.stderr), tool)
 
     def test_the_panel_is_built_from_this_repositorys_config(self) -> None:

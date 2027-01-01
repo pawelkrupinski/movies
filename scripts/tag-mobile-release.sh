@@ -2,7 +2,7 @@
 # Purpose: Force-tags the commit that actually produced a shipped mobile store build
 #
 # Force-tags the commit that actually produced a shipped mobile store build, for
-# the mobile-releases dashboard (infra/version-dashboard/src/mobile/git.ts:releaseCommitFor)
+# the mobile-releases dashboard (mobile-tools src/mobile/git.ts:releaseCommitFor)
 # to anchor on instead of the "Release mobile X.Y.Z" bump commit -- see that
 # function's comment for why the bump commit alone is often wrong.
 #
@@ -10,7 +10,7 @@
 #
 # sha defaults to HEAD. Shared between ios-release.sh (local, after a
 # successful altool upload) and the mobile-ship release lane's Android upload
-# (infra/version-dashboard/src/mobile-release/release.ts) so the callers can't
+# (mobile-tools src/mobile-release/release.ts) so the callers can't
 # drift on error handling the way two once had -- one warned on a failed push,
 # the other let it fail the whole job. Neither a failed local tag creation nor a failed push is fatal
 # here: the store upload this tag is only bookkeeping for has already

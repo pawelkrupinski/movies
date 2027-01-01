@@ -5,8 +5,8 @@
  * plist starts it again on the current node.
  */
 
-/** What the dashboard says on the page when the unlock failed for this reason. */
-export const BINARY_REPLACED_MESSAGE = "the dashboard's node binary was replaced: it is restarting";
+/** What the page says when an unlock failed for this reason: the vault module's, which raises it. */
+export { BINARY_REPLACED_MESSAGE, explainUnlockFailure } from "mobile-tools/app-stores/vault";
 
 export interface BinaryWatch {
   readonly executable: string;
@@ -28,9 +28,4 @@ export function watchOwnBinary(watch: BinaryWatch, intervalMs: number = BINARY_C
     watch.log(`${watch.executable} no longer exists (replaced by an upgrade): restarting on the current node`);
     watch.onGone();
   });
-}
-
-/** The unlock's own error, or the explanation when it is the vault failing to identify a process whose binary is gone. */
-export function explainUnlockFailure(message: string, binaryGone: boolean): string {
-  return binaryGone && /could not identify caller process/i.test(message) ? BINARY_REPLACED_MESSAGE : message;
 }

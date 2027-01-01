@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Purpose: Run a shared mobile tool over mobile-tools.toml: `scripts/mobile-tools <command> [arguments]` (compile-check, simulators)
-# The tools are bitcashier/mobile-tools' (scripts/mobile-tools-root.sh finds the checkout; its tools/README.md lists them).
+# The tools are pawelkrupinski/mobile-tools' (scripts/mobile-tools-root.sh finds the checkout; its tools/README.md lists them).
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tools="$("$here/mobile-tools-root.sh")"

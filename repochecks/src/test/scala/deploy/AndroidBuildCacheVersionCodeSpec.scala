@@ -16,8 +16,8 @@ import org.scalatest.matchers.should.Matchers
  * with a new code and 7 s with the same one (R8 and lint FROM-CACHE).
  *
  * CI sets no versionCode at all, and publishes nothing to Play: a run number is far below the
- * epoch-second codes store releases set locally (infra/version-dashboard/src/mobile-release/release.ts,
- * pinned below together with build.gradle.kts still honouring the override), so a CI upload could
+ * epoch-second codes store releases set locally (mobile-tools' release lane, as `<gradleEnvPrefix>_VERSION_CODE`;
+ * its own tests hold that, and the prefix is pinned below together with build.gradle.kts still honouring the override), so a CI upload could
  * only ever be refused.
  */
 class AndroidBuildCacheVersionCodeSpec extends AnyFlatSpec with Matchers {
@@ -39,9 +39,7 @@ class AndroidBuildCacheVersionCodeSpec extends AnyFlatSpec with Matchers {
   }
 
   "the store release" should "still set its own versionCode, which the Gradle build honours" in {
-    RepoFile.read("infra/version-dashboard/src/mobile-release/release.ts") should include (
-      "KINOWO_VERSION_CODE: String(versionCode)"
-    )
+    RepoFile.read("infra/version-dashboard/src/mobile-project.ts") should include ("gradleEnvPrefix: \"KINOWO\"")
     // The read itself, minus its receiver: spelled out whole, this line is a direct
     // process read as far as ProcessAccessLintSpec can tell, and fails it.
     RepoFile.read("android/app/build.gradle.kts") should include (

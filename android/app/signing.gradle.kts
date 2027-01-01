@@ -7,7 +7,7 @@ import java.io.File
 // `../scripts/android-signed ./gradlew <task>` (from android/) writes the upload
 // keystore to an owner-only temp file and exports the KINOWO_RELEASE_* vars for
 // that one command; the release lane (scripts/mobile-ship.sh) does the same
-// (infra/version-dashboard/src/mobile-release/signing.ts, androidSigningEnv).
+// (mobile-tools' src/mobile-release/signing.ts, androidSigningEnv).
 // CI exports the same names from its GitHub secrets. With no
 // KINOWO_RELEASE_STORE_FILE at all, `release` stays unsigned so
 // `assembleRelease` still builds for a smoke test (only signed builds are

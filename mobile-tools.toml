@@ -1,4 +1,4 @@
-# Kinowo's config for the shared mobile tools (bitcashier/mobile-tools, tools/README.md), run by scripts/mobile-tools.
+# Kinowo's config for the shared mobile tools (pawelkrupinski/mobile-tools, tools/README.md), run by scripts/mobile-tools.
 [ios]
 project = "ios/Kinowo.xcodeproj"
 scheme = "Kinowo"

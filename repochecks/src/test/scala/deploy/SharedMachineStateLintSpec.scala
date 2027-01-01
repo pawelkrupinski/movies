@@ -54,12 +54,8 @@ class SharedMachineStateLintSpec extends AnyFlatSpec with Matchers {
 
   /** file → why it may run `git` itself. */
   private val DirectGitAllowed: Map[String, String] = Map(
-    "infra/version-dashboard/test/mobile/repo.ts" ->
-      "the dashboard's TempRepo helper, under the environment setup.ts isolates for every test",
     "worker/src/it/scala/deploy/ScratchGitRepositorySpec.scala" ->
       "proves ScratchGitRepository.isolate against a decoy GIT_DIR — it must start git with an environment of its own making",
-    "infra/version-dashboard/test/git-isolation.test.ts" ->
-      "proves isolateGitEnvironment against a decoy GIT_DIR — it must run git with an environment of its own making",
     "scripts/ci/identity_ci_staleness_test.py" ->
       "commits into a scratch repository with cli_harness.isolated_env plus a fixed committer date, which scratch_git cannot set",
     "worker/src/it/scala/deploy/WorkflowScriptsRunnableIntegrationSpec.scala" ->

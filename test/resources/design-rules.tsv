@@ -138,7 +138,6 @@ adapter	py	scripts/lib/seams/tool_http.py	network
 adapter	py	scripts/lib/seams/tool_locks.py	files
 adapter	py	scripts/lib/seams/tool_clock.py	clock
 adapter	py	scripts/lib/mongo/port_probe.py	network process
-adapter	js	infra/version-dashboard/src/shared/http.ts	network
 adapter	py	scripts/lib/tool_process.py	process clock
 adapter	py	scripts/lib/tool_git.py	env
 adapter	py	scripts/pure_move_blobs.py	process
@@ -164,11 +163,6 @@ adapter	js	web/src/main/assets/js/shared/clock.js	clock
 adapter	js	web/src/main/assets/js/shared/local-store.js	storage
 adapter	js	web/src/main/assets/js/shared/network.js	network
 adapter	js	web/src/main/assets/js/language-store.js	storage
-adapter	js	infra/version-dashboard/src/host/system.ts	clock env files
-adapter	js	infra/version-dashboard/src/shared/exec.ts	process
-adapter	js	infra/version-dashboard/src/host/files.ts	files
-adapter	js	infra/version-dashboard/src/mobile/release-run.ts	process
-adapter	js	infra/version-dashboard/src/mobile-release/android-signed.ts	process
 adapter	py	scripts/lib/cli/hook_event.py	clock
 adapter	py	scripts/claude-hooks/governed-kill-guard	env
 adapter	py	scripts/claude-hooks/handback_guard.py	env
@@ -228,9 +222,6 @@ distance	py	scripts/lib/identity_tooling
 distance	py	scripts/ci
 distance	js	infra/version-dashboard/src
 distance	js	infra/version-dashboard/src/shared
-distance	js	infra/version-dashboard/src/app-stores
-distance	js	infra/version-dashboard/src/mobile
-distance	js	infra/version-dashboard/src/mobile-release
 #
 # The layers (ranks, bottom up), Python: the shared library under the tools, the tools and gates over it (scripts/ and
 # scripts/ci use each other: their cycle is a frozen `dircycle` row), every other tool collection over those, and the
@@ -284,10 +275,6 @@ layer	js	web/src/main/twirl/views	1	the templates' inline page scripts (twirl_sc
 layer	js	web/src/main/twirl/views/admin	1	the admin templates' inline page scripts, as the other templates'
 layer	js	infra/version-dashboard/src/host	0	the process's clock and environment, read once for every dashboard module
 layer	js	infra/version-dashboard/src/shared	0	what every dashboard page builds on: config, HTTP, processes
-layer	js	infra/version-dashboard/src/values	0	what a failure says (the HTTP error, a failed command's line), apart from the adapters that raise it
-layer	js	infra/version-dashboard/src/app-stores	1	the app stores' clients and the signing vault
-layer	js	infra/version-dashboard/src/mobile	2	the /mobile page, over the store clients
-layer	js	infra/version-dashboard/src/mobile-release	3	the mobile release run, over the /mobile page's readings
 layer	js	infra/version-dashboard/src	3	the dashboard's server and pages, over everything below
 adapter	py	scripts/ci/ci_machine.py	process env clock files network
 adapter	py	scripts/ci/spec_reads_isolation.py	files process
