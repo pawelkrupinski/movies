@@ -34,7 +34,7 @@ case class ApiRatings(
   // a rating-less pill. Without it `filmwebURL` is a search page whenever the film has no stored link, so the apps could not
   // tell. Omitted otherwise, so builds that predate the field decode as before. (IMDb needs none: `imdbURL` is present only
   // for a known IMDb id, rated or not.)
-  filmwebRatingPending: Option[Boolean] = None
+  filmwebRatingPending: Option[Boolean]
 )
 
 object ApiRatings {
@@ -65,10 +65,10 @@ case class ApiFilm(
   showings: Seq[ApiDayShowings],
   // Some(true) while the film's identity is provisional (`ResolvedMovie.provisional`: the take decided on the inputs as
   // they stand, an answer it reads not filed yet); omitted otherwise.
-  provisional: Option[Boolean] = None,
+  provisional: Option[Boolean],
   // The master-set id ([[models.GenreNames]]) of each of `genres` that has one, in order — a stable,
   // language-independent key beside the display names. Additive: clients that ignore it are unaffected.
-  genreIds: Seq[models.GenreId] = Seq.empty
+  genreIds: Seq[models.GenreId]
 )
 
 /** Detail-only payload for `GET /api/details`: the heavy text (synopsis) and
@@ -111,7 +111,7 @@ case class ApiCinemaArea(name: String, slug: String, cinemas: Seq[String])
  *  [[models.Opening.Seasonal]]): see [[CinemaSeasons]]. ABSENT when the city has none, so
  *  every payload without one is byte-for-byte what it was and a decoder that does not know
  *  the key is never handed it empty. */
-case class ApiCityCinemas(cinemas: Seq[String], areas: Seq[ApiCinemaArea], seasons: Option[Seq[ApiCinemaSeason]] = None)
+case class ApiCityCinemas(cinemas: Seq[String], areas: Seq[ApiCinemaArea], seasons: Option[Seq[ApiCinemaSeason]])
 
 object ApiCityCinemas {
   given apiCinemaAreaWrites: Writes[ApiCinemaArea] = Json.writes[ApiCinemaArea]
