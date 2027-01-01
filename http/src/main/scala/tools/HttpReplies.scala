@@ -58,7 +58,7 @@ final class HttpReplies(logger: Logger, requestTimeoutFor: String => Duration, c
       // any message-matching caller keep working.
       val failure = new HttpStatusException(code, method, url, retryAfterOf(response), headersOf(response))
       HttpReplies.statusLogging(code) match {
-        case StatusLogging.ServerSide         => logFailure(method, url, failure, s"HTTP $code from $method $safeUrl (server-side)")
+        case StatusLogging.ServerSide         => logFailure(method, url, failure, s"HTTP $code from $method $safeUrl")
         case StatusLogging.BlockedOrThrottled => logger.warn(s"HTTP $code from $method $safeUrl (blocked/throttled)")
         case StatusLogging.Ordinary           => logger.debug(s"HTTP $code from $method $safeUrl")
       }
