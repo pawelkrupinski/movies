@@ -26,6 +26,16 @@ class AcceptanceStageRulesSpec extends AnyFlatSpec with Matchers {
     relay.works should not be empty
   }
 
+  "a billing of no relay" should "have no relay's records, works or seasons, and no copied credit" in {
+    val listing = MeasuredListing("The Nutcracker", dating = ListingDating(screeningsSeason = Some(2026)))
+    listing.relayBilled shouldBe None
+    val record  = scored(Film("The Nutcracker"), listing, "director" -> Measure.Category("different"))
+    val weighed = acceptance.weighing(Seq(record))
+    rules.relayRecords(weighed) shouldBe empty
+    rules.relaySeasons(weighed) shouldBe ""
+    rules.creditsItsDirector(weighed, record) shouldBe false
+  }
+
   "a relay's record" should "airs the year it states unless the page is kept from a stale season and the record aired on its day" in {
     val far     = "year.distance" -> Number(5)
     val record  = Film("The Nutcracker", year = Some(2021), released = Some(java.time.LocalDate.of(2026, 12, 10)))

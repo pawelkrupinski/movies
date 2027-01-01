@@ -34,9 +34,10 @@ private[identity] final class AcceptanceStageRules(factRules: AcceptanceFactRule
    *  older year its title dates the staging by: UK Ilkley's "The Royal Ballet: The Nutcracker (2025)", screening 1
    *  December 2026, is the 2026/27 relay aired 29 November, which 112 Flicks venues bill "RBO Cinema Season 2026-27: The
    *  Nutcracker (2025)". Of a year's two seasons each holding a record of it, the one dated that very year (UK
-   *  Gorleston's "RBO: THE NUTCRACKER 2026" is the 2026/27 record, not the 2025/26 one). */
-  private[identity] def relayRecords(weighing: Weighing): Seq[Scored] = {
-    val relay   = relayOf(weighing)
+   *  Gorleston's "RBO: THE NUTCRACKER 2026" is the 2026/27 record, not the 2025/26 one). A listing billing no relay has
+   *  none. */
+  private[identity] def relayRecords(weighing: Weighing): Seq[Scored] = weighing.listing.relayBilled.fold(Nil)(recordsOf(weighing, _))
+  private def recordsOf(weighing: Weighing, relay: RelayStage.Billed): Seq[Scored] = {
     val records = weighing.eligible.filter(scored => RelayStage.recordOf(relay, scored.candidate.film))
     val aired   = records.filter(scored => relay.airedOn(scored.candidate.film))
     if aired.nonEmpty then aired
@@ -57,21 +58,18 @@ private[identity] final class AcceptanceStageRules(factRules: AcceptanceFactRule
     listing.dating.screeningsSeason.exists(RelayStage.seasonsOf(f)) &&
       listing.dating.relayScreeningYear.exists(screened => f.released.map(_.getYear).orElse(f.year).exists(_ <= screened))
 
-  /** The relay the listing bills: asked only by the rule requiring one. */
-  private def relayOf(weighing: Weighing): RelayStage.Billed = weighing.listing.relayBilled.getOrElse(throw new IllegalStateException("the relay rules run only for a listing that bills a relay"))
-  private[identity] def relaySeasons(weighing: Weighing): String = {
-    val relay = relayOf(weighing)
-    s"works ${relay.works.toSeq.sorted.mkString(",")}, seasons ${relay.seasons.toSeq.sorted.mkString(",")}"
-  }
+  /** The works and seasons of the relay the listing bills: nothing for a listing billing none. */
+  private[identity] def relaySeasons(weighing: Weighing): String = weighing.listing.relayBilled.fold("")(relay =>
+    s"works ${relay.works.toSeq.sorted.mkString(",")}, seasons ${relay.seasons.toSeq.sorted.mkString(",")}")
   /** No year the listing publishes contradicts the relay's record — but a page kept from a season too far back dates
    *  its staging, not the relay it airs on its day ([[MeasuredListing.airDays]]). */
   private[identity] def airsTheYearItStates(listing: MeasuredListing, record: Scored): Boolean =
     !record.number("year.distance").exists(_ > YearWindow.PublishedAdjacency) ||
       listing.billsAStaleSeason && listing.relayBilled.exists(_.airedOn(record.candidate.film))
   /** The relay's record credits no other director than the listing — or the listing's credit is another work's
-   *  ([[creditsAnotherWorksRecord]]). */
+   *  ([[creditsAnotherWorksRecord]]), which only a billed relay's can be. */
   private[identity] def creditsItsDirector(weighing: Weighing, record: Scored): Boolean =
-    !record.category("director").exists(AnotherDirector) || creditsAnotherWorksRecord(weighing.ranked, relayOf(weighing))
+    !record.category("director").exists(AnotherDirector) || weighing.listing.relayBilled.exists(creditsAnotherWorksRecord(weighing.ranked, _))
   /** A director relation that says the record is another director's, in either script. */
   private[identity] val AnotherDirector = Set("different", "different_script")
 
