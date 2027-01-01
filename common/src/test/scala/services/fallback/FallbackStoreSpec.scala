@@ -74,6 +74,19 @@ class FallbackStoreSpec extends AnyFlatSpec with Matchers {
     ))
   }
 
+  it should "drop a history entry that is not `<epoch millis>\t<event>\t<reason>`, keeping the others" in {
+    val document = Document(
+      "_id"     -> "Kino X",
+      "history" -> BsonArray(BsonString("not-a-time\tENTER\tdown"), BsonString("garbage"), BsonString("1000\tENTER\tdown")))
+
+    MongoFallbackStore.fromDocument(document).map(_.history) shouldBe
+      Some(List(FallbackEvent(Instant.ofEpochMilli(1000), FallbackEvent.Enter, "down")))
+  }
+
+  "InMemoryFallbackStore.close" should "have nothing to release" in {
+    new InMemoryFallbackStore().close()
+  }
+
   private def roundTrip(s: FallbackState): Option[FallbackState] = {
     val set = tools.MongoUpdates.setEach(MongoFallbackStore.toDocument(s))
       .toBsonDocument(classOf[org.bson.BsonDocument], com.mongodb.MongoClientSettings.getDefaultCodecRegistry)
