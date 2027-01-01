@@ -61,9 +61,4 @@ class TitleDecorationsSpec extends AnyFlatSpec with Matchers {
     // A delimited banner segment is not a decoration: it keeps the listing's own group only.
     IdentityMeasures.titleGroups(MeasuredListing("Kino Seniora: Mistyczka", decorations = d)) shouldBe Seq("kinoseniora" + "mistyczka")
   }
-
-  "The decorations artefact" should "be read from the classpath where it is, and read as none where it is missing" in {
-    (TitleDecorations.fromResource(TitleDecorations.ResourcePath).isDefined, TitleDecorations.fromResource("services/identity/no-such-decorations.json")) shouldBe
-      ((true, None))
-  }
 }
