@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CitySlug, CardId, CityScreening, ResolvedMovie, ScreeningId}
+import models.{CardId, CityScreening, ResolvedMovie, ScreeningId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.ReadOutcome
@@ -22,8 +22,7 @@ class ReadModelReaderDefaultsSpec extends AnyFlatSpec with Matchers {
 
   private val wanted = BareResolvedMovie.of("wanted", "Wanted").copy(shareCard = Some("wanted.png"))
   private val other  = BareResolvedMovie.of("other", "Other")
-  private def row(film: CardId, city: String, venue: String) =
-    CityScreening(ScreeningId(s"${film.value}|$city|$venue"), film, CitySlug(city), venue, None, Seq.empty)
+  private def row(film: CardId, city: String, venue: String) = BareScreening.of(s"${film.value}|$city|$venue", film.value, venue, city)
   private val wantedRow = row(wanted._id, "poznan", "Kino Muza")
   private val otherRow  = row(other._id, "krakow", "Kino Pod Baranami")
   private val store = reader(Seq(wanted, other), Seq(wantedRow, otherRow))

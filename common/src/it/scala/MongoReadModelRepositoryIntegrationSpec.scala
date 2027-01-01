@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CardId, CitySlug, CityScreening, ScreeningId, Showtime}
+import models.{CardId, CityScreening, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.ReadOutcome
@@ -16,8 +16,8 @@ class MongoReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers 
   private val dune   = BareResolvedMovie.of("dune", "Dune").copy(shareCard = Some("dune.png"))
   private val arrival = BareResolvedMovie.of("arrival", "Arrival")
   private def row(film: CardId, city: String, venue: String) =
-    CityScreening(ScreeningId(s"${film.value}|$city|$venue"), film, CitySlug(city), venue, None,
-      Seq(Showtime(LocalDateTime.parse("2031-06-12T18:00"), None)), Seq("listing-key"))
+    BareScreening.of(s"${film.value}|$city|$venue", film.value, venue, city)
+      .copy(showtimes = Seq(Showtime(LocalDateTime.parse("2031-06-12T18:00"), None)), listingKeys = Seq("listing-key"))
 
   private val rows = Seq(row(dune._id, "poznan", "Kino Muza"), row(dune._id, "krakow", "Kino Pod Baranami"), row(arrival._id, "poznan", "Kino Muza"))
 
