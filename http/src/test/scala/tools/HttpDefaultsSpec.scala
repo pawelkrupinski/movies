@@ -21,10 +21,8 @@ class HttpDefaultsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "ask without headers when it was given none, for a fetch that answers the two asks differently" in {
-    val fetch = new HttpFetch {
-      def get(url: String): String                                   = "plain"
+    val fetch = new ScriptedByUrlHttpFetch(_ => "plain") {
       override def get(url: String, headers: Map[String, String]): String = "headed"
-      def post(url: String, body: String, contentType: String): String = "posted"
     }
     fetch.getReply("https://a.test/", Map.empty).body shouldBe "plain"
     fetch.getReply("https://a.test/", Map("X" -> "y")).body shouldBe "headed"
