@@ -201,7 +201,7 @@ object ModernEventsCalendarClient {
     // "Polska, 2026" and "Belgia, Francja (2026)" — the year's parentheses dropped
     // so they don't cling to the last country.
     val production = field("produkcja", "kraj produkcji", "kraj i rok produkcji")
-                       .map(value => ScraperParse.productionMeta(value.replaceAll("[()]", " ")))
+                       .map(value => ScraperParse.productionMeta(value.replaceAll("[()]", "")))
     FilmDetail(
       synopsis       = Some(paragraphs.filter(_.length >= SynopsisMinLength).mkString("\n\n")).filter(_.nonEmpty),
       director       = field("reżyseria", "reżyser").toSeq.flatMap(listOf),

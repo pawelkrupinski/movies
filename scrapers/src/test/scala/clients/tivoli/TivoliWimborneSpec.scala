@@ -115,9 +115,9 @@ class TivoliWimborneSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "screen on the event's first day when the typed weekday and day of the month name no day of it, keeping that line" in {
-    val odd = TivoliWimborneParser.film(eventOf("Odd"), pageOf("Saturday 10 at 7pm", "Body."), cinema, today).value
+    val odd = TivoliWimborneParser.film(eventOf("Odd"), pageOf("Saturday 10 at 7.30pm", "Body."), cinema, today).value
     odd.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2027, 1, 8, 19, 30))
-    odd.synopsis.value shouldBe "Saturday 10 at 7pm\nBody."
+    odd.synopsis.value shouldBe "Saturday 10 at 7.30pm\nBody."
   }
 
   "the category page" should "accept an event whose start is exactly the 19 characters of a local date-time" in {

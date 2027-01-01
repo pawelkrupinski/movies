@@ -32,11 +32,8 @@ object VillagePictureHouseCuddingtonParser {
   }
 
   /** The article's paragraphs as text, a line break kept as a new line. */
-  private def paragraphs(article: Element): Seq[String] = {
-    val body = article.selectFirst("div.articlebody").clone
-    body.select("br").after("\\n")
-    body.select("p").asScala.toSeq.map(_.wholeText.replace("\\n", "\n").split("\n").map(_.plain).filter(_.nonEmpty).mkString("\n")).filter(_.nonEmpty)
-  }
+  private def paragraphs(article: Element): Seq[String] =
+    article.selectFirst("div.articlebody").select("p").asScala.toSeq.map(_.wholeText.split("\n").map(_.plain).filter(_.nonEmpty).mkString("\n")).filter(_.nonEmpty)
 
   private def slotsOf(article: Element, today: LocalDate): Seq[Slot] = {
     val title   = article.selectFirst("h1").text.plain
