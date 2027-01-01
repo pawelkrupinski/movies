@@ -3,6 +3,7 @@
 went red on 29 unrecorded falls beside its 3 rises). Black-box over a scratch checkout: the tool, then the library's own `check`."""
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -115,6 +116,130 @@ class RecordedTest(unittest.TestCase):
         self.assertEqual([report_gate_falls.Fall("a", 2.0, 1.0)], falls)
 
 
+INTRODUCTIONS = "test/resources/mutants-introductions.tsv"
+MUTANTS_REGISTRY = ("setting\tmutants-reports\ttarget/stryker4s-report/*/report.json\nsetting\tmutants-baseline\tbaseline.tsv\n"
+                    f"table\t{INTRODUCTIONS}\ttrailers=Mutation:module;limited=yes\n")
+INTRODUCTIONS_HEADER = "# the introductions\n"
+
+
+def module_sources() -> Dict[str, List[Tuple[str, int]]]:
+    """One source per shard of every production module (shard 0: an unsharded module), as the pinned shard file has them."""
+    return {module: [(f"{module}/src/main/scala/S{shard}.scala", shard) for shard in
+                     (range(1, report_gate_falls.SHARDED_MODULES[module] + 1) if module in report_gate_falls.SHARDED_MODULES else [0])]
+            for module in report_gate_falls.PRODUCTION_MODULES}
+
+
+class MutantsCheckout(Checkout):
+    """Every production module with a source per shard; `survivors` a report's files (path -> Survived mutants), one report a row."""
+
+    def __init__(self, case: unittest.TestCase, baseline: Dict[str, int], introduced: Dict[str, int],
+                 survivors: Dict[str, int], left_out: Tuple[str, ...] = ()) -> None:
+        sources = module_sources()
+        self.scratch = tempfile.TemporaryDirectory()
+        case.addCleanup(self.scratch.cleanup)
+        self.root = self.scratch.name
+        for module, shards in sources.items():
+            for path, _ in shards:
+                self.write(path, "object A\n")
+        self.write("ratchets.tsv", MUTANTS_REGISTRY)
+        self.write("baseline.tsv", "limit\tsurviving-mutants\t0\n" + "".join(f"surviving-mutants\t{p}\t{n}\n" for p, n in baseline.items()))
+        self.write(INTRODUCTIONS, INTRODUCTIONS_HEADER + "".join(
+            f"module\t{m}\t2026-12-25\tmutation introduction: the module's first full run froze its surviving mutants as rows\t{n}\n"
+            for m, n in introduced.items()))
+        self.write("test/resources/mutation-shards.tsv", "".join(
+            f"{module}\t{shard}\t{path}\n" for module, shards in sources.items() for path, shard in shards if shard))
+        for number, (module, shards) in enumerate(sources.items()):
+            for path, shard in shards:
+                if path not in left_out:
+                    mutants = [{"status": "Survived"}] * survivors.get(path, 0) + [{"status": "Killed"}]
+                    self.write(f"target/stryker4s-report/{number:02d}-{shard:02d}/report.json",
+                               json.dumps({"schemaVersion": "2", "files": {path: {"mutants": mutants}}}))
+        cli_harness.scratch_repo(self.root)
+
+    def weekly_step(self) -> Tuple[int, str, int, str]:
+        falls, said = self.run(TOOL, "mutants", "--out", "recorded.tsv", "--introductions-out", "introduced.tsv",
+                               "--date", "2027-01-08", "--run", "Code reports run 7")
+        check, judged = self.run("-m", "ratchets.mutants_gate", "check")
+        return falls, said, check, judged
+
+    def rows(self, path: str = "baseline.tsv") -> List[str]:
+        return [line for line in self.read(path).splitlines() if line.startswith("surviving-mutants\t")]
+
+    def modules(self, path: str = INTRODUCTIONS) -> Dict[str, str]:
+        return {line.split("\t")[1]: line.split("\t")[4] for line in self.read(path).splitlines() if line.startswith("module\t")}
+
+
+EVERY_MODULE_BUT_WEB = {"base": 0, "http": 0, "scrapers": 1, "common": 0, "identity": 0, "worker": 0}
+
+
+class MutantsIntroductionTest(unittest.TestCase):
+    def test_a_module_never_introduced_freezes_its_first_full_measurement_and_records_its_introduction(self) -> None:
+        checkout = MutantsCheckout(self, {"scrapers/src/main/scala/S1.scala": 2}, EVERY_MODULE_BUT_WEB,
+                                   {"scrapers/src/main/scala/S1.scala": 2, "web/src/main/scala/S1.scala": 3, "web/src/main/scala/S2.scala": 1})
+        falls, said, check, judged = checkout.weekly_step()
+        self.assertEqual((0, 0), (falls, check), said + judged)
+        self.assertEqual(["surviving-mutants\tscrapers/src/main/scala/S1.scala\t2", "surviving-mutants\tweb/src/main/scala/S1.scala\t3",
+                          "surviving-mutants\tweb/src/main/scala/S2.scala\t1"], checkout.rows("recorded.tsv"))
+        self.assertEqual(checkout.read("baseline.tsv"), checkout.read("recorded.tsv"))
+        self.assertEqual("2", checkout.modules("introduced.tsv")["web"])
+        self.assertIn("module\tweb\t2027-01-08\t", checkout.read("introduced.tsv"))
+        self.assertIn("Code reports run 7", checkout.read("introduced.tsv"))
+        self.assertEqual(checkout.read(INTRODUCTIONS), checkout.read("introduced.tsv"))
+        self.assertTrue(checkout.read("introduced.tsv").startswith(INTRODUCTIONS_HEADER))
+        self.assertIn("web: introduced, 2 file(s) with 4 surviving mutants frozen", said)
+        tables, linted = checkout.run("-m", "ratchets.tables", "check")
+        self.assertEqual(0, tables, linted)  # the written row's date, why and limit pass the table lint every push runs
+
+    def test_a_module_introduced_at_zero_still_fails_on_a_rise_and_is_never_frozen(self) -> None:
+        introduced = dict(EVERY_MODULE_BUT_WEB, web=0)
+        checkout = MutantsCheckout(self, {}, introduced, {"base/src/main/scala/S0.scala": 1})
+        falls, said, check, judged = checkout.weekly_step()
+        self.assertEqual((0, 1), (falls, check), said + judged)
+        self.assertEqual([], checkout.rows("recorded.tsv"))
+        self.assertEqual({m: str(n) for m, n in introduced.items()}, checkout.modules("introduced.tsv"))
+        self.assertIn("base/src/main/scala/S0.scala", judged)
+
+    def test_an_introduced_module_s_rows_fall_and_rise_as_before(self) -> None:
+        checkout = MutantsCheckout(self, {"scrapers/src/main/scala/S1.scala": 2, "scrapers/src/main/scala/S2.scala": 1},
+                                   dict(EVERY_MODULE_BUT_WEB, web=0),
+                                   {"scrapers/src/main/scala/S1.scala": 1, "scrapers/src/main/scala/S2.scala": 4})
+        falls, said, check, judged = checkout.weekly_step()
+        self.assertEqual((0, 1), (falls, check), said + judged)
+        self.assertEqual(["surviving-mutants\tscrapers/src/main/scala/S1.scala\t1", "surviving-mutants\tscrapers/src/main/scala/S2.scala\t1"],
+                         checkout.rows("recorded.tsv"))
+        self.assertIn("scrapers/src/main/scala/S2.scala", judged)
+
+    def test_a_module_with_no_report_is_could_not_measure_and_never_introduced_at_zero(self) -> None:
+        checkout = MutantsCheckout(self, {}, EVERY_MODULE_BUT_WEB, {"web/src/main/scala/S1.scala": 3},
+                                   left_out=("web/src/main/scala/S1.scala", "web/src/main/scala/S2.scala"))
+        falls, said = checkout.run(TOOL, "mutants", "--introductions-out", "introduced.tsv")
+        self.assertEqual(2, falls, said)
+        self.assertNotIn("web", checkout.modules())
+        self.assertIn("web: no report names a file of shard(s) 1, 2", said)
+
+    def test_a_missing_shard_of_a_module_is_could_not_measure_and_the_rest_is_never_frozen(self) -> None:
+        checkout = MutantsCheckout(self, {}, EVERY_MODULE_BUT_WEB, {"web/src/main/scala/S1.scala": 3},
+                                   left_out=("web/src/main/scala/S2.scala",))
+        falls, said = checkout.run(TOOL, "mutants")
+        self.assertEqual(2, falls, said)
+        self.assertNotIn("web", checkout.modules())
+        self.assertEqual([], checkout.rows())
+        self.assertIn("web: no report names a file of shard(s) 2", said)
+
+    def test_an_introduced_module_with_no_report_is_could_not_measure_too(self) -> None:
+        checkout = MutantsCheckout(self, {}, dict(EVERY_MODULE_BUT_WEB, web=0), {}, left_out=("base/src/main/scala/S0.scala",))
+        falls, said = checkout.run(TOOL, "mutants")
+        self.assertEqual(2, falls, said)
+        self.assertIn("base: no report names a file of it", said)
+
+    def test_the_checked_in_introductions_name_the_measured_modules_and_a_table_the_registry_lints(self) -> None:
+        with open(os.path.join(ROOT, INTRODUCTIONS), encoding="utf-8") as f:
+            modules = {line.split("\t")[1] for line in f.read().splitlines() if line.startswith("module\t")}
+        self.assertEqual({"base", "http", "scrapers"}, modules)
+        with open(os.path.join(ROOT, "ratchets.tsv"), encoding="utf-8") as f:
+            self.assertIn(f"table\t{INTRODUCTIONS}\ttrailers=Mutation:module;limited=yes", f.read())
+
+
 class WorkflowTest(unittest.TestCase):
     def workflow(self) -> str:
         with open(os.path.join(ROOT, ".github", "workflows", "code-reports.yml"), encoding="utf-8") as f:
@@ -128,6 +253,8 @@ class WorkflowTest(unittest.TestCase):
             self.assertIn(falls, text)
             self.assertLess(text.index(falls), text.index(f"python3 -B -m ratchets.{module} check"))
             self.assertIn(f"name: {gate}-baseline-recorded", text)
+        self.assertIn("--introductions-out target/mutants-introductions.tsv", text)
+        self.assertIn("target/mutants-introductions.tsv", text[text.index("name: mutants-baseline-recorded"):])
 
 
 if __name__ == "__main__":

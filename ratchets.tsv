@@ -167,6 +167,8 @@ trailer	Mutation	a file's surviving mutants raised, newly held or kept
 floor	test/resources/uncovered-baseline.tsv:coverage-files	1500
 floor	test/resources/mutants-baseline.tsv:mutated-files	500
 table	test/resources/mutants-exceptions.tsv	trailers=Mutation:surviving-mutants;limited=yes;standing=Surviving mutants kept on purpose
+table	test/resources/mutants-introductions.tsv	trailers=Mutation:module;limited=yes
 table-language	test/resources/uncovered-baseline.tsv	Scala
 table-language	test/resources/mutants-baseline.tsv	Scala
 table-language	test/resources/mutants-exceptions.tsv	Scala
+table-language	test/resources/mutants-introductions.tsv	Scala

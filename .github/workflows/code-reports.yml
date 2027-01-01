@@ -412,8 +412,9 @@ jobs:
     mutants-gate:
         name: mutants gate
         needs: [plan, mutation]
-        # Over every module's run, whichever reports it left: a module whose mutation job failed wrote none, so its rows
-        # read as gone (refused unrecorded) and the floor holds the count.
+        # Over every module's run, whichever reports it left: a module or shard whose mutation job failed wrote none, which
+        # report_gate_falls.py calls could not measure (exit 2). A module never measured in full before (no row of
+        # test/resources/mutants-introductions.tsv) has its first full measurement frozen as its rows (THE INTRODUCTION).
         if: ${{ !cancelled() && needs.plan.outputs.mutation-gate == 'true' }}
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
         timeout-minutes: 10
@@ -436,7 +437,7 @@ jobs:
               run: |
                   status=0
                   touch target/mutants-falls.txt target/mutants-gate.txt
-                  python3 -B scripts/ci/report_gate_falls.py mutants --out target/mutants-baseline.tsv > target/mutants-falls.txt 2>&1 || status=$?
+                  python3 -B scripts/ci/report_gate_falls.py mutants --out target/mutants-baseline.tsv --introductions-out target/mutants-introductions.tsv --run "Code reports run $GITHUB_RUN_ID" > target/mutants-falls.txt 2>&1 || status=$?
                   [ "$status" != 0 ] || python3 -B -m ratchets.mutants_gate check > target/mutants-gate.txt 2>&1 || status=$?
                   cat target/mutants-falls.txt target/mutants-gate.txt
                   { echo '### surviving-mutants gate'; echo '```'; tail -40 target/mutants-gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -449,6 +450,7 @@ jobs:
                   overwrite: true
                   path: |
                       target/mutants-baseline.tsv
+                      target/mutants-introductions.tsv
                       target/mutants-falls.txt
                       target/mutants-gate.txt
                   if-no-files-found: ignore

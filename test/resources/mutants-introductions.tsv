@@ -1,0 +1,9 @@
+# THE MUTANTS INTRODUCTIONS (scripts/ci/report_gate_falls.py, CLAUDE.md's "THE INTRODUCTION"; the owner, 2026-12-25, "mutants
+# freeze-then-cut"): each production module whose first full mutation measurement the surviving-mutants baseline froze, and how many
+# files it froze (test/resources/mutants-baseline.tsv rows, which only fall after). A module without a row has never been measured in
+# full: the weekly run freezes its first full measurement and adds its row here (the mutants-baseline-recorded artifact, committed
+# under `Mutation:`). A row at 0 says the module was measured to zero, not that it was never measured.
+# module<TAB><module><TAB><added YYYY-MM-DD><TAB><role>: <what was measured, and why its survivors are frozen><TAB><limit: files frozen>
+module	base	2026-12-25	mutation introduction: the report gates' first commit froze the base module's surviving mutants from a full stryker4s run; a local fork run cut them to zero on 2027-01-01	11
+module	http	2026-12-25	mutation introduction: the report gates' first commit froze the http module's surviving mutants from a full stryker4s run; a local fork run cut them to zero on 2027-01-01	34
+module	scrapers	2026-12-25	mutation introduction: the report gates' first commit froze the scrapers module's surviving mutants from a full stryker4s run, then cut file by file since	297
