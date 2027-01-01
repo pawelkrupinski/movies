@@ -1,0 +1,12 @@
+# Kinowo's config for the shared mobile tools (bitcashier/mobile-tools, tools/README.md), run by scripts/mobile-tools.
+[ios]
+project = "ios/Kinowo.xcodeproj"
+scheme = "Kinowo"
+# The image of ios.yml's unit-integration job (infra/bin/image_pins.py holds the two together).
+linux_image = "swift:6.2"
+linux_volume = "kinowo-ios-linux6-build"
+
+[simulators]
+ledger = "~/.cache/movies-ios-simulators"
+# A booting Simulator is a storm of daemons (load 355 for 5 minutes, 2026-11-28): it waits for a governor ticket.
+governor = ["{root}/scripts/gov-run", "--job", "ios-simulator", "--cores", "6", "--"]

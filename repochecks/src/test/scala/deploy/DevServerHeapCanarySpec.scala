@@ -75,16 +75,16 @@ class DevServerHeapCanarySpec extends AnyFlatSpec with Matchers {
   }
 
   "the DevPanel web launcher" should "route through the canary, not a bare sbt web/run" in {
-    // This is the script that actually starts the local server (its dispatch label
-    // "Local web server (:9000)" is the banner on the 2026-09-04 run that OOMed), so
+    // This is the button that actually starts the local server (its banner is the one
+    // on the 2026-09-04 run that OOMed), so
     // a canary it does not use protects nothing. Kept as ONE definition of the heap
     // number rather than a second -J flag here that could drift from the wrapper.
-    val devpanel = RepoFile.read("tools/devpanel/scripts/devpanel.py")
-    val runWeb = devpanel.substring(devpanel.indexOf("def run_web("), devpanel.indexOf("def kill_web("))
+    val devpanel = RepoFile.read("tools/devpanel/devpanel.json")
+    val runWeb = devpanel.substring(devpanel.indexOf("\"id\": \"run-web\""), devpanel.indexOf("\"id\": \"kill-web\""))
     // since 29f6524a38 through scripts/review-server, which ends by exec-ing the canary in its worktree
     runWeb should include("\"./scripts/review-server\"")
     RepoFile.read("scripts/review-server") should include("exec scripts/dev-server.sh \"$@\"")
-    withClue("run_web must not dispatch a bare `sbt web/run`, which runs at the shared 4g: ")(
+    withClue("the button must not run a bare `sbt web/run`, which runs at the shared 4g: ")(
       runWeb should not include "\"web/run\"")
   }
 

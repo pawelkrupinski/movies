@@ -72,15 +72,15 @@ check "every selected spec is a registry row" "" \
   "$(LC_ALL=C comm -23 <(printf '%s\n' scripts/x.sh worker/src/main/scala/A.scala | PREPUSH_GITOPS=1 scripts/hooks/pre-push --lint-plan | LC_ALL=C sort -u) <(rows | LC_ALL=C sort -u) | tr '\n' ' ' | sed 's/ $//')"
 printf '\033[36m▸\033[0m a row selects its spec for every path the spec reads\n'
 # scripts/ci/lint_registry_reads.py: the repo paths named by string literals in each registered spec, each put to the
-# hook as a push (a spec reading tools/devpanel/scripts/devpanel.py with an @repo-only row turned Main #2236 red).
+# hook as a push (a spec reading a tools/devpanel file with an @repo-only row turned Main #2236 red).
 check "no spec reads a path its row would not select (add the path's glob to the row)" "" \
   "$(python3 scripts/ci/lint_registry_reads.py | tr '\t\n' ': ' | sed 's/ $//')"
 # Reads no literal names, seen by running the specs (scripts/ci/lint_reads_trace.py, 2026-12-12): a host directory a
 # replayed fetch builds at run time, and the spektrix venues a UK feed row is parsed against.
 check "a fixture a spec opens through its replayed fetch selects it; a sibling it never opens does not" "yes yes no" \
   "$(has "$(lints test/resources/fixtures/ticketsolve/gloucesterguildhall.ticketsolve.com/shows.xml)" scrapers:clients.ticketsolve.TicketsolveClientSpec) $(has "$(lints test/resources/fixtures/spektrix/system.spektrix.com/worthingtheatres/api/v3/events.bb5e0b47)" scrapers:services.cinemas.uk.UkSourcesDataSpec) $(has "$(lints test/resources/fixtures/spektrix/system.spektrix.com/tynesidecinema/api/v3/events.bb5e0b47)" scrapers:services.cinemas.uk.UkSourcesDataSpec)"
-check "a push of tools/devpanel/scripts/devpanel.py selects DevServerHeapCanarySpec" "yes" \
-  "$(has "$(lints tools/devpanel/scripts/devpanel.py)" repochecks:deploy.DevServerHeapCanarySpec)"
+check "a push of tools/devpanel/devpanel.json selects DevServerHeapCanarySpec" "yes" \
+  "$(has "$(lints tools/devpanel/devpanel.json)" repochecks:deploy.DevServerHeapCanarySpec)"
 
 printf '\033[36m▸\033[0m what a spec reads is derived, and a reader without a row fails (THE READER LINT)\n'
 scratch="$(mktemp -d)"

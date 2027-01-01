@@ -238,5 +238,3 @@ scripts/vault-env.sh	KEEP
 scripts/venue-replay	MIGRATE
 scripts/wait-for	KEEP
 scripts/with-prod-mongo.sh	KEEP
-tools/devpanel/build.sh	KEEP
-tools/devpanel/test.sh	KEEP

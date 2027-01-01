@@ -97,7 +97,7 @@ PINS: List[Pin] = [
         "release is its own PR"),
     Pin("moby/buildkit", [".github/actions/setup-buildx/action.yml"], DOCKER_HUB, "moby/buildkit", "minor",
         releases="https://github.com/moby/buildkit/releases/tag/{tag}"),
-    Pin("swift", [".github/workflows/ios.yml", "scripts/ios_compile_check.py"], DOCKER_HUB, "library/swift", "report",
+    Pin("swift", [".github/workflows/ios.yml", "mobile-tools.toml"], DOCKER_HUB, "library/swift", "report",
         tag_key=r"(\d+)\.(\d+)(?:\.(\d+))?", note="moves with ci.yml's Xcode/Swift pins (ActionPinningSpec)"),
     Pin("flux", ["flux/gotk-components.yaml"], GHCR, "fluxcd/flux-cli", "report", root="gitops",
         pattern=r"^# Flux Version: (?P<tag>v[\d.]+)$",

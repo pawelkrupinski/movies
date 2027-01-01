@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Purpose: Build and launch the DevPanel floating palette (tools/devpanel)
-# Build and launch the DevPanel floating palette (tools/devpanel).
-# Pass-through args, e.g. `./runDevPanel.sh --no-open` to build without opening.
+# Purpose: Build and open the DevPanel floating palette: mobile-tools' shared panel over tools/devpanel/devpanel.json
+# Arguments pass through, e.g. `./runDevPanel.sh --no-open` to build without opening.
 set -euo pipefail
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec bash "$HERE/tools/devpanel/build.sh" "$@"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+tools="$("$here/scripts/mobile-tools-root.sh")"
+exec bash "$tools/devpanel/build.sh" "$here/tools/devpanel/devpanel.json" "$@"

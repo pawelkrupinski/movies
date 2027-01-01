@@ -1,0 +1,25 @@
+{
+  "name": "movies",
+  "header": "kinowo dev",
+  "display_name": "movies DevPanel",
+  "bundle_id": "dev.kinowo.DevPanel",
+  "repo_root": "../..",
+  "consoles": [
+    {"id": "device", "title": "Device output", "clears_on_run": true},
+    {"id": "web", "title": "Web output"}
+  ],
+  "buttons": [
+    {"id": "deploy-android", "title": "Android → device", "subtitle": "build · install · launch", "console": "device",
+     "action": {"kind": "android", "dir": "android", "command": ["{repo}/scripts/android-signed", "./gradlew", "runOnDevice"],
+                "serial_arg": "-Pserial={serial}"}},
+    {"id": "deploy-ios", "title": "iOS → device", "subtitle": "build · install · launch", "console": "device",
+     "action": {"kind": "ios", "project": "ios/Kinowo.xcodeproj", "scheme": "Kinowo", "derived_data": "ios/build/devpanel",
+                "build_args": ["-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration"]}},
+    {"id": "run-web", "title": "Web server", "subtitle": "sbt web/run · :9000", "console": "web",
+     "action": {"kind": "command", "free_port": 9000,
+                "command": ["secrets", "run", "movies", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "FACEBOOK_APP_ID",
+                            "FACEBOOK_APP_SECRET", "--", "./scripts/review-server"]}},
+    {"id": "kill-web", "title": "Kill web", "subtitle": "free :9000", "console": "web",
+     "action": {"kind": "free-port", "port": 9000}}
+  ]
+}

@@ -122,7 +122,7 @@ class AreaAndAgentctlTest(unittest.TestCase):
     def test_each_tool_falls_in_its_area(self) -> None:
         self.assertEqual([tc.area_of(p) for p in ("scripts/hooks/pre-push", "scripts/identity-slice",
                                                   "scripts/local-mirror/mirror.sh", "infra/bin/check",
-                                                  "android/scripts/devtest.sh", "tools/devpanel/build.sh")],
+                                                  "android/scripts/devtest.sh", "tools/devpanel/panel_test.py")],
                          ["Landing and CI", "Identity", "Mirror and data", "Infra and deploy", "Mobile", "Dev"])
 
     def test_agentctl_names_a_tool_by_its_path_or_a_distinctive_basename_only(self) -> None:

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The pure decisions that batch 29 of the `mixed` split took out of functions that also did IO: scalafix-organize's
-`--check` report, the landing check's drift and spec-group lines, the iOS floors read from a file's text, the credential
-loader's answer, mongosh's user record, the what-if verdict record's newest lines, the touched-method spans and the
-dead-code ranking from the sources' texts.
+`--check` report, the landing check's drift and spec-group lines, the credential loader's answer, mongosh's user
+record, the what-if verdict record's newest lines, the touched-method spans and the dead-code ranking from the
+sources' texts.
 
     python3 scripts/mixed_py_29_test.py
 """
@@ -18,7 +18,6 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 import dead_code  # noqa: E402
 import identity_landing_check_verdict as verdict  # noqa: E402
 import identity_stamp_carry_published as published  # noqa: E402
-import ios_compile_check  # noqa: E402
 import ios_release  # noqa: E402
 import mongo_grants  # noqa: E402
 import scalafix_organize  # noqa: E402
@@ -75,16 +74,6 @@ class LandingCheckReportTest(unittest.TestCase):
     def test_drift_that_could_not_check_is_unknown_and_says_why_from_its_log(self) -> None:
         self.assertEqual(verdict.Report("  drift       could not check: why of /out/drift.log (/out/drift.log)", [], ["drift"]),
                          verdict.drift_report(2, "", "/out", say_why))
-
-
-class IosFloorTextTest(unittest.TestCase):
-    def test_each_matching_line_gives_its_value_and_the_rest_none(self) -> None:
-        text = "x\n\t\tIPHONEOS_DEPLOYMENT_TARGET = 17.0;\nIPHONEOS_DEPLOYMENT_TARGET = 18.1;\n"
-        self.assertEqual(["17.0", "18.1"], ios_compile_check.matched_values(
-            text, r".*IPHONEOS_DEPLOYMENT_TARGET = ([0-9.]+);", lambda m: m.group(1)))
-
-    def test_a_text_with_no_match_gives_none(self) -> None:
-        self.assertEqual([], ios_compile_check.matched_values("nothing", r"x(\d)", lambda m: m.group(1)))
 
 
 class CredentialLinesTest(unittest.TestCase):

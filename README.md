@@ -80,7 +80,7 @@ e2e/                      # End-to-end specs (per-country convergence suites)
 page-tests-playwright/    # Playwright browser tests (mobile + desktop)
 scripts/                  # Agent/CI tooling: identity-slice, sbt-warm, hooks, ... (self-tested)
 data/                     # Per-country roster data pipelines
-tools/devpanel/           # macOS developer palette
+tools/devpanel/           # macOS developer palette: the config of mobile-tools' shared panel
 android/                  # Native Compose Android app
 ios/Kinowo/               # SwiftUI iOS app (uses /api/repertoire + /api/details)
 Dockerfile                # One image, BIN build-arg selects web or worker

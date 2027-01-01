@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Purpose: Run a shared mobile tool over mobile-tools.toml: `scripts/mobile-tools <command> [arguments]` (compile-check, simulators)
+# The tools are bitcashier/mobile-tools' (scripts/mobile-tools-root.sh finds the checkout; its tools/README.md lists them).
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+tools="$("$here/mobile-tools-root.sh")"
+export MOBILE_TOOLS_PRODUCT="${here%/scripts}" PYTHONPATH="$tools/tools"
+# They need Python 3.11 (tomllib); macOS's own python3 is 3.9, and is what a launchd job finds first.
+for python in python3 /opt/homebrew/bin/python3; do
+  if "$python" -c 'import tomllib' 2>/dev/null; then exec "$python" -B -m mobile_tools "$@"; fi
+done
+echo "the shared mobile tools need Python 3.11 or newer" >&2
+exit 2

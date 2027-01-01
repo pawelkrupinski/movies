@@ -2,7 +2,7 @@
 """What the specs READ, against the lint registry (scripts/hooks/lint-registry.tsv) that selects them.
 
 Default: the registry rows that miss a path their spec reads. Each registered spec's source is scanned for what it
-reads of the repository (`reads`, below: a spec reading tools/devpanel/scripts/devpanel.py with a row that never
+reads of the repository (`reads`, below: a spec reading a tools/devpanel file with a row that never
 selected on tools/ turned Main red, 2026-11-06; one reading the Dockerfile, a path with no slash, was never seen at
 all, Main #2547/#2550). A push carrying that path is put to the hook itself (`pre-push --lint-plan`, the GitOps
 manifests in place: its own lint plan, pre_push_lints.lint_plan, asked in this process), so `*`, `@code`, `@gitops`,
