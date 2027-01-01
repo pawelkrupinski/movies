@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (341)
+## Landing and CI (342)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -212,6 +212,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/recorded-countries.sh` | Which countries a recording captured complete | `scripts/ci/recorded-countries.sh` | wf record-scrape-fixtures, verify-scrape-recording | recorded-countries-test.sh | KEEP |
 | `scripts/ci/release-store-prune.sh` | Make room on a rolling store release before storing one result on it | `scripts/ci/release-store-prune.sh` | 2 tools | release-store-prune-test.sh | KEEP |
 | `scripts/ci/report_fields.py` | What the CI report tools share about a field, one copy each: a value written into a Markdown table cell, and an | `imported` | 11 tools | report_fields_test.py | Python |
+| `scripts/ci/report_gate_falls.py` | The weekly report gates' falls recorded by the run itself: the baseline with every measured fall applied (never a rise), for the gate to judge rises only and the run to upload | `python3 scripts/ci/report_gate_falls.py` | wf code-reports | report_gate_falls_test.py | Python |
 | `scripts/ci/retype_rules.py` | The drift gate's `retypes_only`: whether a commit changes a Scala file only in comments and provably-same type names | `python3 scripts/ci/retype_rules.py` | 3 tools | retype_rules_test.py | Python |
 | `scripts/ci/reusable_workflow_inputs.py` | Every call of a reusable workflow (`uses: ./.github/workflows/<file>.yml`) hands it inputs its `on.workflow_call` | `scripts/ci/reusable_workflow_inputs.py` | by hand | reusable_workflow_inputs_test.py | Python |
 | `scripts/ci/run_alert_backtest.py` | BACKTEST EVERY ALERT RULE (.github/workflows/alert-backtest.yml, "Backtest every rule"; a `run:` block until 2026-11-28). | `python3 scripts/ci/run_alert_backtest.py` | wf alert-backtest; 1 tool | run_alert_backtest_test.py | Python |
@@ -338,7 +339,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ratchets_lib/migrated.py` | THE MIGRATED TOOLS (scripts/py_quality_report.py `--strict-files`; the owner, 2026-11-23): the files of the shell-to-Python migration's | `imported` | hook pre-push; skill CLAUDE.md; 5 tools | - | Python |
 | `scripts/ratchets_lib/movies_checkout.py` | THE CHECKOUT THIS PROCESS JUDGES, built once (the shared library's engine takes its checkout, never fetches one: | `imported` | skill CLAUDE.md; 6 tools | - | Python |
 | `scripts/ratchets_lib/quality_gates.py` | THE LIBRARY'S QUALITY GATES AS THIS REPOSITORY'S REGISTRY CONFIGURES THEM (ratchets.tsv `quality-language` rows and settings): the Swift, | `imported` | 2 tools | - | Python |
-| `scripts/ratchets_lib/ratchets_path.py` | THE SHARED RATCHETS LIBRARY ON THE PATH (vendor/ratchets, vendored at a release tag: scripts/ratchets_library.py): the one place a | `imported` | skill CLAUDE.md; 14 tools | - | Python |
+| `scripts/ratchets_lib/ratchets_path.py` | THE SHARED RATCHETS LIBRARY ON THE PATH (vendor/ratchets, vendored at a release tag: scripts/ratchets_library.py): the one place a | `imported` | skill CLAUDE.md; 15 tools | - | Python |
 | `scripts/ratchets_lib/ratchets_results.py` | Main's ratchets results artifact: runs the python-engine ratchet gates with RATCHETS_RESULTS_DIR set, then writes ratchets-results.json | `scripts/ratchets_lib/ratchets_results.py` | wf ratchets-results; 1 tool | ratchets_results_test.py | Python |
 | `scripts/ratchets_lib/ratchets_results_jvm.py` | The JVM half of Main's ratchets results artifact: the one sbt command that exports the Scala rows, and the --gate arguments that hand them to ratchets.results | `scripts/ratchets_lib/ratchets_results_jvm.py` | 1 tool | ratchets_results_jvm_test.py | Python |
 | `scripts/ratchets_library.py` | THE SHARED RATCHETS LIBRARY (github.com/pawelkrupinski/ratchets), VENDORED at a release tag in vendor/ratchets. | `python3 scripts/ratchets_library.py` | skill CLAUDE.md; 2 tools | ratchets_library_test.py | Python |
@@ -769,8 +770,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/backtest_rules.py` | The alert backtest's RULES: the alerts and recordings the tree defines (the Prometheus rule files and the | `imported` | 3 tools | - | Python |
 | `infra/bin/backtest_run.py` | One alert backtest, start to finish (infra/bin/backtest-alerts): the window, the alerts asked for, each alert's | `imported` | 2 tools | - | Python |
 | `infra/bin/backtest_series.py` | The alert backtest's PURE arithmetic over time series (infra/bin/backtest-alerts; unit-tested in | `imported` | 4 tools | - | Python |
-| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, code-reports +24; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 314 tools | check_test.py | MIGRATE |
-| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, code-reports +24; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 314 tools | check_test.py | Python |
+| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, code-reports +24; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 315 tools | check_test.py | MIGRATE |
+| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, code-reports +24; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 315 tools | check_test.py | Python |
 | `infra/bin/check_gate.py` | The running gate of infra/bin/check: how a step's commands run (from infra/, nix's bin first on their PATH), what a | `imported` | 3 tools | check_gate_test.py | Python |
 | `infra/bin/check_hosts.py` | infra/bin/check's steps that ask the flake about each host: its toplevel derivation, then three questions `nix eval` | `imported` | 1 tool | - | Python |
 | `infra/bin/check_steps.py` | infra/bin/check's offline steps: terraform, the dashboard's plists and its lint + tests, and the test/ scripts (what | `imported` | 1 tool | - | Python |
@@ -930,7 +931,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/fail_before_seed.py` | The build both of scripts/fail_before.py's trees start from: which one to seed them with. Reads files only through the injected `files`. | `imported` | 1 tool | - | Python |
 | `scripts/file_content.py` | A file a command was to write: there, and not empty. | `imported` | 5 tools | file_content_test.py | Python |
 | `scripts/fleet_db_finish.py` | Count the fleet's three old collections in Poland's kinowo and drop them on an exact request (fleet DB migration, step 9) | `scripts/fleet_db_finish.py` | 2 tools | fleet_db_finish_test.py | Python |
-| `scripts/gate_run.py` | THE GATE RUN AS A WRAPPER (scripts/gov-run, scripts/jvm-gate, scripts/gov-parallel; scripts/lib/governor holds the gate itself): the composition root's one gate | `imported` | wf main; 8 tools | - | Python |
+| `scripts/gate_run.py` | THE GATE RUN AS A WRAPPER (scripts/gov-run, scripts/jvm-gate, scripts/gov-parallel; scripts/lib/governor holds the gate itself): the composition root's one gate | `imported` | wf main; 9 tools | - | Python |
 | `scripts/hooks-path.sh` | What an absolute core.hooksPath names, for the two tools that mend one: scripts/install-hooks.sh and the pre-push hook | `bash scripts/hooks-path.sh` | hook pre-push; agentctl; 3 tools | - | KEEP |
 | `scripts/hotspots` | The hotspot report (CLAUDE.md, "Code quality ratchets"; a report, never a gate) | `scripts/hotspots` | wf quality-hotspots; skill test-layers; 2 tools | hotspots_test.py | KEEP |
 | `scripts/ios-compile-check.sh` | Compile the iOS code the ways CI does and a Mac's `swift test` does not: app target, Mac and Linux packages (mobile-tools' compile-check) | `scripts/ios-compile-check.sh` | hook pre-push; 1 tool | - | KEEP |
@@ -963,7 +964,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/mobile/store_edge.py` | The store-screenshot drivers' EDGE (scripts/lib/mobile/store_screenshots_common.py takes it injected): the disk, the | `imported` | by hand | - | Python |
 | `scripts/lib/mobile/store_images/capture_machine.py` | What the store image picker does to this Mac: runs programs, keeps the files, the clock and the capture's lock, and | `imported` | by hand | - | Python |
 | `scripts/lib/mobile/store_images/page_server.py` | The store-image picker's PAGE SERVER (scripts/store_images.py): localhost only, one page, the boards as JSON, the | `imported` | by hand | - | Python |
-| `scripts/lib/mobile/store_images/runs.py` | The store-image picker's RUNS and PICKS (scripts/store_images.py): what a capture run left on disk, read as the | `imported` | wf android, ci, code-reports +39; hook lint-registry-missing, pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 479 tools | - | Python |
+| `scripts/lib/mobile/store_images/runs.py` | The store-image picker's RUNS and PICKS (scripts/store_images.py): what a capture run left on disk, read as the | `imported` | wf android, ci, code-reports +39; hook lint-registry-missing, pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 480 tools | - | Python |
 | `scripts/lib/mobile/store_images/schedule.py` | The store-image picker's SCHEDULE (scripts/store_images.py): a launchd agent of this Mac, because shooting needs its | `imported` | wf alert-backtest, code-reports, convergence-daily +25; hook pre-push; 13 tools | - | Python |
 | `scripts/lib/mobile/store_screenshots_common.py` | The store-screenshot drivers' SHARED ENGINE -- android/scripts/store_screenshots.py and ios/scripts/ | `imported` | 1 tool | store_screenshots_common_test.py | Python |
 | `scripts/lib/mobile/store_screenshots_fixture.py` | The store-screenshot drivers' TEST FIXTURE (android/scripts/store_screenshots_test.py, ios/scripts/ | `imported` | by hand | - | Python |
@@ -1016,7 +1017,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/seams/tool_state.py` | STATE AND KEY-VALUE STORAGE, INJECTED (scripts/lib; CLAUDE.md, "Design rules": storage is an injected effect since | `imported` | skill CLAUDE.md, writing-fakes-movies; 1 tool | tool_state_test.py | Python |
 | `scripts/lib/seams/wait_notice.py` | A WAIT THAT SPEAKS: while a blocking call (a governor ticket, a lock) runs, a line every N seconds says what it waits | `imported` | wf main | - | Python |
 | `scripts/lib/tool_catalogue_inputs.py` | WHAT THE TOOL CATALOGUE (docs/tools.md, scripts/tool_catalogue.py) READS: one definition of a tool, a test and a | `imported` | hook pre-push; 2 tools | - | Python |
-| `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md, writing-fakes-movies; 93 tools | tool_git_test.py | Python |
+| `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md, writing-fakes-movies; 94 tools | tool_git_test.py | Python |
 | `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 188 tools | tool_process_test.py | Python |
 | `scripts/lib/vcs/gh_download.py` | A GITHUB DOWNLOAD, BOUNDED AND RETRIED, absent told from failed (scripts/lib; tool-conventions.sh's gh_download, | `imported` | wf ci, main; 14 tools | gh_download_test.py | Python |
 | `scripts/lib/vcs/temp_trees.py` | TEMPORARY WORKTREES a killed tool leaves behind, and the sweep that removes them at the next start (the pre-push hook's | `imported` | 2 tools | temp_trees_test.py | Python |
