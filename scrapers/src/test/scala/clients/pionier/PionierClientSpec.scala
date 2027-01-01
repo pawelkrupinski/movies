@@ -1,7 +1,7 @@
 package clients.pionier
 
 import org.scalatest.OptionValues
-import clients.tools.FakeHttpFetch
+import clients.tools.{FakeHttpFetch, PatchedHttpFetch}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import models.KinoPionier
@@ -92,6 +92,7 @@ class PionierClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     detail.countries   shouldBe Seq("Włochy", "Francja")
     detail.director    shouldBe Seq("Federico Fellini")
     detail.runtimeMinutes shouldBe Some(110) // "110’" (prime, not "min")
+    detail.originalTitle  shouldBe Some("Le notti di Cabiria")
   }
 
   it should "return None when the detail-page fetch fails (no fixture)" in {
@@ -100,6 +101,34 @@ class PionierClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   it should "group its film details under its own name" in {
     new PionierClient(http, KinoPionier).detailGroup shouldBe "kino-pionier"
+  }
+
+  // ── The repertoire page with one doctored box ──────────────────────────────
+
+  private def withPage(edit: String => String): PionierClient =
+    new PionierClient(new PatchedHttpFetch(http)({ case PionierClient.PageUrl => edit(http.get(PionierClient.PageUrl)) }), KinoPionier)
+
+  private val FirstTicket = """<a href="[^"]*" class="bilet"""".r
+
+  private def firstSlot(client: PionierClient) =
+    client.fetch().find(_.movie.title == "OSTATNIA SESJA W PARYŻU").value.showtimes.find(_.dateTime == LocalDateTime.of(2026, 6, 7, 13, 0)).value
+
+  it should "read a child of the list only when it is an event box" in {
+    val notABox = withPage(_.replaceFirst("""class="event_box"""", """class="event_box_retired""""))
+    notABox.fetch().flatMap(_.showtimes) should have size 103
+  }
+
+  it should "give a screening no booking when its ticket link points nowhere" in {
+    firstSlot(withPage(FirstTicket.replaceFirstIn(_, """<a href="#" class="bilet""""))).bookingUrl shouldBe None
+    firstSlot(withPage(FirstTicket.replaceFirstIn(_, """<a href="" class="bilet""""))).bookingUrl shouldBe None
+  }
+
+  it should "read the labels of a page whose lines are paragraphs with no line break between them" in {
+    val url    = "https://pionier1907.pl/event/two-paragraphs"
+    val page   = """<html><body><div class="col-lg-9"><h1>T</h1><p>Reżyseria: Jan Kowalski</p><p>Rok: 2020</p></div></body></html>"""
+    val detail = new PionierClient(new PatchedHttpFetch(http)({ case `url` => page }), KinoPionier).fetchFilmDetail(url).value
+    detail.director    shouldBe Seq("Jan Kowalski")
+    detail.releaseYear shouldBe Some(2020)
   }
 
   "PionierClient.labelledValuesOf" should "read each known label's value off its line, keyed by the lower-cased label" in {
@@ -131,5 +160,6 @@ class PionierClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     PionierClient.parseRuntime("2h") shouldBe Some(120)
     PionierClient.parseRuntime("1h 22min") shouldBe Some(82)
     PionierClient.parseRuntime("1 h 22 min") shouldBe Some(82)
+    PionierClient.parseRuntime("12h") shouldBe None
   }
 }

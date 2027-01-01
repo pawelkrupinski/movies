@@ -21,6 +21,10 @@ class AmondoDetailEdgesSpec extends AnyFlatSpec with Matchers with OptionValues 
        |<ul class="movie-info"><li>Produkcja: Polska, Francja 2025</li><li>Czas trwania: 120 min</li><li>Reżyseria: Jan Kowalski, Ewa Nowak</li></ul>
        |<span class="certificate">12+</span></body></html>""".stripMargin
 
+  /** The page with a second paragraph after the header's first, under the same heading. */
+  private def twoParagraphPage(first: Seq[String], second: Seq[String], plot: Seq[String]): String =
+    page(first, plot).replace("</p></div>", s"</p><p>${second.mkString(" ")}</p></div>")
+
   private val ten    = words('a' to 'j')
   private val twenty = words('a' to 't')
 
@@ -65,5 +69,18 @@ class AmondoDetailEdgesSpec extends AnyFlatSpec with Matchers with OptionValues 
     AmondoClient.parseDetail(page(twenty, twenty).replace(twenty.mkString(" ") + "</div>", plotOnly + "</div>")).synopsis shouldBe None
     val plot21 = "x" * 21
     AmondoClient.parseDetail(page(twenty, twenty).replace(twenty.mkString(" ") + "</div>", plot21 + "</div>")).synopsis shouldBe Some(plot21)
+  }
+
+  it should "count the words of every header paragraph, each paragraph's own, none fused with a neighbour's" in {
+    val other = words('k' to 't')
+    // 5 + 5 header words, none shared with the plot's ten: the header is ten words, so the details are judged foreign
+    AmondoClient.parseDetail(twoParagraphPage(words('a' to 'e'), words('f' to 'j'), other)) shouldBe FilmDetail()
+    // 5 + 4: nine words, not judged (a separator word of the joiner would make ten)
+    AmondoClient.parseDetail(twoParagraphPage(words('a' to 'e'), words('f' to 'i'), other)).runtimeMinutes shouldBe Some(120)
+  }
+
+  it should "give the synopsis as the plot, a space, then the sibling paragraph" in {
+    AmondoClient.parseDetail(page(twenty, twenty, "<p>Kolejny akapit opisu.</p>")).synopsis shouldBe
+      Some(twenty.mkString(" ") + " Kolejny akapit opisu.")
   }
 }
