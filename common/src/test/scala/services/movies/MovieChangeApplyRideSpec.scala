@@ -1,15 +1,14 @@
 package services.movies
 
-import java.time.Instant
 import java.util.concurrent.{CyclicBarrier, Executors, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
 
 import scala.concurrent.duration.DurationInt
 
-import models.{FilmId, MovieRecord, StoredMovieRecord}
+import models.FilmId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.{ChangeStreamLiveness, ManualScheduler, MutableClock, ReadOutcome, SpecClock, SpecTimeouts}
+import tools.{ChangeStreamLiveness, SpecClock, SpecTimeouts}
 
 /**
  * A film's pending re-read is created and ridden inside `ConcurrentHashMap.compute`, which may hold a bin lock: the
@@ -19,31 +18,8 @@ import tools.{ChangeStreamLiveness, ManualScheduler, MutableClock, ReadOutcome, 
  */
 class MovieChangeApplyRideSpec extends AnyFlatSpec with Matchers {
 
-  private final class Rig {
-    val livenessClock = new MutableClock(Instant.EPOCH)
-    val liveness      = ChangeStreamLiveness.opened(livenessClock)
-    val clock         = new MutableClock(Instant.EPOCH)
-    val scheduler     = new ManualScheduler(clock)
-    val apply = new MovieChangeApply(
-      fanout              = new ChangeStreamFanout[MovieChangeApply.Delivery, MovieChangeApply.VenueDelivery]("ride-spec"),
-      reread              = id => ReadOutcome.Answered(StoredMovieRecord(id.value, None, MovieRecord(), id = id)),
-      fence               = new FilmWriteFence(),
-      liveness            = liveness,
-      changeStreamMetrics = ChangeStreamMetrics.noop,
-      changeDemandWindow  = ChangeStreamDemand.DefaultWindow,
-      clock               = clock,
-      rereadRetryMillis   = 20L,
-      debounce            = Some(MovieChangeStream.Debounce(quiet = 30.seconds, cap = 2.minutes)),
-      readVenues          = None,
-      debounceScheduler   = () => scheduler,
-      retryScheduler      = () => new ManualScheduler(clock))
-    val demand = new ChangeStreamDemand(ChangeStreamDemand.DefaultWindow)
-    def request(film: String, ack: () => Unit): Boolean =
-      apply.request(FilmId(film), MovieChangeApply.Delivered(ChangeStreamLiveness.Movies, demand, ack), debounced = true, now = clock.instant().toEpochMilli)
-  }
-
   "request" should "open the liveness record from the instant it read, never reading a clock inside the map's compute" in {
-    val rig = new Rig
+    val rig = new MovieChangeApplyRig
     val before = rig.livenessClock.readCount
     rig.request("f", () => ()) shouldBe true
     rig.livenessClock.readCount shouldBe before
@@ -52,7 +28,7 @@ class MovieChangeApplyRideSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "schedule the event by its arrival, the cursor's one clock read, never reading the clock again" in {
-    val rig     = new Rig
+    val rig     = new MovieChangeApplyRig
     val arrived = rig.liveness.delivered(ChangeStreamLiveness.Movies)
     val before  = rig.clock.readCount
     rig.apply.request(FilmId("f"), MovieChangeApply.Delivered(ChangeStreamLiveness.Movies, rig.demand, () => ()), debounced = true, now = arrived.toEpochMilli) shouldBe true
@@ -62,7 +38,7 @@ class MovieChangeApplyRideSpec extends AnyFlatSpec with Matchers {
   }
 
   "two events racing to open one film, then the close drain" should "open one re-read, run both acks, and leave nothing open" in {
-    val rig     = new Rig
+    val rig     = new MovieChangeApplyRig
     val acks    = new AtomicInteger(0)
     val barrier = new CyclicBarrier(2)
     val pool    = Executors.newFixedThreadPool(2)
