@@ -162,4 +162,44 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
     ExpositionSamples.value(text, JvmVitalsSampler.RssName) shouldBe Some(0.0)
     ExpositionSamples.value(text, JvmVitalsSampler.GapName) shouldBe Some(0.0)
   }
+
+  it should "keep sampling on its ticks after a reading failed, publishing the reading that still worked" in {
+    val clock     = new tools.MutableClock(java.time.Instant.EPOCH)
+    val scheduler = new tools.ManualScheduler(clock)
+    val registry  = new PrometheusRegistry()
+    val reads     = new java.util.concurrent.atomic.AtomicInteger
+    val sampler   = new JvmVitalsSampler(registry,
+      readNmtSummary = () => { reads.incrementAndGet(); throw new IllegalStateException("diagnostic command unavailable") },
+      readProcessStatus = () => procStatus, scheduler = scheduler)
+
+    sampler.start()
+    scheduler.advance(java.time.Duration.ofMinutes(1))
+
+    reads.get shouldBe 2
+    thePoint {
+      ExpositionSamples.value(PrometheusExposition.render(registry), JvmVitalsSampler.RssName) shouldBe Some(812345.0 * 1024)
+    }
+  }
+
+  it should "stop sampling once stopped" in {
+    val clock     = new tools.MutableClock(java.time.Instant.EPOCH)
+    val scheduler = new tools.ManualScheduler(clock)
+    val reads     = new java.util.concurrent.atomic.AtomicInteger
+    val sampler   = new JvmVitalsSampler(new PrometheusRegistry(), readNmtSummary = () => { reads.incrementAndGet(); "" },
+      readProcessStatus = () => "", scheduler = scheduler)
+    sampler.start()
+
+    sampler.stop()
+
+    thePoint {
+      scheduler.isShutdown shouldBe true
+    }
+  }
+
+  "the process readers" should "answer the process's own status (empty off Linux) and the JVM's native-memory summary, or its 'not enabled' line" in {
+    val status = JvmVitalsSampler.readProcessSelfStatus()
+
+    (status.isEmpty || status.contains("VmRSS")) shouldBe true
+    JvmVitalsSampler.readNmtSummaryViaMBean().toLowerCase(java.util.Locale.ROOT) should include ("native memory tracking")
+  }
 }
