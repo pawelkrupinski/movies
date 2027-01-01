@@ -27,9 +27,9 @@ import tools.JsonLdNodes
  */
 object FlicksFilmPage extends SlimmedPage {
 
-  /** The page at `/movie/<slug>/` read as a [[FilmDetail]]; that path is its base address (nothing here resolves a link against it). */
+  /** The page of the film `slug` read as a [[FilmDetail]]; the slug is the page's base address (nothing here resolves a link against it). */
   def parse(html: String, slug: String, today: LocalDate): FilmDetail =
-    parseDocument(Parser.htmlParser().parseInput(slimmedReader(html), s"/movie/$slug/"), slug, today)
+    parseDocument(Parser.htmlParser().parseInput(slimmedReader(html), slug), slug, today)
 
   /** What [[parse]] reads off a parsed page — the whole page or its [[slimmed]] parts alike. */
   private[common] def parseDocument(document: Document, slug: String, today: LocalDate): FilmDetail = {
