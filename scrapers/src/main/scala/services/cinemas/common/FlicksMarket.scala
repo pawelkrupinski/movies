@@ -37,7 +37,7 @@ sealed abstract class FlicksMarket(
 ) {
   /** The hostname this market is served from — the key the pace gate and the
    *  429 back-off bucket by, and the value a `HostPolicy` row must name. */
-  def host: String = baseUrl.stripPrefix("https://").stripPrefix("http://")
+  def host: String = baseUrl.stripPrefix("https://")
 }
 
 object FlicksMarket {
