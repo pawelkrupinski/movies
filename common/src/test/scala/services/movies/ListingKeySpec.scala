@@ -46,11 +46,6 @@ class ListingKeySpec extends AnyFlatSpec with Matchers {
     rows.filter(ListingKey.isVenueRow) shouldBe rows.take(2)
   }
 
-  private def legacy(k: ListingKey) = k match {
-    case ListingKey.Native(v, id, raw)          => (v, 0, id, raw, "", "")
-    case ListingKey.Published(v, raw, year, ds) => (v, 1, "", raw, year.fold("")(_.toString), ds.mkString("\u0000"))
-  }
-
   // The order every projection and resolve sorts listings by, as the tuple it used to build per comparison gave it.
   "the listing order" should "be the (venue, kind, page, raw, year as text, directors joined by NUL) order" in {
     val venues = Seq("Helios", "Kino Muza")
@@ -67,7 +62,7 @@ class ListingKeySpec extends AnyFlatSpec with Matchers {
     val rnd = new scala.util.Random(7)
     (1 to 20).foreach { _ =>
       val shuffled = rnd.shuffle(keys)
-      shuffled.sorted shouldBe shuffled.sortBy(legacy)
+      shuffled.sorted shouldBe shuffled.sortBy(ListingKeyPropertySpec.asTuple)
     }
   }
 
@@ -77,7 +72,7 @@ class ListingKeySpec extends AnyFlatSpec with Matchers {
     // 5655 kB, by how many escape analysis had removed, and a bound of a tenth of the tuple's passed or failed with it.
     val many    = (1 to 20000).map(i => ListingKey.Published("Helios", s"Film ${i % 500}", Some(2000 + i % 30), Seq("A", s"B$i")))
     def allocated(sort: => Any): Long = { sort; tools.ThreadAllocation.of(sort)._2 }
-    val byTuple = allocated(many.sortBy(legacy))
+    val byTuple = allocated(many.sortBy(ListingKeyPropertySpec.asTuple))
     val byKey   = allocated(many.sorted)
     info(s"sorting ${many.size} keys allocated ${byKey / 1000} kB, by the tuple ${byTuple / 1000} kB")
     byKey should be < byTuple / 100

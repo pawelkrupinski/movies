@@ -132,15 +132,24 @@ object ListingKey {
         if byYear != 0 then byYear else directors(a.directors, b.directors)
       }
     }
-    // As the years' text compares: none first; two of as many digits as their numbers do.
+    // As the years' text compares, none being the empty text.
     private def years(a: Option[Int], b: Option[Int]): Int = a match {
       case Some(x) => b match { case Some(y) => yearTexts(x, y); case None => 1 }
-      case None    => if b.isEmpty then 0 else -1
+      case None    => java.lang.Boolean.compare(false, b.isDefined)
     }
-    private def yearTexts(x: Int, y: Int): Int =
-      if asManyDigits(x, y) then Integer.compare(x, y) else x.toString.compareTo(y.toString)
-    private def asManyDigits(x: Int, y: Int): Boolean = x >= 0 && y >= 0 && digits(x) == digits(y)
-    private def digits(n: Int): Int = if n < 10 then 1 else 1 + digits(n / 10)
+    // As `x.toString.compareTo(y.toString)` orders them, without the strings: a sign sorts before any digit, and digits
+    // compare from the left, so the numbers compare once both are widened to the same number of digits; where that ties,
+    // one is a prefix of the other and the smaller (shorter) is first.
+    private def yearTexts(x: Int, y: Int): Int = {
+      val bySign = java.lang.Boolean.compare(y < 0, x < 0)
+      if bySign != 0 then bySign else digitTexts(math.abs(x.toLong), math.abs(y.toLong))
+    }
+    private def digitTexts(a: Long, b: Long): Int = {
+      val byDigits = java.lang.Long.compare(leftAligned(a), leftAligned(b))
+      if byDigits != 0 then byDigits else java.lang.Long.compare(a, b)
+    }
+    /** `n` followed by zeros to ten digits, as many as an `Int` can have. */
+    private def leftAligned(n: Long): Long = n * math.pow(10, 9 - math.log10(math.max(n, 1L).toDouble).toInt).toLong
     // As the directors joined by NUL compare: name by name, a list that runs out first ordering first.
     @tailrec private def directors(a: Seq[String], b: Seq[String], at: Int = 0): Int = {
       val (moreA, moreB) = (a.lengthCompare(at) > 0, b.lengthCompare(at) > 0)
