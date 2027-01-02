@@ -6,7 +6,7 @@ import XCTest
 /// That is now the slug path `/<city>/movie/<slug>`; the legacy `?title=` builder
 /// stays for films the server sent no slug for, and must keep its exact
 /// encoding (spaces as `%20`, never the form `+`).
-private let PolishOrigin = "https://kinowo.net"
+private let PolishOrigin = URL(literal: "https://kinowo.net")
 
 final class FilmShareLinkTests: XCTestCase {
 
@@ -16,13 +16,13 @@ final class FilmShareLinkTests: XCTestCase {
     /// that city lives on `showtimes.cc/es`.
     func testUsesTheBrowsingCountrysOrigin() {
         XCTAssertEqual(
-            FilmShareLink.url(origin: "https://showtimes.cc/es",
+            FilmShareLink.url(origin: URL(literal: "https://showtimes.cc/es"),
                               for: film(title: "La Patrulla Canina", slug: "la-patrulla-canina"),
                               citySlug: "barcelona").absoluteString,
             "https://showtimes.cc/es/barcelona/movie/la-patrulla-canina"
         )
         XCTAssertEqual(
-            FilmShareLink.url(origin: "https://showtimes.cc/uk",
+            FilmShareLink.url(origin: URL(literal: "https://showtimes.cc/uk"),
                               for: film(title: "Dune: Part Two", slug: "dune-part-two"),
                               citySlug: "london").absoluteString,
             "https://showtimes.cc/uk/london/movie/dune-part-two"
@@ -31,7 +31,7 @@ final class FilmShareLinkTests: XCTestCase {
 
     func testQueryFallbackIsCountryScopedToo() {
         XCTAssertEqual(
-            FilmShareLink.url(origin: "https://showtimes.cc/de",
+            FilmShareLink.url(origin: URL(literal: "https://showtimes.cc/de"),
                               for: film(title: "Oppenheimer", slug: nil),
                               citySlug: "berlin").absoluteString,
             "https://showtimes.cc/de/berlin/movie?title=Oppenheimer"
@@ -40,7 +40,7 @@ final class FilmShareLinkTests: XCTestCase {
 
     /// No caller may reintroduce the constant.
     func testNeverEmitsThePolishHostForAnotherCountry() {
-        let url = FilmShareLink.url(origin: "https://showtimes.cc/us",
+        let url = FilmShareLink.url(origin: URL(literal: "https://showtimes.cc/us"),
                                     for: film(title: "Wicked", slug: "wicked"),
                                     citySlug: "san-francisco").absoluteString
         XCTAssertFalse(url.contains("kinowo.net"))

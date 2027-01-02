@@ -100,7 +100,7 @@ final class HttpHiddenFilmsClient: HiddenFilmsClient {
 
     private func write(method: String, country: String, title: String) async throws -> HiddenFilmsResult {
         let encodedTitle = title.addingPercentEncoding(withAllowedCharacters: Self.titleAllowed) ?? title
-        var request = URLRequest(url: Self.url(country: country, encodedTitleSegment: encodedTitle))
+        var request = URLRequest(url: try Self.url(country: country, encodedTitleSegment: encodedTitle))
         request.httpMethod = method
         return try await send(request)
     }
@@ -166,19 +166,22 @@ final class HttpHiddenFilmsClient: HiddenFilmsClient {
         return set
     }()
 
-    static func url(country: String, encodedTitleSegment: String? = nil) -> URL {
-        let base = kinowoBaseURL
+    static func url(country: String) -> URL {
+        kinowoBaseURL
             .appendingPathComponent("api")
             .appendingPathComponent("me")
             .appendingPathComponent(country)
             .appendingPathComponent("hidden-films")
-        guard let encodedTitleSegment else { return base }
+    }
+
+    static func url(country: String, encodedTitleSegment: String) throws -> URL {
         // NOT `appendingPathComponent(title)`: that method applies its OWN
         // percent-encoding (double-encoding an already-escaped `%`) and, worse,
         // treats an embedded `/` as a path separator rather than data to encode
         // — splitting one title into two segments instead of one. The segment
         // handed in here is ALREADY fully percent-encoded (see `titleAllowed`),
         // so it's appended as a literal string instead.
-        return URL(string: base.absoluteString + "/" + encodedTitleSegment)!
+        guard let titled = URL(string: url(country: country).absoluteString + "/" + encodedTitleSegment) else { throw URLError(.badURL) }
+        return titled
     }
 }

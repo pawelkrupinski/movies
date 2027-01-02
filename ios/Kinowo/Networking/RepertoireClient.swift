@@ -263,7 +263,7 @@ extension RepertoireStore {
     /// screen that re-downloads instead of reading the cache shows "Brak
     /// plakatu". `KINOWO_UITEST_SEED_POSTER=1` primes the cache for it (see
     /// `seedUITestPoster`) and hands it to the fixture films.
-    static let uiTestSeededPosterURL = URL(string: "https://poster.invalid/fixture-poster.png")!
+    static let uiTestSeededPosterURL = URL(literal: "https://poster.invalid/fixture-poster.png")
 
     /// Off by default: giving every fixture card a poster changes the grid's
     /// layout, which the spacing/inset suites measure. Only the poster-cache

@@ -298,13 +298,13 @@ enum FilmShareLink {
     /// The canonical link for a film, given the slug `/api/repertoire` served
     /// for it. Both segments are already URL-safe (lowercase ASCII + hyphens),
     /// so nothing needs encoding.
-    static func url(origin: String, forSlug slug: String, citySlug: String) -> URL {
-        URL(string: "\(origin)/\(citySlug)/movie/\(slug)")!
+    static func url(origin: URL, forSlug slug: String, citySlug: String) -> URL {
+        origin.appendingPathComponent(citySlug).appendingPathComponent("movie").appendingPathComponent(slug)
     }
 
     /// The film's link, preferring its canonical slug address and falling back
     /// to the legacy query form for a film the server didn't send a slug for.
-    static func url(origin: String, for film: Film, citySlug: String) -> URL {
+    static func url(origin: URL, for film: Film, citySlug: String) -> URL {
         if let slug = film.slug, !slug.isEmpty {
             return url(origin: origin, forSlug: slug, citySlug: citySlug)
         }
@@ -315,11 +315,11 @@ enum FilmShareLink {
     /// the slug of the city the sharer is browsing — a city-less
     /// `/movie?title=…` has no server route and 404s. `citySlug` is already
     /// URL-safe, so only the title needs encoding.
-    static func url(origin: String, forTitle title: String, citySlug: String) -> URL {
+    static func url(origin: URL, forTitle title: String, citySlug: String) -> URL {
         let encoded = title.addingPercentEncoding(withAllowedCharacters: titleAllowed) ?? title
-        // Safe to force-unwrap: `encoded` and `citySlug` contain only URL-safe
-        // characters and the surrounding string is a fixed, valid absolute URL.
-        return URL(string: "\(origin)/\(citySlug)/movie?title=\(encoded)")!
+        // `encoded` and `citySlug` contain only URL-safe characters, so this parses; were it not to, the
+        // deployment's own page is what is shared.
+        return URL(string: "\(origin.absoluteString)/\(citySlug)/movie?title=\(encoded)") ?? origin
     }
 }
 

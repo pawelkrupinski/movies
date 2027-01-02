@@ -151,7 +151,7 @@ enum ShowtimePillMetrics {
     static func textWidth(_ s: String, size: CGFloat, weight: CGFloat) -> CGFloat {
         guard !s.isEmpty else { return 0 }
         let attributes: [CFString: Any] = [kCTFontAttributeName: systemFont(size: size, weight: weight)]
-        let attributed = CFAttributedStringCreate(nil, s as CFString, attributes as CFDictionary)!
+        guard let attributed = CFAttributedStringCreate(nil, s as CFString, attributes as CFDictionary) else { return 0 }
         let line = CTLineCreateWithAttributedString(attributed)
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }

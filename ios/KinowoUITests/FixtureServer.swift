@@ -11,7 +11,7 @@ import os
 /// treats an unreachable optional endpoint (the catalog and client-support checks keep what they
 /// have). One request per connection (`Connection: close`), so there is no keep-alive state.
 /// A `.png` path is served as `image/png` (a poster), anything else as JSON.
-final class FixtureServer: @unchecked Sendable {
+final class FixtureServer: Sendable {
     let baseURL: URL
     /// The paths the app asked for, in order -- so a test can tell "the app never fetched" from
     /// "the app fetched and did not show it".

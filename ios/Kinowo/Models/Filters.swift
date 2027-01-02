@@ -309,8 +309,8 @@ extension Sequence where Element == Film {
                 perCinema[cinema, default: []].append(narrowed)
             }
         }
-        return perCinema.keys.sorted { CinemaSection.pillName(for: $0) < CinemaSection.pillName(for: $1) }.map { name in
-            CinemaSection(cinema: name, films: perCinema[name]!)
+        return perCinema.sorted { CinemaSection.pillName(for: $0.key) < CinemaSection.pillName(for: $1.key) }.map {
+            CinemaSection(cinema: $0.key, films: $0.value)
         }
     }
 }

@@ -35,7 +35,7 @@ struct FilmCardView: View {
     @ViewBuilder
     private var shareMenu: some View {
         if let citySlug = prefs.selectedCity {
-            let url = FilmShareLink.url(origin: prefs.selectedCountry.baseURL.absoluteString, for: film, citySlug: citySlug)
+            let url = FilmShareLink.url(origin: prefs.selectedCountry.baseURL, for: film, citySlug: citySlug)
             ShareLink(item: url, subject: Text(film.title)) {
                 Label("filmcard.share", systemImage: "square.and.arrow.up")
             }
@@ -101,7 +101,7 @@ struct MetaPillsView: View {
     var ageRating: String? = nil
 
     var body: some View {
-        let runtime = (runtimeMinutes ?? 0) > 0 ? Film.runtimeText(minutes: runtimeMinutes!) : nil
+        let runtime = runtimeMinutes.flatMap { $0 > 0 ? Film.runtimeText(minutes: $0) : nil }
         let year = releaseYear.map(String.init)
         let certificate = ageRating
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }

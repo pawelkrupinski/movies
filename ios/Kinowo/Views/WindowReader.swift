@@ -12,7 +12,7 @@ class WindowReaderView<Value>: UIView {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("made in code only") }
+    required init?(coder: NSCoder) { nil }  // made in code only
 }
 
 /// Puts a `WindowReaderView` behind a SwiftUI view.

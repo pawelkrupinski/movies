@@ -1,6 +1,5 @@
 import Foundation
 import CryptoKit
-import Security
 
 /// The PKCE-style secret behind a web sign-in (RFC 7636, S256 only).
 ///
@@ -15,10 +14,9 @@ enum PkceVerifier {
 
     /// 32 bytes from the system CSPRNG, base64url: 43 characters of `[A-Za-z0-9_-]`.
     static func newVerifier() -> String {
-        var bytes = [UInt8](repeating: 0, count: 32)
-        let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
-        precondition(status == errSecSuccess, "SecRandomCopyBytes failed: \(status)")
-        return base64URL(Data(bytes))
+        // The system generator is the platform's CSPRNG and cannot fail.
+        var generator = SystemRandomNumberGenerator()
+        return base64URL(Data((0..<32).map { _ in UInt8.random(in: .min ... .max, using: &generator) }))
     }
 
     /// base64url(SHA-256(verifier)), unpadded — what the server compares.

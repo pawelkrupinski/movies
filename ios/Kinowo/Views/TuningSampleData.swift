@@ -87,7 +87,7 @@ enum TuningSampleData {
                 + "stopniowo odsłaniając, jak jeden wybór potrafi zaważyć na życiu "
                 + "wszystkich bohaterów. Tekst celowo długi, by dało się dostroić "
                 + "rozmiar i odstępy opisu na ekranie szczegółów.",
-            trailerURLs: [URL(string: "https://www.youtube.com/embed/aqz-KE-bpKQ")!]
+            trailerURLs: [URL(literal: "https://www.youtube.com/embed/aqz-KE-bpKQ")]
         )
     ]
 

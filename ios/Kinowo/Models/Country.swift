@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(KinowoCore)
+@testable import KinowoCore
+#endif
 
 /// The app's historical default zone, and the fallback for a country whose
 /// catalog entry carries no `timezone` (an older bundled seed, or a future
@@ -90,7 +93,7 @@ struct Country: Codable, Hashable {
         Country(
             code: "pl",
             displayName: "Polska",
-            baseURL: URL(string: "https://kinowo.net")!,
+            baseURL: URL(literal: "https://kinowo.net"),
             languageCode: "pl",
             timeZone: TimeZone(identifier: "Europe/Warsaw") ?? warsawZone,
             versionTokens: .poland
@@ -98,7 +101,7 @@ struct Country: Codable, Hashable {
         Country(
             code: "uk",
             displayName: "United Kingdom",
-            baseURL: URL(string: "https://showtimes.cc/uk")!,
+            baseURL: URL(literal: "https://showtimes.cc/uk"),
             languageCode: "en",
             timeZone: TimeZone(identifier: "Europe/London") ?? warsawZone,
             versionTokens: VersionTokens(subtitled: "SUB", dubbed: "DUB")
@@ -106,7 +109,7 @@ struct Country: Codable, Hashable {
         Country(
             code: "de",
             displayName: "Deutschland",
-            baseURL: URL(string: "https://showtimes.cc/de")!,
+            baseURL: URL(literal: "https://showtimes.cc/de"),
             languageCode: "de",
             timeZone: TimeZone(identifier: "Europe/Berlin") ?? warsawZone,
             versionTokens: VersionTokens(subtitled: "OmU", dubbed: "DF")
@@ -114,7 +117,7 @@ struct Country: Codable, Hashable {
         Country(
             code: "us",
             displayName: "United States",
-            baseURL: URL(string: "https://showtimes.cc/us")!,
+            baseURL: URL(literal: "https://showtimes.cc/us"),
             languageCode: "en",
             // The US spans six zones, so no single one is "the country's". This
             // nominal Eastern value only matters in the window before the
@@ -126,7 +129,7 @@ struct Country: Codable, Hashable {
         Country(
             code: "es",
             displayName: "España",
-            baseURL: URL(string: "https://showtimes.cc/es")!,
+            baseURL: URL(literal: "https://showtimes.cc/es"),
             languageCode: "es",
             // Peninsular Spain. The Canary provinces run an hour behind on
             // Atlantic/Canary; like the US entry above this nominal value only
