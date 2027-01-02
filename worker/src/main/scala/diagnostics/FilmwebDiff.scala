@@ -2,6 +2,7 @@ package diagnostics
 
 
 
+import scala.util.Using
 import java.io.PrintWriter
 import java.time.{LocalDate, LocalDateTime}
 
@@ -321,8 +322,7 @@ object FilmwebDiff {
   }
 
   private def writeFile(path: String, content: String): Try[Unit] = Try {
-    val pw = new PrintWriter(path)
-    try pw.write(content) finally pw.close()
+    Using.resource(new PrintWriter(path))(_.write(content))
   }
 
   /** The RESOLUTION section: each cinema → its resolved id and how (override /

@@ -1,5 +1,6 @@
 package tools
 
+import scala.util.Using
 import java.io.IOException
 import java.net.{InetSocketAddress, Socket}
 import java.nio.charset.StandardCharsets.ISO_8859_1
@@ -41,8 +42,7 @@ final class ResidentialProxyProbe(
   /** The proxy's status code for a CONNECT through `port`, or None when it could not be read. */
   private[tools] def statusThrough(port: Int): Option[Int] =
     try {
-      val socket = new Socket()
-      try {
+      Using.resource(new Socket()) { socket =>
         socket.connect(new InetSocketAddress(config.host, port), timeout.toMillis.toInt)
         socket.setSoTimeout(timeout.toMillis.toInt)
         val out = socket.getOutputStream
@@ -50,7 +50,7 @@ final class ResidentialProxyProbe(
           .getBytes(ISO_8859_1))
         out.flush()
         ResidentialProxyProbe.statusOf(ResidentialProxyProbe.firstLine(socket.getInputStream))
-      } finally socket.close()
+      }
     } catch {
       case e: IOException =>
         logger.debug(s"residential proxy probe: port $port did not answer: $e")

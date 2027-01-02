@@ -76,15 +76,16 @@ object ParallelDetailFetch extends Logging {
     // The fetch itself runs on a second, uncapped virtual thread so the capped
     // slot can time it out and move on; an overrunning fetch is interrupted and
     // its (daemon) thread abandoned.
-    val fetchThreads = DaemonExecutors.virtualThreadExecutor(s"$label-fetch")
     val t0 = clock.nowMillis()
-    try {
+    // an overrunning fetch was already cancelled: one still running a whole fetch budget later ignored that
+    val fetchOverdueAfter = batch.timeout
+    ExecutorLoan(s"$label-fetch", DaemonExecutors.virtualThreadExecutor(s"$label-fetch"), LoanEnd.FinishSubmitted, fetchOverdueAfter) { fetchThreads =>
       // Every fetch is bounded by `timeout` from its own start, so the batch
       // settles within ceil(n / maxConcurrent) × timeout — no batch deadline needed.
       val result = BoundedParallel.map(label, distinct, maxConcurrent)(key => boundedFetch(key, urlOf(key), batch, fetchThreads)(fetch)).flatten.toMap
       logger.debug(s"$label: fetched ${result.size} of ${distinct.size} detail pages in ${clock.nowMillis() - t0}ms")
       result
-    } finally fetchThreads.shutdown()
+    }
   }
 
   /** One fetch on its own thread, within `timeout` of ITS start (not the batch's); an overrun is cancelled and its

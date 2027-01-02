@@ -1,5 +1,6 @@
 package tools
 
+import scala.util.Using
 import java.io.ByteArrayInputStream
 import java.util.zip.{GZIPInputStream, ZipException}
 
@@ -31,8 +32,7 @@ object Gunzip {
 
   private def layer(bytes: Array[Byte], depth: Int): Array[Byte] =
     try {
-      val gz = new GZIPInputStream(new ByteArrayInputStream(bytes))
-      try gz.readAllBytes() finally gz.close()
+      Using.resource(new GZIPInputStream(new ByteArrayInputStream(bytes)))(_.readAllBytes())
     } catch {
       case NonFatal(failure) =>
         val unreadable = new ZipException(s"gzip layer ${depth + 1} of ${bytes.length} bytes does not decompress")

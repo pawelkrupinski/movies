@@ -1,6 +1,7 @@
 package services.review
 
 
+import scala.util.Using
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Paths}
 
@@ -24,13 +25,12 @@ object ReviewLabelsCli {
   def main(args: Array[String]): Unit = {
     val configuration = settings.ProcessConfiguration.resolve()
     val mirror = configuration.mirrorMongoUri.getOrElse(sys.error("MONGODB_MOVIES_MIRROR_URI is not set: the answers live on the local mirror"))
-    val client = tools.MongoClients.shared(_root_.settings.MongoMirror.clientSettings(mirror))
-    try {
+    Using.resource(tools.MongoClients.shared(_root_.settings.MongoMirror.clientSettings(mirror))) { client =>
       val answers = new ReviewAnswers(new MongoReviewAnswerStore(client.getDatabase(MongoReviewAnswerStore.Database)))
       val sources: Map[models.Country, ReviewSource] = models.Country.all.map(c =>
         c -> (new MongoReviewSource(client.getDatabase(_root_.settings.MongoMirror.databaseFor(c.mongoDb))): ReviewSource)).toMap
       println(run(answers, args.toList, sources, configuration.reviewLabelsFile.map(_.value)))
-    } finally client.close()
+    }
   }
 
   private def noLabelsFile: Nothing = sys.error("no judgements file: set REVIEW_LABELS_FILE (scripts/review-server does) or pass the path")

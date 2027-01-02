@@ -1,5 +1,6 @@
 package tools
 
+import scala.util.Using
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 
@@ -29,7 +30,7 @@ object Digest {
     classes.foreach { cls =>
       digest.update(cls.getName.getBytes(StandardCharsets.UTF_8))
       Option(cls.getResourceAsStream(s"/${cls.getName.replace('.', '/')}.class")).foreach { in =>
-        try digest.update(in.readAllBytes()) finally in.close()
+        Using.resource(in)(open => digest.update(open.readAllBytes()))
       }
     }
     hexFormat.formatHex(digest.digest())

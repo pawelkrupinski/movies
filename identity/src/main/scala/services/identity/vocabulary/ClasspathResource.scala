@@ -1,5 +1,6 @@
 package services.identity.vocabulary
 
+import scala.util.Using
 import java.nio.charset.StandardCharsets
 
 import scala.io.Source
@@ -40,5 +41,5 @@ object ClasspathResource {
     read(path)(f).getOrElse(throw new IllegalStateException(s"$path is not on the classpath: the build generates it (build.sbt)"))
 
   private def read[A](path: String)(f: java.io.InputStream => A): Option[A] =
-    Option(getClass.getClassLoader.getResourceAsStream(path.stripPrefix("/"))).map(in => try f(in) finally in.close())
+    Option(getClass.getClassLoader.getResourceAsStream(path.stripPrefix("/"))).map(Using.resource(_)(f))
 }

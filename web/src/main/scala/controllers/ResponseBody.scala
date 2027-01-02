@@ -1,5 +1,6 @@
 package controllers
 
+import scala.util.Using
 import java.io.{OutputStream, OutputStreamWriter}
 import java.nio.charset.StandardCharsets
 import java.util.zip.GZIPOutputStream
@@ -86,8 +87,7 @@ object ResponseBody {
 
   private def gzip(body: OutputStream => Unit): ByteString = {
     val out = new ChunkedOutput
-    val gz  = new GZIPOutputStream(out, 1 << 16)
-    try body(gz) finally gz.close()
+    Using.resource(new GZIPOutputStream(out, 1 << 16))(body)
     out.result
   }
 

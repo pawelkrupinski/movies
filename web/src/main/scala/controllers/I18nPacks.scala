@@ -1,5 +1,6 @@
 package controllers
 
+import scala.util.Using
 import scala.io.Source
 
 /** The build-time-generated language pack — `messages`/`messages.en`/
@@ -15,9 +16,7 @@ import scala.io.Source
  */
 object I18nPacks {
   lazy val json: String = {
-    val stream = getClass.getResourceAsStream("/i18n-packs.generated.json")
-    try Source.fromInputStream(stream, "UTF-8").mkString
-    finally stream.close()
+    Using.resource(getClass.getResourceAsStream("/i18n-packs.generated.json"))(Source.fromInputStream(_, "UTF-8").mkString)
   }
 
   /** [[json]] for an inline `<script type="application/json">` block: the packs carry

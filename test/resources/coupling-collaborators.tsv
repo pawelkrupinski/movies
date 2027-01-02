@@ -2956,6 +2956,7 @@ tools.EditDistance	data
 tools.EgressProviderException	data
 tools.Env	collaborator
 tools.ExecutionBudget	collaborator
+tools.ExecutorLoan	collaborator
 tools.ExternalService	data
 tools.FailoverAddressResolver	collaborator
 tools.FailoverAddressResolverProvider	collaborator
@@ -3020,6 +3021,7 @@ tools.LatinScript	data
 tools.LegFailures	data
 tools.LibraryEquality	data
 tools.LiteralAddress	collaborator
+tools.LoanEnd	data
 tools.LogFields	collaborator
 tools.LogThrottle	collaborator
 tools.LookupQuery	data

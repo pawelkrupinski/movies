@@ -138,4 +138,21 @@ class BoundedParallelFirstMatchSpec extends AnyFlatSpec with Matchers {
       thrown.getCause shouldBe cut
     }
   }
+
+  // The winner is the caller's the moment it is known: a losing probe that ignores its interrupt holds nobody.
+  it should "answer without waiting for a losing probe that ignores its interrupt" in {
+    val release = new java.util.concurrent.CompletableFuture[Unit]()
+    val loserEnded = new java.util.concurrent.atomic.AtomicBoolean(false)
+    release.completeOnTimeout((), SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+    val winner = BoundedParallel.firstMatch("t", Seq("match", "deaf")) {
+      case "match" => Some("matched")
+      case _       => release.join(); loserEnded.set(true); None
+    }
+    val endedBeforeTheAnswer = loserEnded.get
+    release.complete(())
+    thePoint {
+      winner shouldBe Some("matched")
+      endedBeforeTheAnswer shouldBe false
+    }
+  }
 }

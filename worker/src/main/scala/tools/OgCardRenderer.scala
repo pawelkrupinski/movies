@@ -1,5 +1,6 @@
 package tools
 
+import scala.util.Using
 import java.awt.geom.RoundRectangle2D
 import java.awt.image.BufferedImage
 import java.awt.{Color, Font, FontMetrics, GradientPaint, Graphics2D, RenderingHints}
@@ -116,9 +117,10 @@ object OgCardRenderer {
   private def loadFont(resource: String): Font = {
     val is = Option(getClass.getResourceAsStream(resource))
       .getOrElse(throw new IllegalStateException(s"Bundled font not found on classpath: $resource"))
-    try Font.createFont(Font.TRUETYPE_FONT, is)
-    catch { case e: Exception => throw new IllegalStateException(s"Failed to load bundled font $resource", e) }
-    finally is.close()
+    Using.resource(is) { font =>
+      try Font.createFont(Font.TRUETYPE_FONT, font)
+      catch { case e: Exception => throw new IllegalStateException(s"Failed to load bundled font $resource", e) }
+    }
   }
 
   // Loaded once; `deriveFont` is cheap and thread-safe per call.
@@ -313,29 +315,26 @@ object OgCardRenderer {
   private def toJpeg(img: BufferedImage, quality: Float, fullChroma: Boolean): Array[Byte] = {
     val rgb  = opaque(img)
     val baos = new ByteArrayOutputStream()
-    val writer = ImageIO.getImageWritersByFormatName("jpg").next()
-    val stream = ImageIO.createImageOutputStream(baos)
-    try {
-      writer.setOutput(stream)
-      val params = writer.getDefaultWriteParam
-      params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT)
-      params.setCompressionQuality(quality)
-      val metadata = writer.getDefaultImageMetadata(javax.imageio.ImageTypeSpecifier.createFromRenderedImage(rgb), params)
-      if fullChroma then {
-        // Every component at 1×1 sampling: the encoder's default halves chroma both ways (4:2:0).
-        val tree = metadata.getAsTree("javax_imageio_jpeg_image_1.0")
-        val sof  = element(element(tree).getElementsByTagName("sof").item(0))
-        val specs = sof.getElementsByTagName("componentSpec")
-        for k <- 0 until specs.getLength do {
-          val spec = element(specs.item(k))
-          spec.setAttribute("HsamplingFactor", "1"); spec.setAttribute("VsamplingFactor", "1")
+    Using.resource(ImageIO.createImageOutputStream(baos)) { stream =>
+      Using.resource(ImageIO.getImageWritersByFormatName("jpg").next()) { (writer: javax.imageio.ImageWriter) =>
+        writer.setOutput(stream)
+        val params = writer.getDefaultWriteParam
+        params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT)
+        params.setCompressionQuality(quality)
+        val metadata = writer.getDefaultImageMetadata(javax.imageio.ImageTypeSpecifier.createFromRenderedImage(rgb), params)
+        if fullChroma then {
+          // Every component at 1×1 sampling: the encoder's default halves chroma both ways (4:2:0).
+          val tree = metadata.getAsTree("javax_imageio_jpeg_image_1.0")
+          val sof  = element(element(tree).getElementsByTagName("sof").item(0))
+          val specs = sof.getElementsByTagName("componentSpec")
+          for k <- 0 until specs.getLength do {
+            val spec = element(specs.item(k))
+            spec.setAttribute("HsamplingFactor", "1"); spec.setAttribute("VsamplingFactor", "1")
+          }
+          metadata.setFromTree("javax_imageio_jpeg_image_1.0", tree)
         }
-        metadata.setFromTree("javax_imageio_jpeg_image_1.0", tree)
-      }
-      writer.write(null, new IIOImage(rgb, null, metadata), params)
-    } finally {
-      writer.dispose()
-      stream.close()
+        writer.write(null, new IIOImage(rgb, null, metadata), params)
+      }(using _.dispose())
     }
     baos.toByteArray
   }

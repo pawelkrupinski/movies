@@ -1,6 +1,6 @@
 package tools
 
-import scala.concurrent.duration.Duration
+import scala.concurrent.duration.*
 import scala.concurrent.{Await, Future}
 
 import play.api.Logging
@@ -27,6 +27,11 @@ import play.api.Logging
  */
 object BoundedParallel extends Logging {
 
+  /** An item still running this long after a fan-out gave up on it (its `f` threw, nothing interrupted) is an ERROR. */
+  private val MapOverdueAfter: FiniteDuration = 1.minute
+  /** An interrupted probe still running after a request's whole budget (connect 5 s, read 30 s) ignored its interrupt. */
+  private val ProbeOverdueAfter: FiniteDuration = 35.seconds
+
   /** The one join of every fan-out here: a synchronous caller waits for a future its own pool is running. */
   private def join[A](pending: Future[A]): A = Await.result(pending, Duration.Inf)
 
@@ -37,11 +42,10 @@ object BoundedParallel extends Logging {
     val seq = items.toSeq
     if seq.isEmpty then Seq.empty
     else {
-      val executionContext = DaemonExecutors.boundedEC(label, maxConcurrent)
-      try {
+      ExecutorLoan(label, DaemonExecutors.boundedEC(label, maxConcurrent), LoanEnd.FinishSubmitted, MapOverdueAfter) { executionContext =>
         val futures = seq.map(a => Future(f(a))(using executionContext))
         join(Future.sequence(futures)(using implicitly, executionContext))
-      } finally executionContext.shutdown()
+      }
     }
   }
 
@@ -65,14 +69,13 @@ object BoundedParallel extends Logging {
   /** [[firstMatch]] with at most `maxConcurrent` probes in flight, in rounds of that size. */
   def firstMatch[C, A](label: String, candidates: Seq[C], maxConcurrent: Int)(probe: C => Option[A]): Option[A] =
     if candidates.isEmpty then None
-    else {
-      val executionContext = DaemonExecutors.virtualThreadEC(label)
-      try
+    else
+      // interrupted on the way out: the list of never-started probes is of no use
+      ExecutorLoan(label, DaemonExecutors.virtualThreadEC(label), LoanEnd.Interrupt, ProbeOverdueAfter) { executionContext =>
         candidates.grouped(math.max(1, maxConcurrent)).map { round =>
           round.map(c => Future(probe(c))(using executionContext)).iterator
             .map(join(_))
             .collectFirst { case Some(a) => a }
         }.collectFirst { case Some(a) => a }
-      finally { val _ = executionContext.shutdownNow() } // the list of never-started probes is of no use
-    }
+      }
 }

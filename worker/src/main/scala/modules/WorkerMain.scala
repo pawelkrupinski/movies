@@ -1,5 +1,6 @@
 package modules
 
+import scala.util.Using
 import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
 
@@ -269,8 +270,7 @@ object WorkerMain extends Logging {
   /** Answer `exchange` with `status` and `body`, closing the response. */
   private def respond(exchange: com.sun.net.httpserver.HttpExchange, status: Int, body: Array[Byte]): Unit = {
     exchange.sendResponseHeaders(status, body.length.toLong)
-    val os = exchange.getResponseBody
-    try os.write(body) finally os.close()
+    Using.resource(exchange.getResponseBody)(_.write(body))
   }
 
   /** `/health`: 200 while `liveness` holds, 503 once it doesn't. */

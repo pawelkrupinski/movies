@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import scala.util.Using
 import java.util.concurrent.{ConcurrentHashMap, ExecutorService}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicIntegerArray, AtomicReference}
 
@@ -202,8 +203,7 @@ final class LookupFill(
     val at         = LookupFill.effective(current.get, configured)
     val span       = LookupFill.span(lastRound.getAndSet(Some(now)), now, every)
     // Each ask but the first on a turn of the round's pace; the turns end with the round, however it ends.
-    val budget = chain.budget(at.allowanceOver(span), at.pace)
-    try {
+    Using.resource(chain.budget(at.allowanceOver(span), at.pace)) { budget =>
       // Live within the budget, every answer normalized into the model's TMDB store — where the model's
       // gaps are, by definition, not yet.
       val asker = chain.over(budget)
@@ -222,7 +222,7 @@ final class LookupFill(
       logger.info(s"identity lookup fill: asked ${r.asked} (${r.answered} answered, ${r.failed} failed), deferred ${r.deferred} " +
         s"at ${at.perMinute}/min${if r.backedOff then s" — backed off ${budget.overloadedHosts.toSeq.sorted.mkString(", ")}" else ""}")
       r
-    } finally budget.close()
+    }
   }
 
   /** One round, on the calling thread, at the instant it reads once. */

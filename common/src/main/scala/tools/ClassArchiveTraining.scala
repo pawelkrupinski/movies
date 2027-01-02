@@ -70,7 +70,7 @@ object ClassArchiveTraining {
     val jars = Using.resource(Files.list(directory))(_.iterator.asScala.toVector)
       .filter(jar => jar.toString.endsWith(".jar") && Files.isRegularFile(jar)).sorted
     val listed = Option(getClass.getResourceAsStream(ClassListResource))
-      .map(stream => try new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8) finally stream.close())
+      .map(Using.resource(_)(stream => new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)))
     val loaded = load(trainingNames(jars, listed), getClass.getClassLoader)
     println(s"class archive training: loaded ${loaded.classes} class(es) ${listed.fold(s"from ${jars.size} jar(s)")(_ => s"from $ClassListResource")}, ${loaded.failed} not loadable")
   }

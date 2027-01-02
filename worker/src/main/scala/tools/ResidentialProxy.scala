@@ -1,5 +1,6 @@
 package tools
 
+import scala.util.Using
 import java.util.Properties
 
 /**
@@ -43,7 +44,7 @@ object ResidentialProxy {
   private[tools] def loadProperties(resource: String): Properties = {
     val props = new Properties()
     Option(getClass.getResourceAsStream(resource)).foreach { in =>
-      try props.load(in) finally in.close()
+      Using.resource(in)(props.load)
     }
     props
   }

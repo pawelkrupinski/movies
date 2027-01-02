@@ -1,5 +1,6 @@
 package tools
 
+import scala.util.Using
 import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.charset.StandardCharsets
@@ -79,14 +80,14 @@ object HotSpotPerfData extends play.api.Logging {
   private[tools] def getconf(program: String, variable: String): Either[String, (Int, String)] =
     try {
       val process = new ProcessBuilder(program, variable).redirectErrorStream(true).start()
-      val output  = try new String(process.getInputStream.readAllBytes(), StandardCharsets.UTF_8).trim finally process.destroy()
+      val output  = Using.resource(process)(running => new String(running.getInputStream.readAllBytes(), StandardCharsets.UTF_8).trim)(using _.destroy())
       Right((process.waitFor(), output))
     } catch { case e: IOException => Left(s"$program $variable could not run: ${e.getMessage}") }
 
   /** The file as perf data; none when it cannot be read or is not perf data (`require`'s IllegalArgumentException, or a counter name that never ends). */
   private[tools] def open(file: Path): Option[HotSpotPerfData] = try Some {
     val channel = FileChannel.open(file, StandardOpenOption.READ)
-    val buffer  = try channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size()) finally channel.close()
+    val buffer  = Using.resource(channel)(open => open.map(FileChannel.MapMode.READ_ONLY, 0, open.size()))
     buffer.order(ByteOrder.BIG_ENDIAN)
     require(buffer.getInt(0) == Magic, s"$file is not HotSpot perf data")
     buffer.order(if buffer.get(ByteOrderAt) == 0 then ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN)

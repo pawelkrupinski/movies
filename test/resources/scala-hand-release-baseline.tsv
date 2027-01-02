@@ -4,8 +4,6 @@
 # 2027-01-02: "resources opened in a method are released by a closure"), frozen to be converted and only falling:
 #   limit hand-release 0; hand-release <path>, its such `finally` blocks
 limit	hand-release	0
-hand-release	base/src/main/scala/tools/Digest.scala	1
-hand-release	base/src/main/scala/tools/GzipText.scala	2
 hand-release	base/src/test/scala/tools/concurrent/AtomicStateSpec.scala	1
 hand-release	base/src/test/scala/tools/concurrent/KeyedFlightSpec.scala	1
 hand-release	common/src/it/scala/ChangeStreamReplySizeIntegrationSpec.scala	2
@@ -24,10 +22,6 @@ hand-release	common/src/it/scala/SlotsBatchWriteIntegrationSpec.scala	1
 hand-release	common/src/it/scala/StrandedSideRowsIntegrationSpec.scala	1
 hand-release	common/src/it/scala/UniqueTmdbIdIntegrationSpec.scala	1
 hand-release	common/src/it/scala/tools/MongoAuthenticateOnceIntegrationSpec.scala	2
-hand-release	common/src/main/scala/tools/BoundedParallel.scala	2
-hand-release	common/src/main/scala/tools/ClassArchiveTraining.scala	1
-hand-release	common/src/main/scala/tools/ClasspathTable.scala	1
-hand-release	common/src/main/scala/tools/HotSpotPerfData.scala	2
 hand-release	common/src/test/scala/services/MongoConnectionSpec.scala	1
 hand-release	common/src/test/scala/services/config/EnvConfigAdminSpec.scala	1
 hand-release	common/src/test/scala/services/config/EnvConfigServiceSpec.scala	3
@@ -44,14 +38,11 @@ hand-release	common/src/test/scala/tools/ThreadPoolsSpec.scala	1
 hand-release	e2e/src/test/scala/services/movies/CountryConvergenceBehaviour.scala	2
 hand-release	e2e/src/test/scala/services/movies/ReplayCorpusFile.scala	2
 hand-release	http/src/fixtures/scala/tools/AnsweringHttpServer.scala	1
-hand-release	http/src/main/scala/tools/Gunzip.scala	1
 hand-release	http/src/test/scala/clients/tools/GunzipSpec.scala	1
 hand-release	http/src/test/scala/tools/HttpTransportSpec.scala	1
 hand-release	http/src/test/scala/tools/RealHttpFetchSpec.scala	5
 hand-release	identity/src/it/scala/MongoIdentityModelStoreIntegrationSpec.scala	3
 hand-release	identity/src/it/scala/MongoIdentityTraceStoreIntegrationSpec.scala	4
-hand-release	identity/src/main/scala/services/identity/Regions.scala	1
-hand-release	identity/src/main/scala/services/identity/vocabulary/ClasspathResource.scala	1
 hand-release	identity/src/test/scala/services/identity/BatchAnswersSpec.scala	2
 hand-release	identity/src/test/scala/services/identity/BatchReadsSpec.scala	2
 hand-release	identity/src/test/scala/services/identity/IdentityListingIntakeLandingSpec.scala	1
@@ -69,7 +60,6 @@ hand-release	itkit/src/main/scala/tools/QueryPlans.scala	1
 hand-release	repochecks/src/fixtures/scala/deploy/RepoFile.scala	2
 hand-release	repochecks/src/test/scala/deploy/ImagePathGateSpec.scala	1
 hand-release	repochecks/src/test/scala/deploy/WorkflowScriptsRunnableSpec.scala	1
-hand-release	scrapers/src/main/scala/tools/ParallelDetailFetch.scala	1
 hand-release	scrapers/src/test/scala/clients/odeon/VistaAuthHarvesterSpec.scala	1
 hand-release	scrapers/src/test/scala/clients/tools/MeasureStartup.scala	1
 hand-release	scrapers/src/test/scala/services/cinemas/AdaptiveTimeoutScraperSpec.scala	3
@@ -93,9 +83,6 @@ hand-release	web/src/it/scala/PerPodCachesAcrossPodsIntegrationSpec.scala	2
 hand-release	web/src/it/scala/UserRepositoryIntegrationSpec.scala	3
 hand-release	web/src/it/scala/UserStateAcrossPodsIntegrationSpec.scala	4
 hand-release	web/src/it/scala/WebReadModelServedFieldsIntegrationSpec.scala	1
-hand-release	web/src/main/scala/controllers/I18nPacks.scala	1
-hand-release	web/src/main/scala/controllers/ResponseBody.scala	1
-hand-release	web/src/main/scala/services/review/ReviewLabelsCli.scala	1
 hand-release	web/src/page/scala/tools/CdpDriver.scala	1
 hand-release	web/src/page/scala/tools/CdpLaunchSpec.scala	1
 hand-release	web/src/page/scala/tools/CdpNavigateBySpec.scala	2
@@ -184,12 +171,6 @@ hand-release	worker/src/it/scala/services/readmodel/WebReadModelMongoOutageInteg
 hand-release	worker/src/it/scala/services/sharecards/ShareCardSupersessionIntegrationSpec.scala	1
 hand-release	worker/src/it/scala/tools/IssuerCertificateFetchingSpec.scala	1
 hand-release	worker/src/it/scala/tools/ProxiedAfterDirectFetchSpec.scala	1
-hand-release	worker/src/main/scala/diagnostics/FilmwebDiff.scala	1
-hand-release	worker/src/main/scala/modules/WorkerMain.scala	1
-hand-release	worker/src/main/scala/services/lookupfill/LookupFill.scala	1
-hand-release	worker/src/main/scala/tools/OgCardRenderer.scala	2
-hand-release	worker/src/main/scala/tools/ResidentialProxy.scala	1
-hand-release	worker/src/main/scala/tools/ResidentialProxyProbe.scala	1
 hand-release	worker/src/test/scala/modules/CountryIsolationMatrixSpec.scala	5
 hand-release	worker/src/test/scala/modules/HealthEndpointSpec.scala	2
 hand-release	worker/src/test/scala/modules/HeapDumpEndpointSpec.scala	1

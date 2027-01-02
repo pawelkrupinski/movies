@@ -8,6 +8,9 @@ import models.ListingKey
  *  listings packed into bounded batches, and the batches resolved in order, on the calling thread or side by side. */
 private[identity] object Regions {
 
+  /** A region still resolving this long after its batch failed and interrupted it is an ERROR. */
+  private val RegionOverdueAfter = scala.concurrent.duration.DurationInt(1).minute
+
   /** The root of `i`'s set in the union-find `parent`, the path to it compressed. */
   private[identity] def rootOf(parent: Array[Int], i: Int): Int = {
     @scala.annotation.tailrec def top(r: Int): Int = if parent(r) == r then r else top(parent(r))
@@ -48,11 +51,12 @@ private[identity] object Regions {
     poolWidth(items.size, threads) match {
       case None        => items.map(f)
       case Some(width) =>
-        val pool = tools.DaemonExecutors.boundedEC("identity-regions", width)
-        try items.map(item => pool.submit(() => f(item))).map { future =>
-          try future.get() catch { case e: java.util.concurrent.ExecutionException => throw cause(e) }
+        tools.ExecutorLoan("identity-regions", tools.DaemonExecutors.boundedEC("identity-regions", width), tools.LoanEnd.Interrupt,
+          RegionOverdueAfter) { pool =>
+          items.map(item => pool.submit(() => f(item))).map { future =>
+            try future.get() catch { case e: java.util.concurrent.ExecutionException => throw cause(e) }
+          }
         }
-        finally { val _ = pool.shutdownNow() }
     }
 
   /** The threads a pool for `count` items gets, none where one thread or one item runs on the calling thread. */

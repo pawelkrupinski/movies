@@ -151,4 +151,26 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
     result.size shouldBe 30
     running.peak should be <= 6
   }
+
+  // A batch settles on its fetches' timeouts: one that ignores its cancel is left behind, not waited for.
+  it should "answer without waiting for an overrun fetch that ignores its interrupt" in {
+    val started   = new java.util.concurrent.CountDownLatch(1)
+    val release   = new java.util.concurrent.CompletableFuture[Unit]()
+    val deafEnded = new java.util.concurrent.atomic.AtomicBoolean(false)
+    // the budget is spent the moment the fetch is running
+    val spent = new FetchClock {
+      def nowMillis(): Long = 0L
+      def await[T](attempt: JavaFuture[T], deadlineMillis: Long): Option[T] = { started.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); None }
+    }
+    release.completeOnTimeout((), SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+    val result = ParallelDetailFetch.timed(ParallelDetailFetch.Batch("test-deaf", 100.millis, 1, spent), Seq("deaf"))(identity) { url =>
+      started.countDown()
+      release.join()
+      deafEnded.set(true)
+      url.length
+    }
+    result shouldBe empty
+    deafEnded.get shouldBe false
+    release.complete(())
+  }
 }
