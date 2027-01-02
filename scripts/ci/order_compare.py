@@ -18,7 +18,8 @@ and android's 20000-seed sync model have no owner and stay red.
                                                     record in <record dir>, the verdict as an annotation (agentctl
                                                     reads `REGRESSION, not an order dependence:`), the step summary
                                                     and `order-verdict=` in $GITHUB_OUTPUT. <leg>: scala-reverse,
-                                                    scala-shuffled, android, android-instrumented, swift, ios.
+                                                    scala-shuffled, scala-walks-reverse,
+                                                    scala-walks-shuffled, android, android-instrumented, swift, ios.
   order_compare.py control-command <leg> <test>...  the default-order command `leg` runs for these tests (a dry run)
   order_compare.py failed-suites <sbt log>          the suites sbt names under `Failed tests:` / `Error during tests:`
   order_compare.py failed-junit <dir>               the classes of the failed test cases in <dir>'s JUnit XML reports

@@ -211,20 +211,23 @@ lazy val testOrderSettings: Seq[Setting[?]] = sys.env.get("TEST_ORDER_SEED").toS
 // filter named by an environment variable: every row runs the same command, so `all` still keeps going past a
 // failing module (it takes no `testOnly` arguments). The LAST row of each is "every suite no other row selects",
 // so a new suite always lands in exactly one row. Unset or empty, nothing is filtered (local runs).
-def rowSettings(variable: String, config: Configuration, rows: Seq[(String, String => Boolean)]): Seq[Setting[?]] =
-  sys.env.get(variable).filter(_.nonEmpty).toSeq.map { row =>
-    val selected: String => Boolean = rows.toMap.get(row) match {
-      case Some(select) => select
-      case None if row == "rest" => suite => !rows.exists(_._2(suite))
-      case None => sys.error(s"$variable=$row: expected one of ${(rows.map(_._1) :+ "rest").mkString(", ")}")
-    }
-    config / testOptions += Tests.Filter(selected)
-  }
+// Several rows, comma-separated, run one after another (Order independence's legs).
+def namedRows(variable: String): Seq[String] = sys.env.get(variable).filter(_.nonEmpty).toSeq.flatMap(_.split(","))
 
-/** `rowSettings`' rows as forked test JVMs when no row is selected: each row's suites (and `rest`, the suites no row
- *  selects) one fork group, so a run of the whole module holds one row's suites in the heap at a time, as CI's rows do. */
+def rowSettings(variable: String, config: Configuration, rows: Seq[(String, String => Boolean)]): Seq[Setting[?]] = {
+  def selects(row: String): String => Boolean = rows.toMap.get(row) match {
+    case Some(select) => select
+    case None if row == "rest" => suite => !rows.exists(_._2(suite))
+    case None => sys.error(s"$variable=$row: expected one of ${(rows.map(_._1) :+ "rest").mkString(", ")}")
+  }
+  val named = namedRows(variable).map(selects)
+  if (named.isEmpty) Nil else Seq(config / testOptions += Tests.Filter(suite => named.exists(_(suite))))
+}
+
+/** `rowSettings`' rows as forked test JVMs unless exactly one row is selected: each row's suites (and `rest`, the suites no
+ *  row selects) one fork group, so a run of several rows holds one row's suites in the heap at a time, as CI's rows do. */
 def rowForks(variable: String, config: Configuration, rows: Seq[(String, String => Boolean)]): Seq[Setting[?]] =
-  if (sys.env.get(variable).exists(_.nonEmpty)) Nil
+  if (namedRows(variable).size == 1) Nil
   else Seq(config / testGrouping := {
     val subProcess = Tests.SubProcess((config / forkOptions).value)
     def rowOf(suite: String): String = rows.collectFirst { case (row, selects) if selects(suite) => row }.getOrElse("rest")

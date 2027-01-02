@@ -59,7 +59,7 @@ class RecordedLegsTest(unittest.TestCase):
 
     def test_a_run_whose_legs_passed_but_one_was_not_tested_is_untested_not_pass(self) -> None:
         files = Files.in_memory()
-        for leg in ("scala-reverse", "scala-shuffled", "android", "android-instrumented", "ios"):
+        for leg in ("scala-reverse", "scala-shuffled", "scala-walks-reverse", "scala-walks-shuffled", "android", "android-instrumented", "ios"):
             files.write_text(f"rec/{leg}.verdict", "pass\n")
         self.assertEqual("untested", verdicts.run_verdict(files, "rec"))
         self.assertIn('"swift":{"verdict":"untested","failed":[],"default_order_failed":[]}', files.read_text("rec/order-verdict.json"))

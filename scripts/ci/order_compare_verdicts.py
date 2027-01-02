@@ -14,14 +14,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from seams.tool_files import Files  # noqa: E402
 
 NO_RECORD = "no record (the leg did not finish)"
-LEGS = ("scala-reverse", "scala-shuffled", "android", "android-instrumented", "swift", "ios")
+SCALA = ("scala", "scala-walks")  # the scala suites' two halves, each run in both orders (order-independence.yml)
+LEGS = (*(f"{half}-{order}" for half in SCALA for order in ("reverse", "shuffled")), "android", "android-instrumented", "swift", "ios")
 NOT_TESTED = "untested"
 
 # THE PUSH WORKFLOW RUNNING A LEG'S TESTS THE SAME WAY, in default order (the owner, 2026-12-31: "ignore failures that
 # other runs' tests also catch"): a leg whose every failing test fails in default order too is that workflow's red, not
 # this one's. android-instrumented has none: it runs each class ALONE (a fresh install each), its control pass too, and
 # android.yml runs them together, so a class failing alone stays this workflow's red.
-OWNERS = {"scala-reverse": "Main (main.yml)", "scala-shuffled": "Main (main.yml)", "android": "Android (android.yml)",
+OWNERS = {**{leg: "Main (main.yml)" for leg in LEGS if leg.startswith("scala-")}, "android": "Android (android.yml)",
           "swift": "iOS (ios.yml unit-integration)", "ios": "iOS (ios.yml ui-tests)"}
 # Tests a leg runs DEEPER than its owner: android's sync model at 20000 seeds (-PsyncModelSeeds; android.yml its push
 # count). The swift leg's sync model at 2000 seeds is a step of its own, outside the leg: its failure is always red.
@@ -98,14 +99,15 @@ def summary(files: Files, directory: str, seed: str) -> str:
     legs = with_not_tested(recorded(files, directory))
     out += [leg_line(files, directory, leg, verdict) for leg, verdict in legs] or [
         "- no leg recorded a verdict (none reached its tests: a preflight, its setup or the runner)"]
-    return lines(out) + scala_compare(files, directory, seed)
+    return lines(out) + "".join(scala_compare(files, directory, half, seed) for half in SCALA)
 
 
 class ScalaLegs:
-    """Scala's two orders side by side: a suite failing in BOTH is a regression; one in one order alone a candidate."""
+    """One half of scala's suites, its two orders side by side: a suite failing in BOTH is a regression; one in one order alone a candidate."""
 
-    def __init__(self, files: Files, directory: str) -> None:
+    def __init__(self, files: Files, directory: str, half: str) -> None:
         self.files = files
+        self.half = half
         self.directory = directory
         for order in ("reverse", "shuffled"):
             if not files.is_file(self.path(order, "txt")):
@@ -113,7 +115,7 @@ class ScalaLegs:
         self.failed = {order: lines_of(files, self.path(order, "txt")) for order in ("reverse", "shuffled")}
 
     def path(self, order: str, kind: str) -> str:
-        return os.path.join(self.directory, f"scala-{order}.{kind}")
+        return os.path.join(self.directory, f"{self.half}-{order}.{kind}")
 
     def result(self, order: str) -> str:
         return read(self.files, self.path(order, "result")) if self.files.is_file(self.path(order, "result")) else NO_RECORD
@@ -160,8 +162,8 @@ class ScalaLegs:
         return "shuffled" if order == "reverse" else "reverse"
 
 
-def scala_compare(files: Files, directory: str, seed: str) -> str:
-    return lines(["### Scala suites, reverse vs shuffled"] + [f"- {f}" for f in ScalaLegs(files, directory).findings(seed)])
+def scala_compare(files: Files, directory: str, half: str, seed: str) -> str:
+    return lines([f"### {half} suites, reverse vs shuffled"] + [f"- {f}" for f in ScalaLegs(files, directory, half).findings(seed)])
 
 
 def next_word(verdict: str, word: str) -> str:

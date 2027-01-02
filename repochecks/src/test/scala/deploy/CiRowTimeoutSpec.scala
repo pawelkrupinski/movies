@@ -85,9 +85,10 @@ class CiRowTimeoutSpec extends AnyFlatSpec with Matchers {
   }
 
   private lazy val orderScala = RepoFile.jobs(RepoFile.read(".github/workflows/order-independence.yml"))("scala")
-  /** The longest green `Unit specs` step of a scala leg: 71 min (Order independence #144, 2026-12-14); the steps
+  /** The longest green `Unit specs` step of a scala leg: 61 min, the `walks` rows' share of Order independence #165's run
+   *  (2026-12-31; one leg an order then, 111 min: twice that fits no job, and #167's two were cut at 145); the steps
    *  before it (checkout, JDK, the dependency warm-up) up to 8 min, the record and telemetry uploads after it 1. */
-  private val LongestGreenOrderUnitMinutes = 71
+  private val LongestGreenOrderUnitMinutes = 61
   private val OrderLegOverheadMinutes      = 12
 
   "order-independence's scala legs" should "bound their unit specs inside the job, so an overrun keeps its record and host telemetry" in {

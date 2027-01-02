@@ -65,12 +65,25 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
    *  2 GB fork: the heavy identity suites' working sets together filled it (live 1.95 GB, a Full GC every 0.6 s; in CI the
    *  fork died of OutOfMemoryError and sbt waited on it for 2 h, runs 47674000217 and 47703085708). Each row is a fork of its own
    *  there, as it is a runner's on CI. */
-  they should "fork each worker row's suites in a JVM of their own when no row is selected" in {
+  they should "fork each worker row's suites in a JVM of their own unless one row is selected" in {
     val worker = buildSbt.substring(buildSbt.indexOf("lazy val workerRowSettings"))
     worker.take(worker.indexOf("\n\n")) should include("rowForks(\"WORKER_ROW\", Test, workerRows)")
     val forks = buildSbt.substring(buildSbt.indexOf("def rowForks"))
+    forks should include("if (namedRows(variable).size == 1) Nil")
     thePoint {
       forks.take(forks.indexOf("\n\n")) should (include("testGrouping") and include("Tests.SubProcess((config / forkOptions).value)"))
+    }
+  }
+
+  /** Order independence runs the same rows in two halves, several to a leg, each row still a fork of its own: a row neither
+   *  half names would never meet another order, one both name would run twice. */
+  they should "be split whole between order-independence's two scala halves" in {
+    val scala  = RepoFile.withoutComments(RepoFile.jobs(RepoFile.read(".github/workflows/order-independence.yml"))("scala"))
+    val halves = """rows=(\S+) suites=(\w+)""".r.findAllMatchIn(scala).map(half => half.group(2) -> half.group(1).split(",").toSeq).toMap
+    thePoint {
+      halves.keySet shouldBe Set("testUnitWorker", "testUnitNoE2e")
+      halves.values.flatten.toSeq should contain theSameElementsAs rowsOf("WORKER_ROW").toSeq
+      scala should include("WORKER_ROW:      ${{ steps.order.outputs.rows }}")
     }
   }
 

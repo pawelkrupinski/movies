@@ -185,6 +185,7 @@ class OrderCompareTest(cli_harness.ToolCase):
     def test_the_android_instrumented_leg_owns_its_regressions_no_push_workflow_runs_a_class_alone(self) -> None:
         self.assertEqual(None, self.owner("android-instrumented", ["pl.kinowo.DeepLinkInstrumentedTest"]))
         self.assertEqual("Main (main.yml)", self.owner("scala-shuffled", ["a.ASpec"]))
+        self.assertEqual("Main (main.yml)", self.owner("scala-walks-reverse", ["a.ASpec"]))
         self.assertEqual("iOS (ios.yml ui-tests)", self.owner("ios", ["CardShareMenuUITests"]))
 
     def owner(self, leg: str, tests: List[str]) -> Optional[str]:
@@ -258,28 +259,32 @@ class OrderCompareTest(cli_harness.ToolCase):
             '"swift":{"verdict":"pass","failed":[],"default_order_failed":[]},'
             '"android-instrumented":{"verdict":"untested","failed":[],"default_order_failed":[]},'
             '"scala-reverse":{"verdict":"untested","failed":[],"default_order_failed":[]},'
-            '"scala-shuffled":{"verdict":"untested","failed":[],"default_order_failed":[]}}}\n', self.read("v/order-verdict.json"))
+            '"scala-shuffled":{"verdict":"untested","failed":[],"default_order_failed":[]},'
+            '"scala-walks-reverse":{"verdict":"untested","failed":[],"default_order_failed":[]},'
+            '"scala-walks-shuffled":{"verdict":"untested","failed":[],"default_order_failed":[]}}}\n', self.read("v/order-verdict.json"))
         summary = self.out("summary", self.path("v"))
         every = summary[summary.index("every leg"):summary.index("reverse vs shuffled")]
         untested = "**not tested**: no record (no runner took its job, or its preflight or setup stopped it before its tests)"
         self.assertEqual(["- `android`: **REGRESSION, not an order dependence**: `p.A` fail in default order too",
                           "- `ios`: **order dependence (or a flake)**: `AUITests` pass in default order",
                           "- `swift`: passed", f"- `android-instrumented`: {untested}", f"- `scala-reverse`: {untested}",
-                          f"- `scala-shuffled`: {untested}"], [line for line in every.splitlines() if line.startswith("- ")])
+                          f"- `scala-shuffled`: {untested}", f"- `scala-walks-reverse`: {untested}",
+                          f"- `scala-walks-shuffled`: {untested}"], [line for line in every.splitlines() if line.startswith("- ")])
 
     def test_verdict_of_no_leg_is_none(self) -> None:
         os.makedirs(self.path("empty"))
         self.assertEqual("none\n", self.out("verdict", self.path("empty")))
 
-    def scala(self, reverse: str, reverse_result: str, shuffled: str, shuffled_result: str) -> List[str]:
+    def scala(self, reverse: str, reverse_result: str, shuffled: str, shuffled_result: str, half: str = "scala") -> List[str]:
         directory = f"d-{len(os.listdir(self.work))}"
         os.makedirs(self.path(directory))
         for order, suites, result in (("reverse", reverse, reverse_result), ("shuffled", shuffled, shuffled_result)):
-            self.write(f"{directory}/scala-{order}.txt", "".join(s + "\n" for s in suites.split()))
+            self.write(f"{directory}/{half}-{order}.txt", "".join(s + "\n" for s in suites.split()))
             if result:
-                self.write(f"{directory}/scala-{order}.result", result + "\n")
+                self.write(f"{directory}/{half}-{order}.result", result + "\n")
         summary = self.out("summary", self.path(directory), "4242")
-        return [line for line in summary[summary.index("reverse vs shuffled"):].splitlines() if line.startswith("- ")]
+        compared = summary[summary.index(f"### {half} suites, reverse vs shuffled"):].split("\n### ")[0]
+        return [line for line in compared.splitlines() if line.startswith("- ")]
 
     def test_scala_the_same_suite_in_both_orders_is_a_regression(self) -> None:
         self.assertEqual(["- **regression, not an order dependence: the same suite fails in both orders**: `a.ASpec`, "
@@ -291,6 +296,10 @@ class OrderCompareTest(cli_harness.ToolCase):
         both = self.scala("a.ASpec r.RSpec", "failure", "a.ASpec", "failure")
         self.assertTrue(both[0].startswith("- **regression"), both)
         self.assertTrue(both[1].startswith("- **order dependence**: `r.RSpec` fails only in the reverse"), both)
+
+    def test_scala_the_walks_are_compared_with_the_walks(self) -> None:
+        self.assertEqual(["- **order dependence**: `w.WSpec` fails only in the shuffled order -- replay: "
+                          "`TEST_ORDER_SEED=4242 sbt testUnitNoE2e`"], self.scala("", "success", "w.WSpec", "failure", "scala-walks"))
 
     def test_scala_a_leg_with_no_verdict_compares_nothing(self) -> None:
         self.assertEqual(["- `a.ASpec` failed in the shuffled order; the reverse leg reached no verdict to compare it with",

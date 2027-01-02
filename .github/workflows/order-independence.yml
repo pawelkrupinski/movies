@@ -17,7 +17,8 @@ name: Order independence
 #
 # Five legs:
 #   scala                every module's unit specs one suite at a time, reversed and
-#                        shuffled (TEST_ORDER_SEED — see testOrderSettings in build.sbt).
+#                        shuffled (TEST_ORDER_SEED — see testOrderSettings in build.sbt), in
+#                        two legs an order: `walks-*` the worker's rows of whole-family walks.
 #   android              every Robolectric test, classes (nested ones too) AND methods
 #                        reordered by a seed (-PtestOrderSeed — see ShuffledOrderSuite);
 #                        the sync model at 100x its push seed count.
@@ -161,8 +162,14 @@ jobs:
         timeout-minutes: 160
         strategy:
             fail-fast: false
+            # Two of the four at once: the run holds no more movies-measure runners than its two legs did.
+            max-parallel: 2
+            # TWO LEGS AN ORDER (#167): one leg's unit step took 97-111 min green (#165) and hit its 145 on a busy
+            # ci-runner (both legs, the host 88% busy). Cut where the worker's rows are cut (build.sbt's workerRows): each
+            # row is a test JVM of its own in one leg too, so no two suites that shared a JVM are parted and no order
+            # goes untested. The two halves name every row between them (UnitTestSplitSpec).
             matrix:
-                order: [reverse, shuffled]
+                order: [reverse, shuffled, walks-reverse, walks-shuffled]
         steps:
             - uses: actions/checkout@v5
             # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
@@ -202,9 +209,13 @@ jobs:
                   ORDER: ${{ matrix.order }}
                   SEED: ${{ needs.seed.outputs.seed }}
               run: |
-                  if [ "$ORDER" = reverse ]; then seed=reverse; else seed="$SEED"; fi
-                  echo "seed=$seed" >> "$GITHUB_OUTPUT"
-                  echo "Scala unit specs, suite order \`$seed\` — replay: \`TEST_ORDER_SEED=$seed sbt testUnitNoE2e\`" >> "$GITHUB_STEP_SUMMARY"
+                  case "$ORDER" in *reverse) seed=reverse ;; *) seed="$SEED" ;; esac
+                  case "$ORDER" in
+                      walks-*) rows=heavy3,identity2,identity3 suites=testUnitWorker ;;
+                      *) rows=heavy1,heavy2,identity,rest suites=testUnitNoE2e ;;
+                  esac
+                  printf '%s\n' "seed=$seed" "rows=$rows" "suites=$suites" >> "$GITHUB_OUTPUT"
+                  echo "Scala unit specs, suite order \`$seed\` — replay: \`TEST_ORDER_SEED=$seed WORKER_ROW=$rows sbt $suites\`" >> "$GITHUB_STEP_SUMMARY"
 
             # The one step that may use the network: every module's dependencies and compiler bridges, and the build.
             - name: Warm the dependency caches (the only network step)
@@ -215,18 +226,21 @@ jobs:
 
             # Same env as ci.yml's unit run, so a spec that needs a key behaves as it does there; no network but
             # loopback, and on a failure the control pass (order_compare.py leg).
-            # Bounded at twice its longest green run (71 min, #144): Order independence #145's legs, slowed 2-5x in the
-            # heavy identity specs by a contended ci-runner, hit the job's bound and were cancelled with no record and
-            # no host telemetry. A step timeout fails the step instead, and the record and telemetry below still run.
+            # Bounded at over twice its longest green run (61 min, the walks' share of #165's: CiRowTimeoutSpec): Order
+            # independence #145's legs, slowed 2-5x in the heavy identity specs by a contended ci-runner, hit the job's
+            # bound and were cancelled with no record and no host telemetry. A step timeout fails the step instead, and
+            # the record and telemetry below still run.
             - name: Unit specs, one suite at a time in that order
               id: unit
               timeout-minutes: 145
               run: |
                   . scripts/ci/bounded-step.sh
-                  scripts/ci/no-network -- scripts/ci/order_compare.py leg "scala-$ORDER" "$RUNNER_TEMP/order-records" -- sbt testUnitNoE2e
+                  scripts/ci/no-network -- scripts/ci/order_compare.py leg "scala-$ORDER" "$RUNNER_TEMP/order-records" -- sbt "$SUITES"
               env:
                   ORDER:           ${{ matrix.order }}
-                  ORDER_REPLAY:    TEST_ORDER_SEED=${{ steps.order.outputs.seed }} sbt testUnitNoE2e
+                  ORDER_REPLAY:    TEST_ORDER_SEED=${{ steps.order.outputs.seed }} WORKER_ROW=${{ steps.order.outputs.rows }} sbt ${{ steps.order.outputs.suites }}
+                  SUITES:          ${{ steps.order.outputs.suites }}
+                  WORKER_ROW:      ${{ steps.order.outputs.rows }}
                   TEST_ORDER_SEED: ${{ steps.order.outputs.seed }}
                   TMDB_API_KEY:    ${{ secrets.TMDB_API_KEY }}
 
