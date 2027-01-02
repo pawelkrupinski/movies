@@ -41,7 +41,7 @@ class RenderSafetyLintSpec extends AnyFlatSpec with Matchers {
     expressionUrls("""<a href="@slot.bookingUrl">""") shouldBe Seq("slot.bookingUrl")
     expressionUrls("""<img src="@{u + "x"}">""") shouldBe Seq("{u + \"x\"}")
     expressionUrls("""<a href="@e.metacriticUrl(1).trim" class="x">""") shouldBe Seq("e.metacriticUrl(1).trim")
-    expressionUrls("""<a href="@routes.MovieController.index(city.slug)">""") shouldBe empty
+    expressionUrls("""<a href="@urls.MovieController.index(city.slug)">""") shouldBe empty
     expressionUrls("""<a href="@FilmHref.forSlug(slug, movie.title)">""") shouldBe empty
     expressionUrls("""<a href="?film=@id">""") shouldBe empty
     expressionUrls("""<a@for(href <- WebHref.of(u)){ href="@href"}>""") shouldBe Seq("href")
@@ -164,7 +164,7 @@ object RenderSafetyLintSpec {
   private val ScriptJsonCall = """ScriptJson\.\w+\(""".r
   private val Serialise    = """Json\.(?:stringify|toJson|prettyPrint|asciiStringify)""".r
   private val UrlAttribute = """\b(?:href|src|action|formaction|poster)="@""".r
-  private val AppRoute     = """^(?:controllers\.)?(?:routes\.|FilmHref\b|BrowseHref\b)""".r
+  private val AppRoute     = """^(?:urls\.|(?:controllers\.)?(?:FilmHref\b|BrowseHref\b))""".r
   private val HandLink     = """(?:href|src)=\\"""".r
 
   private def uncommented(template: String): String = TwirlComment.replaceAllIn(template, "")
