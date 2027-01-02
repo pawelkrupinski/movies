@@ -1,5 +1,6 @@
 """WHICH PASS STORE A RUN READS (script_tests_passed.py's rules, wired for scripts/run-script-tests): none for a run
-that is not --changed, under --stress or with RUN_SCRIPT_TESTS_PASS_CACHE=0; else the store under
+that is not --changed, under --stress, on CI (GITHUB_ACTIONS: CI is the safety net, its runners' homes outlive a job) or
+with RUN_SCRIPT_TESTS_PASS_CACHE=0; else the store under
 $RUN_SCRIPT_TESTS_PASSED_DIR (~/.cache/movies/script-tests-passed) and what each test runs under -- this machine's
 tools, the floor bash for a floor test, or the Linux image for --linux."""
 from __future__ import annotations
@@ -14,7 +15,9 @@ from script_tests.select.script_tests_select import Options, Selection, derived_
 
 
 def wanted(o: Options, env: Mapping[str, str]) -> bool:
-    return bool(o.changed) and not int(o.stress) and env.get("RUN_SCRIPT_TESTS_PASS_CACHE") != "0"
+    if not o.changed or int(o.stress) or env.get("GITHUB_ACTIONS"):
+        return False
+    return env.get("RUN_SCRIPT_TESTS_PASS_CACHE") != "0"
 
 
 def captured_by(env: Mapping[str, str]) -> Capture:

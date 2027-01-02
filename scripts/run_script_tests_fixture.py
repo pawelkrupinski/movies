@@ -92,7 +92,8 @@ class ScriptTestsCase(cli_harness.ToolCase):
         return self.run_tool("--root", root or self.tree, *args,
                              env={"RUN_SCRIPT_TESTS_LOG_DIR": self.path("logs"),
                                   "RUN_SCRIPT_TESTS_DURATIONS": self.path("durations.tsv"),
-                                  "RUN_SCRIPT_TESTS_PASSED_DIR": self.path("passed"), **(env or {})})
+                                  "RUN_SCRIPT_TESTS_PASSED_DIR": self.path("passed"), "GITHUB_ACTIONS": None,
+                                  **(env or {})})
 
     def listed(self, *args: str, env: Optional[Mapping[str, Optional[str]]] = None) -> str:
         """The paths `--list` prints, space-separated."""

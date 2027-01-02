@@ -47,6 +47,11 @@ class PassedTest(ScriptTestsCase):
         off = self.runner("--changed", self.base, env={"RUN_SCRIPT_TESTS_PASS_CACHE": "0"})
         self.assertEqual(1, self.rows(off, "PASS", "scripts/a-test.sh"), off.output)
 
+    def test_ci_remembers_nothing(self) -> None:
+        for _ in range(2):
+            done = self.runner("--changed", self.base, env={"GITHUB_ACTIONS": "true"})
+            self.assertEqual(1, self.rows(done, "PASS", "scripts/a-test.sh"), done.output)
+
 
 if __name__ == "__main__":
     sys.exit(not unittest.main(exit=False).result.wasSuccessful())
