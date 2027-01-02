@@ -17,7 +17,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../lib"))
 from harness.cli_harness import ScratchRepositoryCase, scratch_git  # noqa: E402
-sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "../ratchets_lib"))
 import opt_in_kinds  # noqa: E402
 TOOL = os.environ.get("QUALITY_RATCHET_UNDER_TEST") or os.path.join(HERE, "quality_ratchet.py")
 COMPLEXITY = "test/resources/complexity-baseline.tsv"
@@ -110,7 +110,7 @@ family-drift\ttools.Fetch\t2
 """
 
 
-# every opt-in kind, its limit and one frozen source (scripts/ci/opt_in_kinds.py)
+# every opt-in kind, its limit and one frozen source (scripts/ratchets_lib/opt_in_kinds.py)
 ROWS += "".join(f"limit\t{kind}\t0\n{kind}\ta/src/main/scala/A.scala\t2\n" for kind in opt_in_kinds.KINDS)
 OPT_IN_BASELINES = tuple(entry.baseline for entry in opt_in_kinds.OPT_INS)
 
@@ -626,7 +626,7 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.assert_passes(added)
 
     def test_an_opt_in_kind_added_or_raised_is_refused_whatever_the_trailer_an_exception_row_keeps_one(self):
-        """Every opt-in kind's baseline (scripts/ci/opt_in_kinds.py) only falls: a source with a new instance is refused
+        """Every opt-in kind's baseline (scripts/ratchets_lib/opt_in_kinds.py) only falls: a source with a new instance is refused
         whatever the trailer, a frozen source never rises, a fall is recorded, and only a dated row of
         scala-mixed-exceptions.tsv keeps one."""
         frozen, new = "a/src/main/scala/A.scala", "a/src/test/scala/BSpec.scala"

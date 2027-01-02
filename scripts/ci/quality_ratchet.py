@@ -31,7 +31,7 @@
 #                a hand-json row for any other source)
 #   value-class  value-class-lambda of any Scala source (ratchets.quality.ValueClassLambdas)  test/resources/scala-value-class-baseline.tsv  (none)
 #   point-markers  point-marker of a test source (ratchets.quality.PointMarkers)  test/resources/scala-point-markers-baseline.tsv  (none)
-#   opt-in       the library kinds movies opted in to (scripts/ci/opt_in_kinds.py)  test/resources/scala-<name>-baseline.tsv  (none)
+#   opt-in       the library kinds movies opted in to (scripts/ratchets_lib/opt_in_kinds.py)  test/resources/scala-<name>-baseline.tsv  (none)
 #   ports        port-bare-impl / private-transport / port-subclass-client of a source  test/resources/scala-ports-baseline.tsv  (none)
 #                (ratchets.quality.PortDecorators over production, test, it, fixtures and the kits: CLAUDE.md, "A port's
 #                cross-cutting concerns are decorators"); only falls, as safety

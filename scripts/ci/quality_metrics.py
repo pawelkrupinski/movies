@@ -51,7 +51,7 @@ from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Sequenc
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
-sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "ratchets_lib"))
 import opt_in_kinds  # noqa: E402
 import ci_machine  # noqa: E402
 import grafana_otlp  # noqa: E402

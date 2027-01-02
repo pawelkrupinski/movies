@@ -53,7 +53,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), name) for name in ("lib", "ratchets_lib", "ci")]
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), name) for name in ("lib", "ratchets_lib")]
 import ratchets_path  # noqa: E402
 
 ratchets_path.enable()
