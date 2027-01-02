@@ -31,7 +31,7 @@
 #                a hand-json row for any other source)
 #   value-class  value-class-lambda of any Scala source (ratchets.quality.ValueClassLambdas)  test/resources/scala-value-class-baseline.tsv  (none)
 #   point-markers  point-marker of a test source (ratchets.quality.PointMarkers)  test/resources/scala-point-markers-baseline.tsv  (none)
-#   hand-release hand-release of any Scala source (ratchets.quality.HandReleases, opt-in)  test/resources/scala-hand-release-baseline.tsv  (none)
+#   opt-in       the library kinds movies opted in to (scripts/ci/opt_in_kinds.py)  test/resources/scala-<name>-baseline.tsv  (none)
 #   ports        port-bare-impl / private-transport / port-subclass-client of a source  test/resources/scala-ports-baseline.tsv  (none)
 #                (ratchets.quality.PortDecorators over production, test, it, fixtures and the kits: CLAUDE.md, "A port's
 #                cross-cutting concerns are decorators"); only falls, as safety
@@ -89,6 +89,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # baseline_ratch
 import trailers  # noqa: E402
 from ratchets import baseline_ratchet  # noqa: E402
 import ci_machine  # noqa: E402
+import opt_in_kinds  # noqa: E402
 from coupling_rows import QUALITY_EXCEPTIONS  # noqa: E402  (the one path: coupling_ratchet reads its ce and module-edge rows)
 from ratchets.baseline_ratchet import Rows  # noqa: E402
 from family_renames import RootRenames  # noqa: E402
@@ -123,7 +124,6 @@ SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "paramet
 LIST_KINDS = ("list-empty", "list-append", "suppress-warnings")  # ListEmpties / ListAppends / WarningSuppressions (v0.53.0), every Scala source: limit 0, no exception row of scala-mixed admits one
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
-HAND_RELEASE_KINDS = ("hand-release",)  # ratchets.quality.HandReleases, every Scala source: a finally releasing by hand, per source
 POINT_KINDS = ("point-marker",)  # ratchets.quality.PointMarkers, every test source: a misplaced marker (limit 0, never kept)
 VALUE_CLASS_KINDS = ("value-class-lambda",)  # ratchets.quality.ValueClassLambdas, every Scala source: a lambda that crashes, per source
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")  # ratchets.quality.PortDecorators, per source
@@ -132,7 +132,7 @@ SOURCE_RULE_KINDS = ("catch-all", "impl-suffix", "magic-duration", "println", "a
                      "default-boolean", "default-collaborator")  # the last two: the library's v0.50.0
 FAMILY_COMPONENTS = baseline_ratchet.FAMILY_COMPONENTS
 FAMILY_KINDS = baseline_ratchet.FAMILY_KINDS  # ratchets.quality.Families: a family's score, then its smell components
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-clone-lines", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + VALUE_CLASS_KINDS + SOURCE_RULE_KINDS + HAND_RELEASE_KINDS
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-clone-lines", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + VALUE_CLASS_KINDS + SOURCE_RULE_KINDS + opt_in_kinds.KINDS
 
 
 def integer(text: str) -> float:
@@ -284,16 +284,6 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             "Make the value class an opaque type (models.FilmId's ONE FORM), or write the working shape at the site (a pattern,"
             " `xs.map(_.value).map(f)`, a parameter typed with its opaque type) -- or keep a dated scala-mixed-exceptions.tsv row.",
             unadmitted=VALUE_CLASS_KINDS),
-    Ratchet("hand-release", "test/resources/scala-hand-release-baseline.tsv", "Design", HAND_RELEASE_KINDS,
-            """# THE SCALA HAND-RELEASE BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every Scala source -- main and test -- holding a `finally` that releases by hand what its own method opened
-# (ratchets.quality.HandReleases, the library's v0.75.0, opted in by quality/baselines/measure-rules.tsv; the owner,
-# 2027-01-02: "resources opened in a method are released by a closure"), frozen to be converted and only falling:
-#   limit hand-release 0; hand-release <path>, its such `finally` blocks""",
-            "Let a closure own the release: `scala.util.Using.resource` / `Using.Manager`, or a loan helper built on them"
-            " (an executor: one that shuts down with a bounded wait, never `Using.resource(pool)`) -- or keep it as a dated,"
-            " specific row of scala-mixed-exceptions.tsv (`Design: <why>`): no trailer admits a baseline row.",
-            unadmitted=HAND_RELEASE_KINDS),
     Ratchet("point-markers", "test/resources/scala-point-markers-baseline.tsv", "Design", POINT_KINDS,
             """# THE SCALA POINT-MARKERS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every Scala TEST source's test cases (ratchets.quality.PointMarkers; the owner, 2026-12-17): `thePoint { }` (the library's ratchets.testsupport.ThePoint) wraps
@@ -411,6 +401,10 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             " test/resources/quality-exceptions.tsv (`Length: <why>`): no trailer admits a baseline row.",
             unadmitted=("method-lines", "file-lines"), table_kept=True),
 )}
+RATCHETS.update({o.name: Ratchet(
+    o.name, o.baseline, "Design", o.kinds, o.header,
+    f"{o.hint} -- or keep it as a dated, specific row of {MIXED_EXCEPTIONS} (`Design: <why>`): no trailer admits a baseline row.",
+    unadmitted=o.kinds) for o in opt_in_kinds.OPT_INS})
 
 
 def _parse_args(argv: List[str]) -> argparse.Namespace:

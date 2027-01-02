@@ -44,6 +44,7 @@ from typing import List, Mapping, Optional, Sequence, Tuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
 import table_cli  # noqa: E402  (puts the engine and the seams on the path)
 import exemptions  # noqa: E402
+import opt_in_kinds  # noqa: E402
 from ratchets.seams import tool_files  # noqa: E402  (the library's: table_cli hands it its checkout)
 
 EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"  # as scripts/ci/quality_ratchet.py's MIXED_EXCEPTIONS, which leaves these keys to it
@@ -54,8 +55,7 @@ VALUE_CLASS_KINDS = ("value-class-lambda",)  # ratchets.quality.ValueClassLambda
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")
 SOURCE_RULE_KINDS = ("catch-all", "impl-suffix", "magic-duration", "println", "await-unsafe", "raw-sql", "pool-creation", "loop-query", "default-boolean", "default-collaborator")  # ratchets.quality.SourceRules, keyed by a source
 FAMILY_KINDS = ("family",)  # a family of implementations kept on purpose, keyed by its root's FQN (ratchets.quality.Families)
-HAND_RELEASE_KINDS = ("hand-release",)  # ratchets.quality.HandReleases, keyed by its source
-KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-clone-lines") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + VALUE_CLASS_KINDS + PORT_KINDS + SOURCE_RULE_KINDS + FAMILY_KINDS + HAND_RELEASE_KINDS  # its EXCEPTED_KINDS
+KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-clone-lines") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + VALUE_CLASS_KINDS + PORT_KINDS + SOURCE_RULE_KINDS + FAMILY_KINDS + opt_in_kinds.KINDS  # its EXCEPTED_KINDS
 PER_SOURCE = ("partial-call", "string-id", "hand-json") + PORT_KINDS + SOURCE_RULE_KINDS  # the kinds keyed by a source
 # The JSON-LD flattening (the owner, 2026-12-14). JsonText's `parsed` was named too "if it stays" for JSON-LD alone; it still
 # serves other decoders (callers to move to `JsonText.decoded`), so it stays a frozen baseline row instead.

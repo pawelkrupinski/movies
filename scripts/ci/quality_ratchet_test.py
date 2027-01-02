@@ -17,6 +17,8 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../lib"))
 from harness.cli_harness import ScratchRepositoryCase, scratch_git  # noqa: E402
+sys.path.insert(0, HERE)
+import opt_in_kinds  # noqa: E402
 TOOL = os.environ.get("QUALITY_RATCHET_UNDER_TEST") or os.path.join(HERE, "quality_ratchet.py")
 COMPLEXITY = "test/resources/complexity-baseline.tsv"
 LENGTH = "test/resources/length-baseline.tsv"
@@ -31,7 +33,6 @@ CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
 PORTS = "test/resources/scala-ports-baseline.tsv"
 SOURCE_RULES = "test/resources/scala-source-rules-baseline.tsv"
 TEST_DUPLICATION = "test/resources/test-duplication-baseline.tsv"
-HAND_RELEASE = "test/resources/scala-hand-release-baseline.tsv"
 TEST_LENGTH = "test/resources/test-length-baseline.tsv"
 FAMILY = "test/resources/scala-family-baseline.tsv"
 QUALITY_EXCEPTIONS = "test/resources/quality-exceptions.tsv"
@@ -72,8 +73,6 @@ hand-json\ta/src/main/scala/A.scala\t4
 limit\tvalue-class-lambda\t0
 value-class-lambda\ta/src/test/scala/ASpec.scala\t2
 limit\tpoint-marker\t0
-limit\thand-release\t0
-hand-release\ta/src/main/scala/A.scala\t2
 limit\tport-bare-impl\t0
 port-bare-impl\ta/src/test/scala/ASpec.scala\t3
 limit\tprivate-transport\t0
@@ -111,6 +110,11 @@ family-drift\ttools.Fetch\t2
 """
 
 
+# every opt-in kind, its limit and one frozen source (scripts/ci/opt_in_kinds.py)
+ROWS += "".join(f"limit\t{kind}\t0\n{kind}\ta/src/main/scala/A.scala\t2\n" for kind in opt_in_kinds.KINDS)
+OPT_IN_BASELINES = tuple(entry.baseline for entry in opt_in_kinds.OPT_INS)
+
+
 def rows(*extra: str, drop: tuple = ()) -> str:
     kept = [line for line in ROWS.splitlines() if not any(line.startswith(d) for d in drop)]
     return "\n".join(kept + list(extra)) + "\n"
@@ -119,7 +123,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, VALUE_CLASS: ROWS, HAND_RELEASE: ROWS, POINTS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, TEST_LENGTH: ROWS, PORTS: ROWS, SOURCE_RULES: ROWS, FAMILY: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, VALUE_CLASS: ROWS, **dict.fromkeys(OPT_IN_BASELINES, ROWS), POINTS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, TEST_LENGTH: ROWS, PORTS: ROWS, SOURCE_RULES: ROWS, FAMILY: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -621,21 +625,25 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.commit({"test/resources/scala-mixed-exceptions.tsv": f"value-class-lambda\t{new}\t2026-12-17\twhy\t1\n"}, "keep one")
         self.assert_passes(added)
 
-    def test_a_hand_release_added_or_raised_is_refused_whatever_the_trailer_an_exception_row_keeps_one(self):
-        """The hand-release baseline (the owner, 2027-01-02: "resources opened in a method are released by a closure") only
-        falls: a source with a new `finally` releasing by hand is refused whatever the trailer, a frozen source never rises,
-        a fall is recorded, and only a dated row of scala-mixed-exceptions.tsv keeps one."""
+    def test_an_opt_in_kind_added_or_raised_is_refused_whatever_the_trailer_an_exception_row_keeps_one(self):
+        """Every opt-in kind's baseline (scripts/ci/opt_in_kinds.py) only falls: a source with a new instance is refused
+        whatever the trailer, a frozen source never rises, a fall is recorded, and only a dated row of
+        scala-mixed-exceptions.tsv keeps one."""
         frozen, new = "a/src/main/scala/A.scala", "a/src/test/scala/BSpec.scala"
-        added = rows(f"hand-release\t{new}\t1")
-        head = self.commit({HAND_RELEASE: added}, "a finally that closes\n\nDesign: no trailer admits it")
-        self.assert_fails(added, "BSpec.scala", rng=f"{self.base}..{head}")
-        self.commit({HAND_RELEASE: ROWS}, "back")
-        self.assert_fails(rows(f"hand-release\t{frozen}\t3", drop=(f"hand-release\t{frozen}",)),
-                          f"hand-release {frozen}: 3, past its baseline 2")
-        self.assert_only_unrecorded(rows(f"hand-release\t{frozen}\t1", drop=(f"hand-release\t{frozen}",)),
-                                    f"hand-release {frozen} 2 -> 1")
-        self.commit({"test/resources/scala-mixed-exceptions.tsv": f"hand-release\t{new}\t2027-01-02\twhy\t1\n"}, "keep one")
-        self.assert_passes(added)
+        for entry in opt_in_kinds.OPT_INS:
+            for kind in entry.kinds:
+                with self.subTest(kind=kind):
+                    added = rows(f"{kind}\t{new}\t1")
+                    start = self.commit({entry.baseline: ROWS, "test/resources/scala-mixed-exceptions.tsv": ""}, f"{kind} start")
+                    head = self.commit({entry.baseline: added}, f"a new {kind}\n\nDesign: no trailer admits it")
+                    self.assert_fails(added, "BSpec.scala", rng=f"{start}..{head}")
+                    self.commit({entry.baseline: ROWS}, f"{kind} back")
+                    self.assert_fails(rows(f"{kind}\t{frozen}\t3", drop=(f"{kind}\t{frozen}",)),
+                                      f"{kind} {frozen}: 3, past its baseline 2")
+                    self.assert_only_unrecorded(rows(f"{kind}\t{frozen}\t1", drop=(f"{kind}\t{frozen}",)),
+                                                f"{kind} {frozen} 2 -> 1")
+                    self.commit({"test/resources/scala-mixed-exceptions.tsv": f"{kind}\t{new}\t2027-01-02\twhy\t1\n"}, f"keep one {kind}")
+                    self.assert_passes(added)
 
     def test_a_misplaced_marker_is_refused_outright_a_test_without_a_marker_is_no_finding(self):
         """The point markers (the owner, 2026-12-17): a marker is optional, so the baseline holds no unmarked-tests kind and a new

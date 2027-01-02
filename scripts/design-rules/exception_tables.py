@@ -20,6 +20,7 @@ import exemptions  # noqa: E402
 import fanout_lint  # noqa: E402
 import family_exceptions  # noqa: E402
 import mixed_exceptions  # noqa: E402
+import opt_in_kinds  # noqa: E402
 import shell_gate  # noqa: E402
 import sleep_rule  # noqa: E402
 
@@ -46,7 +47,7 @@ ESCAPE_TRAILERS: Tuple[str, ...] = ("Design", "Coupling", "Complexity", "Length"
 WATCHED: Dict[str, Tuple[str, ...]] = {
     "Design": (BASELINE, "test/resources/design-rules.tsv", "test/resources/scala-mixed-baseline.tsv",
                "test/resources/scala-safety-baseline.tsv", "test/resources/scala-typed-ids-baseline.tsv",
-               "test/resources/scala-hand-json-baseline.tsv", "test/resources/scala-value-class-baseline.tsv", "test/resources/scala-hand-release-baseline.tsv", "test/resources/scala-point-markers-baseline.tsv", "test/resources/scala-ports-baseline.tsv", "test/resources/scala-source-rules-baseline.tsv",
+               "test/resources/scala-hand-json-baseline.tsv", "test/resources/scala-value-class-baseline.tsv", *(o.baseline for o in opt_in_kinds.OPT_INS), "test/resources/scala-point-markers-baseline.tsv", "test/resources/scala-ports-baseline.tsv", "test/resources/scala-source-rules-baseline.tsv",
                "test/resources/synchronized-baseline.tsv"),
     "Coupling": ("test/resources/coupling-baseline.tsv",),
     "Complexity": ("test/resources/complexity-baseline.tsv", "test/resources/js-quality-baseline.tsv",

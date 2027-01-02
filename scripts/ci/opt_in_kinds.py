@@ -1,0 +1,42 @@
+# Purpose: The Scala ratchets movies opted in to from the shared library (kinds, baseline, header, hint): one table every tool reads
+"""THE OPT-IN SCALA RATCHETS: the library's kinds that are off until quality/baselines/measure-rules.tsv holds their
+`opt-in` row. Each is one entry here, and quality_ratchet.py, mixed_exceptions.py, ratchet_specs.py, quality_metrics.py,
+exception_tables.py and ratchet_explain.py read this table: a new opt-in is an entry, its measure-rules row and its
+registry rows of ratchets.tsv. Every one is frozen at its introduction, only falls, and keeps a site only as a dated row
+of test/resources/scala-mixed-exceptions.tsv under `Design: <why>`. No imports of this repository: any tool may read it."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Tuple
+
+
+@dataclass(frozen=True)
+class OptIn:
+    name: str
+    kinds: Tuple[str, ...]
+    header: str
+    hint: str
+
+    @property
+    def baseline(self) -> str:
+        return f"test/resources/scala-{self.name}-baseline.tsv"
+
+
+def _header(title: str, found: str, kinds: str) -> str:
+    return (f"# THE SCALA {title} BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).\n"
+            f"{found}\n{kinds}")
+
+
+OPT_INS: Tuple[OptIn, ...] = (
+    OptIn("hand-release", ("hand-release",),
+          _header("HAND-RELEASE",
+                  "# Every Scala source -- main and test -- holding a `finally` that releases by hand what its own method opened\n"
+                  "# (ratchets.quality.HandReleases, the library's v0.75.0; the owner, 2027-01-02: \"resources opened in a method are\n"
+                  "# released by a closure\"), frozen to be converted and only falling:",
+                  "#   limit hand-release 0; hand-release <path>, its such `finally` blocks"),
+          "Let a closure own the release: `scala.util.Using.resource` / `Using.Manager`, or a loan helper built on them"
+          " (an executor: one that shuts down with a bounded wait, never `Using.resource(pool)`)"),
+)
+
+KINDS: Tuple[str, ...] = tuple(kind for entry in OPT_INS for kind in entry.kinds)
+BASELINE_OF = {kind: entry.baseline for entry in OPT_INS for kind in entry.kinds}

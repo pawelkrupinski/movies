@@ -14,6 +14,7 @@ import coupling_ratchet
 import estimate_lint
 import nosync_report
 import quality_gates
+import opt_in_kinds  # noqa: E402
 import quality_ratchet
 
 from ratchets import baseline_ratchet, concept_gate, nosync_measure, scala_warnings  # noqa: E402  (on the path since nosync_report imported trailers)
@@ -48,7 +49,7 @@ class Family:
 def _quality() -> List[Family]:
     return [Family("quality", r.baseline, r.kinds, r.spec, prefixed=False, scala=True, path_keyed=r.name != "family",  # a family is keyed by its root's FQN
                    zero_limit=tuple(kind for kind in ("copies", "test-clone-lines") + quality_ratchet.FAMILY_COMPONENTS if kind in r.kinds))
-            for r in (quality_ratchet.RATCHETS[name] for name in ("complexity", "length", "duplication", "mixed", "safety", "typed-ids", "hand-json", "value-class", "hand-release", "point-markers", "ports", "source-rules", "construction", "test-duplication", "test-length", "family"))]
+            for r in (quality_ratchet.RATCHETS[name] for name in ("complexity", "length", "duplication", "mixed", "safety", "typed-ids", "hand-json", "value-class", *(o.name for o in opt_in_kinds.OPT_INS), "point-markers", "ports", "source-rules", "construction", "test-duplication", "test-length", "family"))]
 
 
 def _frozen(kinds: Tuple[str, ...]) -> Tuple[str, ...]:

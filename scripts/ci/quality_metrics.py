@@ -51,6 +51,8 @@ from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Sequenc
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+sys.path.insert(0, HERE)
+import opt_in_kinds  # noqa: E402
 import ci_machine  # noqa: E402
 import grafana_otlp  # noqa: E402
 import shell_py_progress  # noqa: E402  (the migration's Tree and its done / left reading)
@@ -109,7 +111,7 @@ MOVIES = Repo("movies", (
     Baseline("test/resources/scala-typed-ids-baseline.tsv", "design", "scala"),
     Baseline("test/resources/scala-hand-json-baseline.tsv", "design", "scala"),
     Baseline("test/resources/scala-value-class-baseline.tsv", "design", "scala"),
-    Baseline("test/resources/scala-hand-release-baseline.tsv", "design", "scala"),
+    *(Baseline(o.baseline, "design", "scala") for o in opt_in_kinds.OPT_INS),
     Baseline("test/resources/scala-point-markers-baseline.tsv", "design", "scala"),
     Baseline("test/resources/scala-ports-baseline.tsv", "design", "scala"),
     Baseline("test/resources/scala-construction-baseline.tsv", "design", "scala"),
@@ -127,7 +129,7 @@ MOVIES = Repo("movies", (
     ("quality", "terraform"): CONFIG_KINDS,
     ("quality", "twirl"): CONFIG_KINDS,
     ("migration", "shell"): SHELL_KINDS,
-    ("design", "scala"): NAMING + ("mixed", "swallowed-error", "partial-call", "boolean-parameter", "parameters", "string-id", "hand-json", "value-class-lambda", "hand-release", "point-marker", "construction-io", "test-clone-lines", "list-empty", "list-append",
+    ("design", "scala"): NAMING + ("mixed", "swallowed-error", "partial-call", "boolean-parameter", "parameters", "string-id", "hand-json", "value-class-lambda", *opt_in_kinds.KINDS, "point-marker", "construction-io", "test-clone-lines", "list-empty", "list-append",
                           "port-bare-impl", "private-transport", "port-subclass-client",
                           "catch-all", "impl-suffix", "magic-duration", "println", "await-unsafe", "raw-sql", "pool-creation", "loop-query", "default-boolean", "default-collaborator",
                           "family", "family-clones", "family-concepts", "family-bypass", "family-over-limit", "family-drift"),
