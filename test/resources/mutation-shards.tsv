@@ -632,6 +632,7 @@ common	3	common/src/main/scala/tools/ConstructByType.scala
 common	3	common/src/main/scala/tools/DaemonExecutors.scala
 common	3	common/src/main/scala/tools/DriverEquality.scala
 common	3	common/src/main/scala/tools/DueBoundary.scala
+common	3	common/src/main/scala/tools/ExecutorLoan.scala
 common	3	common/src/main/scala/tools/ExternalService.scala
 common	3	common/src/main/scala/tools/GuardedWrite.scala
 common	3	common/src/main/scala/tools/HtmlScripts.scala
