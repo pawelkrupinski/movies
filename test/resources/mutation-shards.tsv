@@ -1348,6 +1348,7 @@ web	2	web/src/main/scala/controllers/SearchTitles.scala
 web	2	web/src/main/scala/controllers/SessionController.scala
 web	2	web/src/main/scala/controllers/ShareCardGalleryController.scala
 web	2	web/src/main/scala/controllers/ShareCardUrl.scala
+web	2	web/src/main/scala/controllers/SiteUrls.scala
 web	2	web/src/main/scala/controllers/SitemapBuilder.scala
 web	2	web/src/main/scala/controllers/SpeculationRules.scala
 web	2	web/src/main/scala/controllers/SsoController.scala

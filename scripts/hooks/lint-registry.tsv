@@ -81,6 +81,7 @@ web:deploy.LogbackVersionParitySpec	project/Dependencies.scala
 web:deploy.PlayVersionParitySpec	project/Dependencies.scala project/plugins.sbt
 web:deploy.WebMetricsAtBootSpec	web/src/main/scala/* web/src/main/resources/routes infra/test/app-metrics-catalogue/*
 web:tools.NoEnvCountryOutsideWiringSpec	web/src/main/scala/* web/src/main/twirl/*
+web:tools.NoProcessRoutesPrefixSpec	web/src/*
 repochecks:deploy.ActionPinningSpec	.github/actions/*.yaml .github/actions/*.yml .github/workflows/*.yaml .github/workflows/*.yml
 repochecks:deploy.ActionsCachePruneWiringSpec	.github/workflows/*
 repochecks:deploy.AlertIsNotRedSpec	.github/actions/report-scheduled-run/action.yml .github/workflows/decodo-probe.yml .github/workflows/identity-ci-staleness.yml .github/workflows/identity-findings-report.yml .github/workflows/record-scrape-fixtures.yml .github/workflows/security-headers.yml scripts/ci/scheduled-failure-issue.sh scripts/ci/scheduled_failure_issue.py scripts/ci/identity-ci-staleness.sh scripts/ci/recording-preflight.sh
