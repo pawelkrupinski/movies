@@ -34,6 +34,7 @@ struct ShowingsView: View {
     /// the server in the deployment's fixed default language.
     @Environment(\.locale) private var locale
     @Environment(\.outsideDays) private var outsideDays
+    @Environment(\.clock) private var clock
 
     var body: some View {
         let allDays = film.showings
@@ -46,9 +47,11 @@ struct ShowingsView: View {
         let (visibleDays, hiddenShowtimes) = truncated(shownDays, commonTokens: strippedTokens)
         let shouldTruncate = truncatable && hiddenShowtimes > 0
         let days = shouldTruncate ? visibleDays : shownDays
+        // Read once for the card: a day label spells its year out only when it is another one.
+        let currentYear = DateLabel.year(of: clock.now())
 
         VStack(alignment: .leading, spacing: spacing.showingsBlock) {
-            ForEach(days, id: \.date) { dayBlock($0, strippedTokens: strippedTokens) }
+            ForEach(days, id: \.date) { dayBlock($0, strippedTokens: strippedTokens, currentYear: currentYear) }
             if shouldTruncate {
                 moreLabel(hiddenShowtimes: hiddenShowtimes)
             }
@@ -64,10 +67,10 @@ struct ShowingsView: View {
     /// (`dayToCinema`) is independent of `showingsBlock`, which spaces
     /// the cinema rows within a day and the day blocks from one
     /// another. Mirrors Android's `Showings` layout.
-    private func dayBlock(_ day: DayShowings, strippedTokens: Set<String>) -> some View {
+    private func dayBlock(_ day: DayShowings, strippedTokens: Set<String>, currentYear: Int) -> some View {
         let outside = outsideDays?.contains(day.date) ?? false
         return VStack(alignment: .leading, spacing: 0) {
-            Text(DateLabel.format(isoDate: day.date, locale: locale).uppercased())
+            Text(DateLabel.format(isoDate: day.date, locale: locale, currentYear: currentYear).uppercased())
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundColor(Color.white.opacity(outside ? 1 : 0.85))
                 .tracking(0.5)

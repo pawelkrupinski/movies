@@ -276,26 +276,14 @@ struct FilmDetailView: View {
         }
     }
 
-    @ViewBuilder
     private func trailerButton(index: Int, url: URL) -> some View {
         let active = playingTrailerIndex == index
-        Button {
+        return detailPill(String(format: localizedString("filmdetail.trailer_number", locale: locale), index + 1),
+                          look: active ? .pressed : .idle) {
             // Re-tapping the active trailer toggles it off (matches the
             // web's playTrailer behaviour: clear src + hide frame).
             playingTrailerIndex = active ? nil : index
-        } label: {
-            Text(String(format: localizedString("filmdetail.trailer_number", locale: locale), index + 1))
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(active ? Color(red: 0.10, green: 0.10, blue: 0.18) : Color.kinowoLinkAccent)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    active ? Color.kinowoLinkAccent
-                           : Color.kinowoButtonFill,
-                    in: RoundedRectangle(cornerRadius: 8)
-                )
         }
-        .buttonStyle(.plain)
     }
 
     // MARK: – Seanse
@@ -344,19 +332,26 @@ struct FilmDetailView: View {
 
     private func tagPill(_ token: String) -> some View {
         let pressed = selectedTags.contains(token)
-        return Button {
+        return detailPill(token, look: pressed ? .pressed : .idle) {
             if pressed { selectedTags.remove(token) } else { selectedTags.insert(token) }
-        } label: {
-            Text(token)
+        }
+        .accessibilityIdentifier(A11y.FilmDetail.tagPill(token))
+        .accessibilityAddTraits(pressed ? .isSelected : [])
+    }
+
+    private enum PillLook { case idle, pressed }
+
+    /// The screen's one pill button, for the trailers and the tags: filled in the accent while pressed.
+    private func detailPill(_ title: String, look: PillLook, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundColor(pressed ? Color(red: 0.10, green: 0.10, blue: 0.18) : Color.kinowoLinkAccent)
+                .foregroundColor(look == .pressed ? Color(red: 0.10, green: 0.10, blue: 0.18) : Color.kinowoLinkAccent)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(pressed ? Color.kinowoLinkAccent : Color.kinowoButtonFill,
+                .background(look == .pressed ? Color.kinowoLinkAccent : Color.kinowoButtonFill,
                             in: RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(A11y.FilmDetail.tagPill(token))
-        .accessibilityAddTraits(pressed ? .isSelected : [])
     }
 }

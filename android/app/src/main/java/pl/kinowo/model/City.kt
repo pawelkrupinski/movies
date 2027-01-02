@@ -837,26 +837,24 @@ sealed class CitySearchRow {
 fun List<City>.searchRows(query: String, countryCode: String): List<CitySearchRow> {
     val q = Cities.searchFold(query.trim())
     if (q.isEmpty()) return emptyList()
-    val seenRegion = mutableSetOf<String>()
-    val seenSubregion = mutableSetOf<String>()
-    val rows = mutableListOf<CitySearchRow>()
-    for (city in inCountry(countryCode)) {
-        val region = city.region
-        if (region != null && seenRegion.add(region) && Cities.searchFold(region).contains(q)) {
-            rows.add(CitySearchRow.Region(region))
-        }
-        val subregion = city.subregion
-        if (region != null && subregion != null && seenSubregion.add("$region\u0000$subregion") &&
-            Cities.searchFold(subregion).contains(q)
-        ) {
-            rows.add(CitySearchRow.Subregion(subregion, region))
-        }
-        if (city.matchesFolded(q)) {
-            rows.add(CitySearchRow.CityRow(city))
-        }
-    }
+    val rows = inCountry(countryCode)
+        .flatMap { it.searchCandidates() }
+        .distinct()
+        .filter { it.matches(q) }
     val collator = java.text.Collator.getInstance(collationLocale(countryCode))
     return rows.sortedWith(compareBy(collator) { it.label })
+}
+
+/** What a city brings to the flattened search: its region's and its subregion's heading, and itself. */
+private fun City.searchCandidates(): List<CitySearchRow> = listOfNotNull(
+    region?.let { CitySearchRow.Region(it) },
+    region?.let { parent -> subregion?.let { CitySearchRow.Subregion(it, parent) } },
+    CitySearchRow.CityRow(this),
+)
+
+private fun CitySearchRow.matches(foldedQuery: String): Boolean = when (this) {
+    is CitySearchRow.CityRow -> city.matchesFolded(foldedQuery)
+    is CitySearchRow.Region, is CitySearchRow.Subregion -> Cities.searchFold(label).contains(foldedQuery)
 }
 
 /** A stable `LazyColumn` item key — unique within one flattened search result,

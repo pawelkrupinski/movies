@@ -3,6 +3,7 @@ package pl.kinowo.auth
 import pl.kinowo.net.HttpExchange
 import pl.kinowo.net.HttpOutcome
 import pl.kinowo.net.JSON_MEDIA_TYPE
+import pl.kinowo.net.successful
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -59,10 +60,7 @@ class HttpLanguageClient(
             .url("$baseUrl/api/me/state")
             .header("User-Agent", userAgent)
             .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            LenientJson.decodeFromString<WireLanguage>(response.body.string()).language
-        }
+        client.successful(request) { LenientJson.decodeFromString<WireLanguage>(it.string()).language }
     }
 
     // PUT /api/me/state writes only `language` (the server ignores any other

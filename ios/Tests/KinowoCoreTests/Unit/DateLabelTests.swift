@@ -37,8 +37,14 @@ final class DateLabelTests: XCTestCase {
     /// silently rolls an out-of-range month/day over instead of failing, so
     /// month 13 used to index past the month tables and trap.
     func testOutOfRangeDateComesBackUnchangedInsteadOfCrashing() {
-        XCTAssertEqual(DateLabel.format(isoDate: "2026-13-04", locale: Locale(identifier: "pl")), "2026-13-04")
-        XCTAssertEqual(DateLabel.format(isoDate: "2026-13-04", locale: Locale(identifier: "en")), "2026-13-04")
-        XCTAssertEqual(DateLabel.format(isoDate: "2026-02-30", locale: Locale(identifier: "en")), "2026-02-30")
+        XCTAssertEqual(DateLabel.format(isoDate: "2026-13-04", locale: Locale(identifier: "pl"), currentYear: 2026), "2026-13-04")
+        XCTAssertEqual(DateLabel.format(isoDate: "2026-13-04", locale: Locale(identifier: "en"), currentYear: 2026), "2026-13-04")
+        XCTAssertEqual(DateLabel.format(isoDate: "2026-02-30", locale: Locale(identifier: "en"), currentYear: 2026), "2026-02-30")
+    }
+
+    /// `format` reads the year in UTC, so the caller's instant is turned into one the same way.
+    func testTheYearOfAnInstantIsItsUTCCalendarYear() {
+        XCTAssertEqual(DateLabel.year(of: Date(timeIntervalSince1970: 1_798_761_599)), 2026)
+        XCTAssertEqual(DateLabel.year(of: Date(timeIntervalSince1970: 1_798_761_600)), 2027)
     }
 }

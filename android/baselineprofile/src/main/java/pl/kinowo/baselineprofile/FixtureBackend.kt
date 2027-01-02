@@ -7,6 +7,7 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okio.Buffer
 import java.net.InetAddress
+import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -30,11 +31,11 @@ import java.time.temporal.ChronoUnit
  * and the grid fills as it would have that day. Every other path — a poster
  * on any host — gets one synthetic JPEG, so poster decoding runs too.
  */
-class FixtureBackend : AutoCloseable {
+class FixtureBackend(private val clock: Clock) : AutoCloseable {
     private val server = MockWebServer()
 
     fun start(): FixtureBackend = apply {
-        server.dispatcher = FixtureDispatcher(shiftDays = ChronoUnit.DAYS.between(CORPUS_DAY, LocalDate.now(WARSAW)))
+        server.dispatcher = FixtureDispatcher(shiftDays = ChronoUnit.DAYS.between(CORPUS_DAY, clock.instant().atZone(WARSAW).toLocalDate()))
         server.start(InetAddress.getByName("127.0.0.1"), PORT)
     }
 

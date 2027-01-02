@@ -43,8 +43,6 @@ struct ContentView: View {
     /// Set while the search itself moves `dateFilter`, so that move is not taken for a pick.
     @State private var dayMovedBySearch = false
     @State private var showFilters: Bool = false
-    /// First-visit area picker for a split city (presented once — see below).
-    @State private var showAreaPicker: Bool = false
     @FocusState private var searchFocused: Bool
 
     /// A deep link whose film push / multi-value filters couldn't be applied yet
@@ -106,7 +104,6 @@ struct ContentView: View {
                 // The grid bleeds into symmetric horizontal insets only (`ListingSafeArea`).
                 .onGeometryChange(for: ListingSafeArea.self, of: { ListingSafeArea($0) }) { listingSafeArea = $0 }
                 .overlay { TransientFeedbackOverlay(feedback: feedback) }
-                .modifier(CitySwitchAlert())
         )
     }
 
@@ -169,18 +166,13 @@ struct ContentView: View {
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { viewportWidth = $0 }
     }
 
-    /// The Filtry sheet and, on the first visit to a split city (London), the area picker:
-    /// it fires when the catalog resolves as split and this city hasn't been seen, shown
-    /// once (markAreaPickerSeen); a no-op on flat cities.
+    /// The Filtry sheet and, on the first visit to a split city, the area picker.
     private func withSheets(_ view: some View) -> some View {
         view
             .sheet(isPresented: $showFilters) {
                 FiltersSheet(filters: $filters, prefs: prefs, facets: facets)
             }
-            .onChange(of: store.catalog) { _, catalog in offerAreaPickerIfFirstVisit(to: catalog) }
-            .sheet(isPresented: $showAreaPicker) {
-                AreaPickerSheet(catalog: store.catalog) { applyAreaPickerChoice(disabled: $0) }
-            }
+            .modifier(FirstVisitAreaPicker())
     }
 
     /// The load-on-open task and the observers that react to loads, deep links and
@@ -257,23 +249,6 @@ struct ContentView: View {
     private func adoptOrientation(_ orientation: ReportedOrientation) {
         if interfaceOrientation.isRotation(to: orientation) { rotationGeneration += 1 }
         interfaceOrientation = orientation
-    }
-
-    private func offerAreaPickerIfFirstVisit(to catalog: CinemaCatalog) {
-        if catalog.isSplit,
-           let city = prefs.selectedCity,
-           !prefs.areaPickerSeenCities.contains(city) {
-            showAreaPicker = true
-        }
-    }
-
-    /// Reset this city's slice, then disable the unchecked areas' cinemas; other cities'
-    /// entries are preserved.
-    private func applyAreaPickerChoice(disabled: [String]) {
-        var s = prefs.disabledCinemas.subtracting(store.catalog.cinemas)
-        s.formUnion(disabled)
-        prefs.setDisabledCinemas(s)
-        if let city = prefs.selectedCity { prefs.markAreaPickerSeen(city) }
     }
 
     // MARK: Deep link application

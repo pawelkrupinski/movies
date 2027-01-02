@@ -102,10 +102,7 @@ class KinowoApi(
             .header("User-Agent", userAgent)
             .cacheControl(CacheControl.FORCE_NETWORK)
             .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            response.body.string()
-        }
+        client.successful(request) { it.string() }
     }
 
     override suspend fun fetchRepertoire(citySlug: String, ifModifiedSince: String?): Fetched<Film> =
@@ -122,10 +119,7 @@ class KinowoApi(
             .header("User-Agent", userAgent)
             .cacheControl(CacheControl.FORCE_NETWORK)
             .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            LenientJson.decodeFromStream<CinemaCatalog>(response.body.byteStream())
-        }
+        client.successful(request) { LenientJson.decodeFromStream<CinemaCatalog>(it.byteStream()) }
     }
 
     private suspend inline fun <reified T> fetchList(

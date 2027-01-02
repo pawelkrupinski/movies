@@ -3,6 +3,7 @@ package pl.kinowo
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import pl.kinowo.filter.previewDayIndex
+import pl.kinowo.filter.releasedDayStep
 import pl.kinowo.filter.wrappedDayIndex
 
 class DaySwipeTest {
@@ -86,5 +87,14 @@ class DaySwipeTest {
         // Before the carousel has measured a width, there's nothing to commit
         // against — the highlight stays on the current day.
         assertEquals(1, previewDayIndex(dragOffsetPx = -900f, widthPx = 0f, currentIndex = 1, count = count, commitFraction = commitFraction))
+    }
+
+    @Test
+    fun releaseCommitsTheNeighbourTheDragReached() {
+        // Dragged left = next day, right = previous; the threshold itself commits.
+        assertEquals(1, releasedDayStep(dragOffsetPx = -250f, widthPx = width, commitFraction = commitFraction))
+        assertEquals(-1, releasedDayStep(dragOffsetPx = 250f, widthPx = width, commitFraction = commitFraction))
+        assertEquals(0, releasedDayStep(dragOffsetPx = -249f, widthPx = width, commitFraction = commitFraction))
+        assertEquals(0, releasedDayStep(dragOffsetPx = 249f, widthPx = width, commitFraction = commitFraction))
     }
 }

@@ -53,6 +53,8 @@ struct CityGate: View {
     var body: some View {
         if let slug = prefs.selectedCity {
             ContentView()
+                // "You're nearer another city": a question about the city choice, asked over the listing.
+                .modifier(CitySwitchAlert())
                 // Re-point the stores at the persisted city before the grid's
                 // own `.task` fires its first fetch, so nothing ever hits the
                 // fallback-city path on a cold launch with a saved choice.

@@ -30,12 +30,13 @@ enum DateLabel {
         return calendar
     }()
 
-    private static func thisYear() -> Int { isoCalendar.component(.year, from: Date()) }
+    /// The calendar year `now` falls in, as `format` reads it.
+    static func year(of now: Date) -> Int { isoCalendar.component(.year, from: now) }
 
     /// `isoDate` is `YYYY-MM-DD`; the year is spelled out unless it is `currentYear`. Returns `isoDate` itself if it doesn't parse
     /// or names a day that doesn't exist (defensive only — every `date` this
     /// app decodes comes from the API's own ISO-formatted field).
-    static func format(isoDate: String, locale: Locale, currentYear: Int = thisYear()) -> String {
+    static func format(isoDate: String, locale: Locale, currentYear: Int) -> String {
         let parts = isoDate.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return isoDate }
         let (year, month, day) = (parts[0], parts[1], parts[2])

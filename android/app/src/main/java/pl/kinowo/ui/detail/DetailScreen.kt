@@ -57,6 +57,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.children
 import pl.kinowo.R
 import pl.kinowo.filter.FilmTagPills
+import pl.kinowo.model.CinemaLink
 import pl.kinowo.model.Film
 import pl.kinowo.model.FilmDetails
 import pl.kinowo.ui.common.FullScreenPoster
@@ -77,40 +78,14 @@ import pl.kinowo.ui.theme.CinemaBlue
 import pl.kinowo.ui.theme.OriginalTitleText
 import pl.kinowo.ui.theme.TextSecondary
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun DetailScreen(film: Film?, details: FilmDetails?, onBack: () -> Unit) {
     val style = LocalFilmDetailStyle.current
-    // The share link is city-scoped; the slug comes from the city-gate root.
-    val citySlug = LocalCitySlug.current
-    val shareOrigin = LocalShareOrigin.current
     // Whether the poster is currently shown full-screen (tap / long-press on it).
     var showFullPoster by remember { mutableStateOf(false) }
     // The tag pills pressed over the showings (`FilmTagPills`); a new film starts with none.
     var selectedTags by remember(film?.title) { mutableStateOf(emptySet<String>()) }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(film?.title ?: "", maxLines = 1, fontSize = 18.sp) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
-                    }
-                },
-                actions = {
-                    // Shares the canonical `/<city>/movie?title=…` link — same URL
-                    // a user would copy from the website's address bar.
-                    if (film != null) {
-                        val context = LocalContext.current
-                        IconButton(onClick = { shareFilm(context, shareOrigin, citySlug, film.title, film.slug) }) {
-                            Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.share))
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(),
-            )
-        },
-    ) { padding ->
+    Scaffold(topBar = { DetailTopBar(film, onBack) }) { padding ->
         if (film == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.film_not_found), color = TextSecondary)
@@ -121,75 +96,11 @@ fun DetailScreen(film: Film?, details: FilmDetails?, onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(style.outerSpacing),
         ) {
-            // Header: poster + title/ratings.
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val hasPoster = film.posterChain.isNotEmpty()
-                PosterImage(
-                    chain = film.posterChain,
-                    contentDescription = film.title,
-                    modifier = Modifier
-                        .width(150.dp)
-                        .aspectRatio(2f / 3f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .testTag(DetailPosterTag)
-                        // Tap or long-press opens the full-screen viewer.
-                        .combinedClickable(
-                            enabled = hasPoster,
-                            onClick = { showFullPoster = true },
-                            onLongClick = { showFullPoster = true },
-                        ),
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(style.headerSpacing)) {
-                    Text(film.title, fontSize = style.titleFontSize, fontWeight = style.titleWeight, color = Color.White)
-                    // Original (production-language) title, when the backend
-                    // reports one distinct from the Polish cinema title.
-                    details?.originalTitle?.takeIf { it.isNotBlank() }?.let { original ->
-                        Text(
-                            original,
-                            fontSize = style.originalTitleFontSize,
-                            fontStyle = FontStyle.Italic,
-                            color = OriginalTitleText,
-                        )
-                    }
-                    // Age rating / runtime / year / genre pills — the `/movie`
-                    // title block shows every genre (no cap, unlike the card).
-                    MetaPills(
-                        runtimeMinutes = film.runtimeMinutes,
-                        releaseYear = film.releaseYear,
-                        genres = film.genres,
-                        ageRating = film.ageRating,
-                    )
-                    RatingBadges(film.ratings)
-                }
-            }
+            FilmHeader(film, details?.originalTitle, onOpenPoster = { showFullPoster = true })
 
-            // Cinema links.
-            if (film.cinemaLinks.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val context = LocalContext.current
-                    for (link in film.cinemaLinks) {
-                        Row(
-                            Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(CardElevated)
-                                .clickable { openUrl(context, link.url) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(link.cinema, color = CinemaBlue, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, tint = CinemaBlue, modifier = Modifier.size(13.dp))
-                        }
-                    }
-                }
-            }
+            if (film.cinemaLinks.isNotEmpty()) CinemaLinks(film.cinemaLinks)
 
-            // Meta blocks. Synopsis comes from the parallel /api/details fetch;
-            // director/cast are already on the listing Film.
-            MetaBlock(stringResource(R.string.meta_synopsis), details?.synopsis, markdown = true)
-            MetaBlock(stringResource(R.string.meta_director), film.directors.joinToString(", ").ifEmpty { null })
-            MetaBlock(stringResource(R.string.meta_cast), film.cast.joinToString(", ").ifEmpty { null })
-            MetaBlock(stringResource(R.string.meta_countries), film.countries.joinToString(", ").ifEmpty { null })
+            FilmCredits(film, synopsis = details?.synopsis)
 
             // Trailers (from /api/details).
             val trailers = details?.trailerURLs.orEmpty()
@@ -199,16 +110,8 @@ fun DetailScreen(film: Film?, details: FilmDetails?, onBack: () -> Unit) {
 
             // Seanse (full).
             if (film.showings.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.showings_header), fontSize = style.showingsHeaderFontSize, fontWeight = FontWeight.SemiBold, color = Color.White)
-                    val implied = FilmTagPills.IMPLIED_VERSIONS[LocalCountryCode.current]
-                    TagPills(FilmTagPills.rowsOf(film.showings, implied), selectedTags) { token ->
-                        selectedTags = if (token in selectedTags) selectedTags - token else selectedTags + token
-                    }
-                    Showings(film = film, showCinemaHeaders = true, maxChips = null, selectedTags = selectedTags)
-                    if (FilmTagPills.filtered(film.showings, selectedTags, implied).isEmpty()) {
-                        Text(stringResource(R.string.no_showings), color = TextSecondary, fontSize = 13.sp)
-                    }
+                FilmShowings(film, selectedTags) { token ->
+                    selectedTags = if (token in selectedTags) selectedTags - token else selectedTags + token
                 }
             }
         }
@@ -219,6 +122,124 @@ fun DetailScreen(film: Film?, details: FilmDetails?, onBack: () -> Unit) {
                 contentDescription = film.title,
                 onDismiss = { showFullPoster = false },
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DetailTopBar(film: Film?, onBack: () -> Unit) {
+    // The share link is city-scoped; the slug comes from the city-gate root.
+    val citySlug = LocalCitySlug.current
+    val shareOrigin = LocalShareOrigin.current
+    TopAppBar(
+        title = { Text(film?.title ?: "", maxLines = 1, fontSize = 18.sp) },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+            }
+        },
+        actions = {
+            // Shares the canonical `/<city>/movie?title=…` link — same URL
+            // a user would copy from the website's address bar.
+            if (film != null) {
+                val context = LocalContext.current
+                IconButton(onClick = { shareFilm(context, shareOrigin, citySlug, film.title, film.slug) }) {
+                    Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.share))
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(),
+    )
+}
+
+/** The poster beside the titles, pills and ratings. Tap or long-press on the poster opens the full-screen viewer. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FilmHeader(film: Film, originalTitle: String?, onOpenPoster: () -> Unit) {
+    val style = LocalFilmDetailStyle.current
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PosterImage(
+            chain = film.posterChain,
+            contentDescription = film.title,
+            modifier = Modifier
+                .width(150.dp)
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(10.dp))
+                .testTag(DetailPosterTag)
+                .combinedClickable(
+                    enabled = film.posterChain.isNotEmpty(),
+                    onClick = onOpenPoster,
+                    onLongClick = onOpenPoster,
+                ),
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(style.headerSpacing)) {
+            Text(film.title, fontSize = style.titleFontSize, fontWeight = style.titleWeight, color = Color.White)
+            // Original (production-language) title, when the backend
+            // reports one distinct from the Polish cinema title.
+            originalTitle?.takeIf { it.isNotBlank() }?.let { original ->
+                Text(
+                    original,
+                    fontSize = style.originalTitleFontSize,
+                    fontStyle = FontStyle.Italic,
+                    color = OriginalTitleText,
+                )
+            }
+            // Age rating / runtime / year / genre pills — the `/movie`
+            // title block shows every genre (no cap, unlike the card).
+            MetaPills(
+                runtimeMinutes = film.runtimeMinutes,
+                releaseYear = film.releaseYear,
+                genres = film.genres,
+                ageRating = film.ageRating,
+            )
+            RatingBadges(film.ratings)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CinemaLinks(links: List<CinemaLink>) {
+    val context = LocalContext.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (link in links) {
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(CardElevated)
+                    .clickable { openUrl(context, link.url) }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(link.cinema, color = CinemaBlue, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, tint = CinemaBlue, modifier = Modifier.size(13.dp))
+            }
+        }
+    }
+}
+
+/** The meta blocks. Synopsis comes from the parallel /api/details fetch; director and cast are already on the listing [film]. */
+@Composable
+private fun FilmCredits(film: Film, synopsis: String?) {
+    MetaBlock(stringResource(R.string.meta_synopsis), synopsis, markdown = true)
+    MetaBlock(stringResource(R.string.meta_director), film.directors.joinToString(", ").ifEmpty { null })
+    MetaBlock(stringResource(R.string.meta_cast), film.cast.joinToString(", ").ifEmpty { null })
+    MetaBlock(stringResource(R.string.meta_countries), film.countries.joinToString(", ").ifEmpty { null })
+}
+
+/** Every showing of [film] under its tag pills. */
+@Composable
+private fun FilmShowings(film: Film, selectedTags: Set<String>, onToggleTag: (String) -> Unit) {
+    val style = LocalFilmDetailStyle.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.showings_header), fontSize = style.showingsHeaderFontSize, fontWeight = FontWeight.SemiBold, color = Color.White)
+        val implied = FilmTagPills.IMPLIED_VERSIONS[LocalCountryCode.current]
+        TagPills(FilmTagPills.rowsOf(film.showings, implied), selectedTags, onToggleTag)
+        Showings(film = film, showCinemaHeaders = true, maxChips = null, selectedTags = selectedTags)
+        if (FilmTagPills.filtered(film.showings, selectedTags, implied).isEmpty()) {
+            Text(stringResource(R.string.no_showings), color = TextSecondary, fontSize = 13.sp)
         }
     }
 }

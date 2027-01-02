@@ -151,19 +151,25 @@ fun List<Film>.sortedFor(sort: SortOption): List<Film> = when (sort) {
 fun List<Film>.groupedByCinema(): List<CinemaSection> {
     val perCinema = LinkedHashMap<String, MutableList<Film>>()
     for (film in this) {
-        val seen = LinkedHashSet<String>()
-        for (day in film.showings) for (cg in day.cinemas) seen.add(cg.cinema)
-        for (cinema in seen) {
-            val days = film.showings.mapNotNull { day ->
-                val kept = day.cinemas.filter { it.cinema == cinema }
-                if (kept.isEmpty()) null else day.copy(cinemas = kept)
-            }
-            film.narrowedTo(days)?.let { perCinema.getOrPut(cinema) { mutableListOf() }.add(it) }
+        for (cinema in film.cinemaNames()) {
+            film.atCinema(cinema)?.let { perCinema.getOrPut(cinema) { mutableListOf() }.add(it) }
         }
     }
     return perCinema.keys
         .sortedBy { CinemaSection.pillName(it) }
         .map { CinemaSection(it, perCinema.getValue(it)) }
+}
+
+/** Every cinema playing this film, once each, in the order its days name them. */
+private fun Film.cinemaNames(): Set<String> = showings.flatMap { it.cinemas }.mapTo(LinkedHashSet()) { it.cinema }
+
+/** This film with only [cinema]'s showings, or null when it has none there. */
+private fun Film.atCinema(cinema: String): Film? {
+    val days = showings.mapNotNull { day ->
+        val kept = day.cinemas.filter { it.cinema == cinema }
+        if (kept.isEmpty()) null else day.copy(cinemas = kept)
+    }
+    return narrowedTo(days)
 }
 
 /**

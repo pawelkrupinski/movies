@@ -10,17 +10,12 @@ import Foundation
 /// leaves our own CI's XCUITest runs out of its request metrics (`WebHttpMetrics.isMeasured`):
 /// no visitor runs the app in a Simulator.
 enum KinowoUserAgent {
-    static let value = value(
-        appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
-        osVersion: ProcessInfo.processInfo.operatingSystemVersion,
-        on: device)
-
     enum Device { case hardware, simulator }
 
     #if targetEnvironment(simulator)
-    private static let device = Device.simulator
+    static let device = Device.simulator
     #else
-    private static let device = Device.hardware
+    static let device = Device.hardware
     #endif
 
     /// The header for `appVersion` on `osVersion`: the OS as iOS writes it (`18.2`, `18.2.1` — a

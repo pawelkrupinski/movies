@@ -29,7 +29,7 @@ class StartupBenchmark {
     @Test
     fun startupWithBaselineProfile() = startup(CompilationMode.Partial(BaselineProfileMode.Require))
 
-    private fun startup(compilationMode: CompilationMode) = FixtureBackend().start().use {
+    private fun startup(compilationMode: CompilationMode) = FixtureBackend(deviceClock()).start().use {
         var cityChosen = false
         rule.measureRepeated(
             packageName = KINOWO_PACKAGE,

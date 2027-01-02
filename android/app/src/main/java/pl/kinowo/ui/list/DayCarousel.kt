@@ -32,6 +32,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerInputScope
+import kotlinx.coroutines.CoroutineScope
+import pl.kinowo.filter.releasedDayStep
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import pl.kinowo.filter.DateFilter
@@ -83,175 +89,244 @@ fun DayCarousel(
     onPreviewDay: (DateFilter) -> Unit = {},
     dayColumn: @Composable (day: DateFilter, state: LazyGridState, modifier: Modifier) -> Unit,
 ) {
-    val presets = DateFilter.presets
-    val currentIndex = presets.indexOf(current).coerceAtLeast(0)
-    val previous = presets[wrappedDayIndex(currentIndex, -1, presets.size)]
-    val next = presets[wrappedDayIndex(currentIndex, +1, presets.size)]
+    val days = StripDays.around(current)
 
     // Independent scroll states for the revealed neighbours; mirrored off the
     // centre's [sharedScroll] during a drag so all three sit at the same offset.
     val previousScroll = rememberLazyGridState()
     val nextScroll = rememberLazyGridState()
 
-    // Drag offset in px: 0 = centred, negative = dragging left (next revealed
-    // from the right edge), positive = dragging right (previous revealed).
-    val dragOffset = remember { Animatable(0f) }
     var containerWidthPx by remember { mutableStateOf(0) }
-    // Guards against starting a fresh drag while a commit/recentre is mid-flight
-    // — interrupting a swap leaves the strip and the selected day out of sync.
-    var isSettling by remember { mutableStateOf(false) }
-    // True only while a finger drag is in progress; gates the scroll mirror so it
-    // does NOT chase the post-commit scroll-to-top animation (which would fire a
-    // forceRemeasure from inside that animation's layout pass and crash).
-    var dragging by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val strip = remember { StripDrag(scope) }
 
-    // Slave each neighbour to the centre's vertical scroll while the finger is
-    // down, so the revealed day shows the same rows the user was looking at.
-    // INSTANT (scrollToItem, not animate) to track the finger frame-for-frame;
-    // differing column heights are clamped silently by scrollToItem. Restricting
-    // to an active drag keeps it off the centre's own programmatic scrolls.
-    LaunchedEffect(sharedScroll, previousScroll, nextScroll) {
-        snapshotFlow {
-            Triple(dragging, sharedScroll.firstVisibleItemIndex, sharedScroll.firstVisibleItemScrollOffset)
-        }.collect { (active, index, offset) ->
-            if (!active) return@collect
-            previousScroll.scrollToItem(index, offset)
-            nextScroll.scrollToItem(index, offset)
-        }
-    }
-
-    // Slide the strip to reveal [day] fully ([target] = ∓width), flip the
-    // selected day, then recentre WITHOUT animating (the new current is now the
-    // centre column). Guarded by [isSettling] so no drag can race the swap.
-    fun commit(day: DateFilter, target: Float) {
-        isSettling = true
-        // Land the pill highlight on the committed day immediately, so it never
-        // lingers on a stale value while the slide animation plays out and so it
-        // matches the selection the upstream onCommitDay sets (no flicker).
-        onPreviewDay(day)
-        scope.launch {
-            dragOffset.animateTo(target, tween(SettleDurationMs))
-            onCommitDay(day)
-            dragOffset.snapTo(0f)
-            isSettling = false
-        }
-    }
+    MirrorScrollWhileDragged(strip, sharedScroll, previousScroll, nextScroll)
 
     Box(
         modifier
             .fillMaxSize()
             .clipToBounds()
             .onSizeChanged { containerWidthPx = it.width }
-            .pointerInput(currentIndex, containerWidthPx) {
+            .pointerInput(days.currentIndex, containerWidthPx) {
                 if (containerWidthPx == 0) return@pointerInput
-                val width = containerWidthPx.toFloat()
-                // Axis-lock the gesture. The day grid is an inner vertical scroller;
-                // by default it wins the gesture in the main pass, so a horizontal
-                // day-swipe with any vertical drift scrolled the list instead of
-                // changing the day (worst at the top, where an up-drift reveals
-                // rows). We arbitrate in the INITIAL pass, which the parent sees
-                // before the grid: once the drag crosses the touch slop, a
-                // horizontal-dominant gesture is CLAIMED for the day-swipe
-                // (consumed, so the grid never scrolls) and a vertical-dominant one
-                // is left untouched for the grid to scroll.
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    if (isSettling) return@awaitEachGesture
-                    val slop = viewConfiguration.touchSlop
-                    var dx = 0f
-                    var dy = 0f
-                    var locked = false
-
-                    // Slide the strip by [amount] px and live-preview the day a
-                    // release would land on (current until the drag crosses
-                    // CommitFraction, the neighbour past it).
-                    fun drag(amount: Float) {
-                        val offset = dragOffset.value + amount
-                        scope.launch { dragOffset.snapTo(offset) }
-                        onPreviewDay(
-                            presets[
-                                previewDayIndex(
-                                    dragOffsetPx = offset,
-                                    widthPx = width,
-                                    currentIndex = currentIndex,
-                                    count = presets.size,
-                                    commitFraction = CommitFraction,
-                                )
-                            ],
-                        )
-                    }
-
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        if (!locked) {
-                            dx += change.positionChange().x
-                            dy += change.positionChange().y
-                            if (abs(dx) < slop && abs(dy) < slop) continue
-                            // Vertical-dominant → leave it for the grid to scroll.
-                            if (abs(dx) <= abs(dy)) return@awaitEachGesture
-                            // Horizontal-dominant → claim the day-swipe.
-                            locked = true
-                            dragging = true
-                            scope.launch { dragOffset.stop() }
-                            change.consume()
-                            drag(dx)
-                        } else {
-                            val amount = change.positionChange().x
-                            change.consume()
-                            if (amount != 0f) drag(amount)
-                        }
-                    }
-
-                    if (locked) {
-                        dragging = false
-                        when {
-                            dragOffset.value <= -width * CommitFraction -> commit(next, -width)
-                            dragOffset.value >= width * CommitFraction -> commit(previous, width)
-                            // Abort: ease back to the current day, scroll untouched,
-                            // and snap the pill highlight back to the current day.
-                            else -> {
-                                onPreviewDay(current)
-                                scope.launch { dragOffset.animateTo(0f, tween(SettleDurationMs)) }
-                            }
-                        }
-                    }
-                }
+                swipeDays(strip, days, containerWidthPx.toFloat(), SwipeReport(onPreviewDay, onCommitDay))
             },
     ) {
         // Render the three-column strip (current centred at rest) only once the
         // width is known, so each column can be pinned to the container width.
         if (containerWidthPx > 0) {
-            val widthDp: Dp = with(LocalDensity.current) { containerWidthPx.toDp() }
-            // The strip is three container-widths wide and slid one width left so
-            // the centre column sits in view. Pin the Row's width to 3× explicitly:
-            // the parent Box is only ONE width wide, so without this the Row inherits
-            // a single-width max constraint and hands the first (previous) column the
-            // whole budget, leaving the centre + next columns measured at WIDTH 0 —
-            // the centre grid then composes nothing at rest and cards only appear
-            // mid-drag when the offset drags a neighbour in. The Box's clipToBounds
-            // hides the overflow; the offset places the centre at [0, width].
-            Row(
-                Modifier
-                    // Let the strip grow to three container-widths even though the
-                    // parent Box is only one wide, and ANCHOR the overflow at the
-                    // start edge (the default would CENTRE the overflow, shifting the
-                    // whole strip left by one width). Without unbounded width the Row
-                    // inherits a single-width max and the first column eats the whole
-                    // budget, leaving the centre + next columns measured at WIDTH 0 —
-                    // the centre grid then composes nothing at rest and cards only
-                    // appear mid-drag as a neighbour slides in.
-                    .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                    .requiredWidth(widthDp * 3)
-                    .fillMaxHeight()
-                    .offset { IntOffset(x = (-containerWidthPx + dragOffset.value).toInt(), y = 0) },
-            ) {
-                dayColumn(previous, previousScroll, Modifier.width(widthDp).fillMaxHeight())
-                dayColumn(current, sharedScroll, Modifier.width(widthDp).fillMaxHeight())
-                dayColumn(next, nextScroll, Modifier.width(widthDp).fillMaxHeight())
+            DayStrip(containerWidthPx, offsetPx = { strip.offset.value }) { columnModifier ->
+                dayColumn(days.previous, previousScroll, columnModifier)
+                dayColumn(days.current, sharedScroll, columnModifier)
+                dayColumn(days.next, nextScroll, columnModifier)
             }
         }
+    }
+}
+
+/** The three days on the strip: the selected one and its wrap-around neighbours. */
+private class StripDays(val currentIndex: Int) {
+    private val presets = DateFilter.presets
+    val previous = at(wrappedDayIndex(currentIndex, -1, presets.size))
+    val current = at(currentIndex)
+    val next = at(wrappedDayIndex(currentIndex, +1, presets.size))
+
+    fun at(index: Int): DateFilter = presets[index]
+
+    companion object {
+        fun around(selected: DateFilter) = StripDays(DateFilter.presets.indexOf(selected).coerceAtLeast(0))
+    }
+}
+
+/** What a swipe tells the caller: the day a release would commit to, and the day it committed. */
+private class SwipeReport(val onPreviewDay: (DateFilter) -> Unit, val onCommitDay: (DateFilter) -> Unit)
+
+/** Drive [strip] from a finger on a container [width] px wide. */
+private suspend fun PointerInputScope.swipeDays(strip: StripDrag, days: StripDays, width: Float, report: SwipeReport) {
+    // Slide the strip to reveal [day] fully ([target] = ∓width), flip the
+    // selected day, then recentre WITHOUT animating (the new current is now the
+    // centre column).
+    fun commit(day: DateFilter, target: Float) {
+        // Land the pill highlight on the committed day immediately, so it never
+        // lingers on a stale value while the slide animation plays out and so it
+        // matches the selection the upstream onCommitDay sets (no flicker).
+        report.onPreviewDay(day)
+        strip.settleOnto(target) { report.onCommitDay(day) }
+    }
+    detectDaySwipe(
+        isBlocked = { strip.isSettling },
+        onStart = { strip.grab() },
+        // Slide the strip and live-preview the day a release would land on
+        // (current until the drag crosses CommitFraction, the neighbour past it).
+        onDrag = { amount ->
+            val offset = strip.slideBy(amount)
+            val preview = previewDayIndex(offset, width, days.currentIndex, DateFilter.presets.size, CommitFraction)
+            report.onPreviewDay(days.at(preview))
+        },
+        onEnd = {
+            strip.release()
+            when (releasedDayStep(strip.offset.value, width, CommitFraction)) {
+                1 -> commit(days.next, -width)
+                -1 -> commit(days.previous, width)
+                // Abort: ease back to the current day, scroll untouched,
+                // and snap the pill highlight back to the current day.
+                else -> {
+                    report.onPreviewDay(days.current)
+                    strip.recentre()
+                }
+            }
+        },
+    )
+}
+
+/** The strip's drag: how far it is slid, whether a finger holds it, and whether a committed swipe is still landing. */
+private class StripDrag(private val scope: CoroutineScope) {
+    /** Drag offset in px: 0 = centred, negative = dragging left (next revealed from the right edge), positive =
+     *  dragging right (previous revealed). */
+    val offset = Animatable(0f)
+
+    /** True only while a finger drag is in progress; gates the scroll mirror so it does NOT chase the post-commit
+     *  scroll-to-top animation (which would fire a forceRemeasure from inside that animation's layout pass and
+     *  crash). */
+    var isDragging by mutableStateOf(false)
+        private set
+
+    /** Guards against starting a fresh drag while a commit/recentre is mid-flight — interrupting a swap leaves the
+     *  strip and the selected day out of sync. */
+    var isSettling by mutableStateOf(false)
+        private set
+
+    fun grab() {
+        isDragging = true
+        scope.launch { offset.stop() }
+    }
+
+    /** Slide by [amount] px, returning the offset slid to. */
+    fun slideBy(amount: Float): Float {
+        val target = offset.value + amount
+        scope.launch { offset.snapTo(target) }
+        return target
+    }
+
+    fun release() {
+        isDragging = false
+    }
+
+    /** Animate to [target], report the arrival, then recentre without animating. */
+    fun settleOnto(target: Float, onArrived: () -> Unit) {
+        isSettling = true
+        scope.launch {
+            offset.animateTo(target, tween(SettleDurationMs))
+            onArrived()
+            offset.snapTo(0f)
+            isSettling = false
+        }
+    }
+
+    fun recentre() {
+        scope.launch { offset.animateTo(0f, tween(SettleDurationMs)) }
+    }
+}
+
+/**
+ * Slave each neighbour to the centre's vertical scroll while the finger is
+ * down, so the revealed day shows the same rows the user was looking at.
+ * INSTANT (scrollToItem, not animate) to track the finger frame-for-frame;
+ * differing column heights are clamped silently by scrollToItem. Restricting
+ * to an active drag keeps it off the centre's own programmatic scrolls.
+ */
+@Composable
+private fun MirrorScrollWhileDragged(strip: StripDrag, centre: LazyGridState, previous: LazyGridState, next: LazyGridState) {
+    LaunchedEffect(centre, previous, next) {
+        snapshotFlow {
+            Triple(strip.isDragging, centre.firstVisibleItemIndex, centre.firstVisibleItemScrollOffset)
+        }.collect { (active, index, offset) ->
+            if (!active) return@collect
+            previous.scrollToItem(index, offset)
+            next.scrollToItem(index, offset)
+        }
+    }
+}
+
+/**
+ * Axis-locks a day swipe. The day grid is an inner vertical scroller; by default
+ * it wins the gesture in the main pass, so a horizontal day-swipe with any
+ * vertical drift scrolled the list instead of changing the day (worst at the top,
+ * where an up-drift reveals rows). We arbitrate in the INITIAL pass, which the
+ * parent sees before the grid: once the drag crosses the touch slop, a
+ * horizontal-dominant gesture is CLAIMED for the day-swipe (consumed, so the grid
+ * never scrolls) and a vertical-dominant one is left untouched for the grid to
+ * scroll.
+ */
+private suspend fun PointerInputScope.detectDaySwipe(
+    isBlocked: () -> Boolean,
+    onStart: () -> Unit,
+    onDrag: (Float) -> Unit,
+    onEnd: () -> Unit,
+) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        if (isBlocked()) return@awaitEachGesture
+        val claimed = awaitHorizontalClaim(down.id) ?: return@awaitEachGesture
+        onStart()
+        onDrag(claimed)
+        followHorizontally(down.id, onDrag)
+        onEnd()
+    }
+}
+
+/** [pointer]'s next move, or null once it lifts. */
+private suspend fun AwaitPointerEventScope.awaitHeld(pointer: PointerId): PointerInputChange? =
+    awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == pointer }?.takeIf { it.pressed }
+
+/** The horizontal distance dragged when the slop is crossed, claiming the gesture; null when it lifts first or
+ *  turns out vertical. */
+private suspend fun AwaitPointerEventScope.awaitHorizontalClaim(pointer: PointerId): Float? {
+    var dx = 0f
+    var dy = 0f
+    while (true) {
+        val change = awaitHeld(pointer) ?: return null
+        dx += change.positionChange().x
+        dy += change.positionChange().y
+        if (abs(dx) < viewConfiguration.touchSlop && abs(dy) < viewConfiguration.touchSlop) continue
+        if (abs(dx) <= abs(dy)) return null
+        change.consume()
+        return dx
+    }
+}
+
+private suspend fun AwaitPointerEventScope.followHorizontally(pointer: PointerId, onDrag: (Float) -> Unit) {
+    while (true) {
+        val change = awaitHeld(pointer) ?: return
+        val amount = change.positionChange().x
+        change.consume()
+        if (amount != 0f) onDrag(amount)
+    }
+}
+
+/**
+ * The strip of three container-wide columns, slid one width left so the centre
+ * column sits in view, then by [offsetPx].
+ */
+@Composable
+private fun DayStrip(containerWidthPx: Int, offsetPx: () -> Float, columns: @Composable (Modifier) -> Unit) {
+    val widthDp: Dp = with(LocalDensity.current) { containerWidthPx.toDp() }
+    Row(
+        Modifier
+            // Let the strip grow to three container-widths even though the
+            // parent Box is only one wide, and ANCHOR the overflow at the
+            // start edge (the default would CENTRE the overflow, shifting the
+            // whole strip left by one width). Without unbounded width the Row
+            // inherits a single-width max and the first column eats the whole
+            // budget, leaving the centre + next columns measured at WIDTH 0 —
+            // the centre grid then composes nothing at rest and cards only
+            // appear mid-drag as a neighbour slides in. The Box's clipToBounds
+            // hides the overflow; the offset places the centre at [0, width].
+            .wrapContentWidth(align = Alignment.Start, unbounded = true)
+            .requiredWidth(widthDp * 3)
+            .fillMaxHeight()
+            .offset { IntOffset(x = (-containerWidthPx + offsetPx()).toInt(), y = 0) },
+    ) {
+        columns(Modifier.width(widthDp).fillMaxHeight())
     }
 }

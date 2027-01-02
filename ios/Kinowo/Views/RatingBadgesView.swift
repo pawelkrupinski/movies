@@ -35,15 +35,12 @@ struct RatingBadgesView: View {
     @ViewBuilder
     private var imdbBadge: some View {
         if ratings.imdb != nil || ratings.imdbPending {
-            Badge.twoTone(
-                label:    "IMDb",
-                value:    ratings.imdb.map(Film.Ratings.scoreText),
-                accessibilityLabel: ratings.imdb == nil ? "rating.imdb.pending" : nil,
-                link:     BadgeLink(url: ratings.imdbURL, appURL: ratings.imdbAppURL, open: openURL),
-                colors:   BadgeColors(labelBg: Color(red: 0.961, green: 0.773, blue: 0.094),  // #f5c518
-                                      labelFg: .black,
-                                      valueFg: Color(red: 0.961, green: 0.773, blue: 0.094)),
-                style:    style
+            scoreBadge(
+                "IMDb", score: ratings.imdb, pendingLabel: "rating.imdb.pending",
+                link: BadgeLink(url: ratings.imdbURL, appURL: ratings.imdbAppURL, open: openURL),
+                colors: BadgeColors(labelBg: Color(red: 0.961, green: 0.773, blue: 0.094),  // #f5c518
+                                    labelFg: .black,
+                                    valueFg: Color(red: 0.961, green: 0.773, blue: 0.094))
             )
         }
     }
@@ -83,17 +80,27 @@ struct RatingBadgesView: View {
     @ViewBuilder
     private var filmwebBadge: some View {
         if ratings.filmweb != nil || ratings.filmwebPending {
-            Badge.twoTone(
-                label:    "FW",
-                value:    ratings.filmweb.map(Film.Ratings.scoreText),
-                accessibilityLabel: ratings.filmweb == nil ? "rating.filmweb.pending" : nil,
-                link:     BadgeLink(url: ratings.filmwebURL),
-                colors:   BadgeColors(labelBg: Color(red: 1.0, green: 0.424, blue: 0.0),     // #ff6c00
-                                      labelFg: .white,
-                                      valueFg: Color(red: 1.0, green: 0.612, blue: 0.290)),  // #ff9c4a
-                style:    style
+            scoreBadge(
+                "FW", score: ratings.filmweb, pendingLabel: "rating.filmweb.pending",
+                link: BadgeLink(url: ratings.filmwebURL),
+                colors: BadgeColors(labelBg: Color(red: 1.0, green: 0.424, blue: 0.0),     // #ff6c00
+                                    labelFg: .white,
+                                    valueFg: Color(red: 1.0, green: 0.612, blue: 0.290))   // #ff9c4a
             )
         }
+    }
+
+    /// A scored site's two-tone pill. With no score yet (`pendingLabel` says which is awaited) the label tab stands alone.
+    private func scoreBadge(_ label: String, score: Double?, pendingLabel: LocalizedStringKey,
+                            link: BadgeLink, colors: BadgeColors) -> some View {
+        Badge.twoTone(
+            label:    label,
+            value:    score.map(Film.Ratings.scoreText),
+            accessibilityLabel: score == nil ? pendingLabel : nil,
+            link:     link,
+            colors:   colors,
+            style:    style
+        )
     }
 
     private func metacriticColor(_ score: Int) -> Color {

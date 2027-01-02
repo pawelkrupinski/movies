@@ -43,3 +43,13 @@ fun previewDayIndex(
     if (kotlin.math.abs(dragOffsetPx) <= widthPx * commitFraction) return currentIndex
     return wrappedDayIndex(currentIndex, if (dragOffsetPx < 0) +1 else -1, count)
 }
+
+/**
+ * What releasing the strip at [dragOffsetPx] commits: +1 the next day (dragged
+ * left), -1 the previous one (dragged right), 0 none (short of the threshold).
+ */
+fun releasedDayStep(dragOffsetPx: Float, widthPx: Float, commitFraction: Float): Int = when {
+    dragOffsetPx <= -widthPx * commitFraction -> 1
+    dragOffsetPx >= widthPx * commitFraction -> -1
+    else -> 0
+}

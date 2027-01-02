@@ -38,8 +38,11 @@ struct LaunchEnvironment: Sendable {
         LaunchEnvironment(
             variables: hookVariables(),
             resources: Bundle.main,
-            appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+            appVersion: bundleVersion ?? "")
     }
+
+    /// The main bundle's marketing version, if it has one (a test runner's has none).
+    fileprivate static var bundleVersion: String? { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String }
 
     /// The `KINOWO_*` hooks swap production behaviour for fixtures, so a release build reads none (and
     /// carries no read of the environment: `IosLaunchEnvironmentDebugOnlySpec`).
@@ -50,4 +53,12 @@ struct LaunchEnvironment: Sendable {
         [:]
         #endif
     }
+}
+
+extension KinowoUserAgent {
+    /// This process's header, read once: the clients send it without holding the launch environment.
+    static let value = value(
+        appVersion: LaunchEnvironment.bundleVersion,
+        osVersion: ProcessInfo.processInfo.operatingSystemVersion,
+        on: device)
 }

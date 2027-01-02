@@ -85,3 +85,37 @@ struct AreaPickerSheet: View {
         dismiss()
     }
 }
+
+/// Presents `AreaPickerSheet` on the first visit to a split city (London): it fires when the catalog
+/// resolves as split and this city hasn't been seen, is shown once (`markAreaPickerSeen`) and is a
+/// no-op on flat cities.
+struct FirstVisitAreaPicker: ViewModifier {
+    @Environment(RepertoireStore.self) private var store
+    @Environment(UserPreferences.self) private var prefs
+    @State private var isPresented = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: store.catalog) { _, catalog in offerIfFirstVisit(to: catalog) }
+            .sheet(isPresented: $isPresented) {
+                AreaPickerSheet(catalog: store.catalog) { apply(disabled: $0) }
+            }
+    }
+
+    private func offerIfFirstVisit(to catalog: CinemaCatalog) {
+        if catalog.isSplit,
+           let city = prefs.selectedCity,
+           !prefs.areaPickerSeenCities.contains(city) {
+            isPresented = true
+        }
+    }
+
+    /// Reset this city's slice, then disable the unchecked areas' cinemas; other cities'
+    /// entries are preserved.
+    private func apply(disabled: [String]) {
+        var cinemas = prefs.disabledCinemas.subtracting(store.catalog.cinemas)
+        cinemas.formUnion(disabled)
+        prefs.setDisabledCinemas(cinemas)
+        if let city = prefs.selectedCity { prefs.markAreaPickerSeen(city) }
+    }
+}

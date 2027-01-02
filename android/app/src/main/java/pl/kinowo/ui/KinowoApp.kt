@@ -28,6 +28,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import pl.kinowo.R
@@ -197,18 +198,7 @@ internal fun CityGate(
     val scope = rememberCoroutineScope()
     val gate = remember { GateState() }
 
-    // One resolution attempt: the first-launch one scoped to the gate's
-    // country, or the chooser's own "use my location" button's (`manual`),
-    // which searches every country so it finds the right city even when the
-    // country tab open at the moment isn't the one the device is actually in —
-    // `onConfirm` (wired at the ViewModel) switches the app's country to match.
-    fun resolve(ask: LocationAsk, find: suspend () -> City?) = scope.launch {
-        val city = find()
-        if (city != null) gate.found(city) else gate.missed(ask)
-    }
-
-    fun resolveIn(country: String) = resolve(LocationAsk.FirstLaunch) { locate.inCountry(country, catalog.cities) }
-    fun resolveAny() = resolve(LocationAsk.ChooserButton) { locate.anyCountry(catalog.cities) }
+    val search = GateSearch(gate, catalog.cities, locate, scope)
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -216,12 +206,10 @@ internal fun CityGate(
         // `locating` is only ever true for the chooser's own button (see GateState).
         val access = if (granted) LocationAccess.Granted else LocationAccess.Missing
         val ask = if (gate.locating) LocationAsk.ChooserButton else LocationAsk.FirstLaunch
-        when (val step = GateStep.afterPermission(access, ask, start?.countryCode)) {
-            GateStep.ResolveAnywhere -> resolveAny()
-            is GateStep.ResolveIn -> resolveIn(step.countryCode)
-            else -> gate.denied()
-        }
+        // The dialog has just answered, so a step never asks it again.
+        search.carryOut(GateStep.afterPermission(access, ask, start?.countryCode), askPermission = gate::denied)
     }
+    val askPermission = { permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
 
     // Keyed on the start rather than fired once: it arrives asynchronously and
     // changes when the user switches countries, and each value gets its own
@@ -235,27 +223,47 @@ internal fun CityGate(
         // The user reached this gate by naming a country, so the answer they are
         // owed is that country's cities — not a location fix, and not the
         // permission dialog that taking one would raise.
-        when (val step = GateStep.opening(opening, coarseLocationAccess(context))) {
-            GateStep.ShowChooser -> gate.showChooser = true
-            is GateStep.ResolveIn -> resolveIn(step.countryCode)
-            else -> permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-        }
+        search.carryOut(GateStep.opening(opening, coarseLocationAccess(context)), askPermission)
     }
 
     // The chooser's own "use my location" button — re-runs the same check on
-    // demand instead of only once on first launch, but unscoped (see
-    // `resolveAny`): reuses `permissionLauncher` rather than a parallel
-    // permission flow.
+    // demand instead of only once on first launch, but unscoped: reuses
+    // `permissionLauncher` rather than a parallel permission flow.
     fun locateMe() {
         gate.locating = true
         gate.locateFailed = false
-        when (GateStep.locateMe(coarseLocationAccess(context))) {
-            GateStep.ResolveAnywhere -> resolveAny()
-            else -> permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-        }
+        search.carryOut(GateStep.locateMe(coarseLocationAccess(context)), askPermission)
     }
 
     GateContent(gate, catalog, start?.countryCode, actions, onLocateMe = ::locateMe)
+}
+
+/** Carries out a [GateStep]. A resolution attempt is the first-launch one scoped to the gate's country, or the
+ *  chooser's own "use my location" button's, which searches every country so it finds the right city even when the
+ *  country tab open at the moment isn't the one the device is actually in — `onConfirm` (wired at the ViewModel)
+ *  switches the app's country to match. */
+private class GateSearch(
+    private val gate: GateState,
+    private val cities: List<City>,
+    private val locate: NearestCity,
+    private val scope: CoroutineScope,
+) {
+    fun carryOut(step: GateStep, askPermission: () -> Unit) {
+        when (step) {
+            GateStep.ResolveAnywhere -> resolve(LocationAsk.ChooserButton) { locate.anyCountry(cities) }
+            is GateStep.ResolveIn -> resolve(LocationAsk.FirstLaunch) { locate.inCountry(step.countryCode, cities) }
+            GateStep.ShowChooser -> gate.showChooser = true
+            GateStep.AskPermission -> askPermission()
+            GateStep.Denied -> gate.denied()
+        }
+    }
+
+    private fun resolve(ask: LocationAsk, find: suspend () -> City?) {
+        scope.launch {
+            val city = find()
+            if (city != null) gate.found(city) else gate.missed(ask)
+        }
+    }
 }
 
 @Composable

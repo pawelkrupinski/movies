@@ -64,17 +64,8 @@ fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
     // Observed here (not read off the StateFlow inside the VM) so hiding a film
     // or unticking a cinema recomposes the grid — see filmsFor's comment.
     val hidden by viewModel.hiddenFilms.collectAsState()
-    // The one cinema axis: an exclusion set the Filtry sheet's "Kina" section
-    // writes. `catalog` carries the city's area grouping, which that section
-    // renders as groups on a split city (e.g. London) and the first-visit area
-    // dialog below reads.
-    val catalog by viewModel.catalog.collectAsState()
+    // The one cinema axis: an exclusion set the Filtry sheet's "Kina" section writes.
     val disabledCinemas by viewModel.disabledCinemas.collectAsState()
-    val selectedCity by viewModel.selectedCity.collectAsState()
-    val areaPickerSeen by viewModel.areaPickerSeenCities.collectAsState()
-    // Scopes the Filtry icon's "any filter on?" check to this city — the
-    // excluded set is global across cities.
-    val cityCinemas = remember(films) { FilterFacets.allCinemas(films) }
 
     // Wide viewports (tablets, and phones rotated to landscape) host search
     // inline on the top bar; narrow ones (portrait phones) keep it as the
@@ -88,12 +79,52 @@ fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
     var showFilters by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    // The grid has no day tabs — the selected day is changed by swiping the
-    // grid horizontally (left = next day, right = previous, wrapping the
-    // ordered day list). Two affordances stand in for an explicit control
-    // (mirroring the iOS app):
-    //  • a momentary centre label naming the day on each swipe, and
-    //  • a once-a-day swipe hint until the user's first-ever swipe.
+    val moviesLoaded = films.isNotEmpty()
+    val swipe = rememberDaySwipe(viewModel, moviesLoaded)
+    PosterPurgeEffect(viewModel, moviesLoaded)
+
+    Box(Modifier.fillMaxSize()) {
+        // Edge-to-edge: keep the custom top chrome below the status bar and the
+        // grid above the nav bar. (DetailScreen's Scaffold handles its own insets.)
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
+            TopChrome(viewModel, films, wide, swipe) { showFilters = true }
+
+            val fetch = if (isLoading) Fetch.Running else Fetch.Settled
+            ListBody(
+                viewModel = viewModel,
+                content = ListContent.of(fetch, error, filmCount = films.size),
+                listing = Listing(films, hidden, disabledCinemas),
+                carousel = swipe.carousel,
+                wide = wide,
+                onOpenFilm = onOpenFilm,
+            )
+        }
+
+        CentreOverlay(swipe.hint, swipe.tabLabel)
+    }
+
+    FiltersSheetHost(viewModel, films, showFilters, sheetState) { showFilters = false }
+}
+
+/** What swiping between days shows: the carousel's wiring, the highlighted pill and the two centre overlays. */
+private class DaySwipe(
+    val carousel: Carousel,
+    val highlighted: DateFilter,
+    val hint: SwipeHint,
+    val tabLabel: String?,
+)
+
+private enum class SwipeHint { Shown, Hidden }
+
+/**
+ * The grid has no day tabs — the selected day is changed by swiping the grid
+ * horizontally (left = next day, right = previous, wrapping the ordered day
+ * list). Two affordances stand in for an explicit control (mirroring the iOS app):
+ *  • a momentary centre label naming the day on each swipe, and
+ *  • a once-a-day swipe hint until the user's first-ever swipe.
+ */
+@Composable
+private fun rememberDaySwipe(viewModel: KinowoViewModel, moviesLoaded: Boolean): DaySwipe {
     val tabLabel = rememberDayLabelFlash(viewModel.dateFilter, viewModel.dateFilter.labelText())
     var showSwipeHint by remember { mutableStateOf(false) }
 
@@ -121,52 +152,41 @@ fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
     var previewDay by remember { mutableStateOf(viewModel.dateFilter) }
     LaunchedEffect(viewModel.dateFilter) { previewDay = viewModel.dateFilter }
 
-    val moviesLoaded = films.isNotEmpty()
     SwipeHintEffect(viewModel, moviesLoaded) { showSwipeHint = it }
-    PosterPurgeEffect(viewModel, moviesLoaded)
+    val hint = if (showSwipeHint) SwipeHint.Shown else SwipeHint.Hidden
+    return DaySwipe(Carousel(sharedScroll, onCommitDay, onPreviewDay = { previewDay = it }), previewDay, hint, tabLabel)
+}
 
-    Box(Modifier.fillMaxSize()) {
-        // Edge-to-edge: keep the custom top chrome below the status bar and the
-        // grid above the nav bar. (DetailScreen's Scaffold handles its own insets.)
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
-            // ── top chrome ────────────────────────────────────────────────────
-            DateBar(
-                wide = wide,
-                highlighted = previewDay,
-                filtersActive = viewModel.filtersActive(cityCinemas),
-                search = SearchText(viewModel.search, onChange = { viewModel.search = it }),
-                onSelect = { day -> selectDayKeepingTopFlat(sharedScroll) { viewModel.dateFilter = day } },
-                onOpenFilters = { showFilters = true },
-            )
+/** Above the grid: the date bar, and on a split city's first visit the area dialog. Nothing sits between the date
+ *  bar and the grid: the cinema filter lives in the Filtry sheet ("Kina"), not in a pulldown bar here. */
+@Composable
+private fun TopChrome(viewModel: KinowoViewModel, films: List<Film>, wide: Boolean, swipe: DaySwipe, onOpenFilters: () -> Unit) {
+    // `catalog` carries the city's area grouping, which the Filtry sheet renders as
+    // groups on a split city (e.g. London) and the first-visit area dialog reads.
+    val catalog by viewModel.catalog.collectAsState()
+    val selectedCity by viewModel.selectedCity.collectAsState()
+    val areaPickerSeen by viewModel.areaPickerSeenCities.collectAsState()
+    // Scopes the Filtry icon's "any filter on?" check to this city — the
+    // excluded set is global across cities.
+    val cityCinemas = remember(films) { FilterFacets.allCinemas(films) }
 
-            // Nothing sits between the date bar and the grid: the cinema filter
-            // lives in the Filtry sheet ("Kina"), not in a pulldown bar here.
+    DateBar(
+        wide = wide,
+        highlighted = swipe.highlighted,
+        filtersActive = viewModel.filtersActive(cityCinemas),
+        search = SearchText(viewModel.search, onChange = { viewModel.search = it }),
+        onSelect = { day -> selectDayKeepingTopFlat(swipe.carousel.sharedScroll) { viewModel.dateFilter = day } },
+        onOpenFilters = onOpenFilters,
+    )
 
-            // First visit to a split city: ask which areas to show (all
-            // pre-selected). Shown once per city; no-op on flat cities.
-            catalog.cityAwaitingAreaPick(selectedCity, areaPickerSeen)?.let { city ->
-                AreaPickerDialog(
-                    catalog = catalog,
-                    onConfirm = { kept -> viewModel.completeAreaPicker(city, kept) },
-                )
-            }
-
-            // ── content ───────────────────────────────────────────────────────
-            val fetch = if (isLoading) Fetch.Running else Fetch.Settled
-            ListBody(
-                viewModel = viewModel,
-                content = ListContent.of(fetch, error, filmCount = films.size),
-                listing = Listing(films, hidden, disabledCinemas),
-                carousel = Carousel(sharedScroll, onCommitDay, onPreviewDay = { previewDay = it }),
-                wide = wide,
-                onOpenFilm = onOpenFilm,
-            )
-        }
-
-        CentreOverlay(showSwipeHint, tabLabel)
+    // First visit to a split city: ask which areas to show (all
+    // pre-selected). Shown once per city; no-op on flat cities.
+    catalog.cityAwaitingAreaPick(selectedCity, areaPickerSeen)?.let { city ->
+        AreaPickerDialog(
+            catalog = catalog,
+            onConfirm = { kept -> viewModel.completeAreaPicker(city, kept) },
+        )
     }
-
-    FiltersSheetHost(viewModel, films, showFilters, sheetState) { showFilters = false }
 }
 
 /** Flash the newly-selected day's label on each swipe, then fade it after 0.7 s. Re-keying on [dateFilter] cancels
@@ -271,8 +291,8 @@ private fun gridBottomInset(wide: Boolean): Dp = if (wide) 12.dp else SearchBarB
 /** Centre overlays. The hint takes precedence over the momentary label so the two pills never stack on top of each
  *  other. */
 @Composable
-private fun BoxScope.CentreOverlay(showSwipeHint: Boolean, tabLabel: String?) {
-    if (showSwipeHint) {
+private fun BoxScope.CentreOverlay(hint: SwipeHint, tabLabel: String?) {
+    if (hint == SwipeHint.Shown) {
         SwipeHintOverlay(Modifier.align(Alignment.Center))
     } else {
         tabLabel?.let { TabLabelOverlay(it, Modifier.align(Alignment.Center)) }

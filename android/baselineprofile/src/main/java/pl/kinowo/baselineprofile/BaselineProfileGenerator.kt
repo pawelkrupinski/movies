@@ -18,7 +18,7 @@ class BaselineProfileGenerator {
     val rule = BaselineProfileRule()
 
     @Test
-    fun coldStartBrowseAndOpenFilm() = FixtureBackend().start().use {
+    fun coldStartBrowseAndOpenFilm() = FixtureBackend(deviceClock()).start().use {
         var cityChosen = false
         rule.collect(packageName = KINOWO_PACKAGE) {
             if (!cityChosen) chooseFixtureCity().also { cityChosen = true }
