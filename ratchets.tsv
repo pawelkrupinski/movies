@@ -35,6 +35,7 @@ table-language	test/resources/test-length-baseline.tsv	Scala
 table-language	test/resources/scala-construction-baseline.tsv	Scala
 table-language	test/resources/scala-family-baseline.tsv	Scala
 table-language	test/resources/scala-hand-json-baseline.tsv	Scala
+table-language	test/resources/scala-hand-release-baseline.tsv	Scala
 table-language	test/resources/scala-mixed-baseline.tsv	Scala
 table-language	test/resources/scala-point-markers-baseline.tsv	Scala
 table-language	test/resources/scala-ports-baseline.tsv	Scala
@@ -104,7 +105,7 @@ table	test/resources/design-introductions.tsv	trailers=Design:scope;limited=yes
 table	test/resources/scala-warnings-introductions.tsv	trailers=Warnings:kind;limited=yes
 table	test/resources/family-exceptions.tsv	trailers=Design:family;limited=yes;standing=Python and JS/TS families kept on purpose
 table	scripts/design-rules/fanout-allow.tsv	kinds=allow;limited=no
-table	test/resources/scala-mixed-exceptions.tsv	trailers=Design:mixed,clock-reads,repeat-reads,construction-io,copies,test-clone-lines,swallowed-error,partial-call,boolean-parameter,parameters,string-id,hand-json,value-class-lambda,port-bare-impl,private-transport,port-subclass-client,catch-all,impl-suffix,magic-duration,println,await-unsafe,raw-sql,pool-creation,loop-query,default-boolean,default-collaborator,family;limited=yes;standing=Mixed methods, read call chains and clone groups kept as exceptions
+table	test/resources/scala-mixed-exceptions.tsv	trailers=Design:mixed,clock-reads,repeat-reads,construction-io,copies,test-clone-lines,swallowed-error,partial-call,boolean-parameter,parameters,string-id,hand-json,value-class-lambda,hand-release,port-bare-impl,private-transport,port-subclass-client,catch-all,impl-suffix,magic-duration,println,await-unsafe,raw-sql,pool-creation,loop-query,default-boolean,default-collaborator,family;limited=yes;standing=Mixed methods, read call chains and clone groups kept as exceptions
 table	test/resources/shell-keeps.tsv	kinds=keep;limited=no
 table	test/resources/sleep-exceptions.tsv	trailers=Design:sleep-use;limited=yes;unlisted=use(s) with no row in test/resources/sleep-exceptions.tsv -- take the root's `sleep` (tools.Sleep), wait on an event, or add a dated row saying why
 table	test/resources/concurrency-exceptions.tsv	trailers=Design:lock-use,volatile-use,thread-new;limited=yes;standing=Locks, volatiles and hand-made threads kept as exceptions

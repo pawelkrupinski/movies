@@ -30,12 +30,10 @@ object WarningSuppressions {
   def of(sources: Seq[(String, String)]): Seq[Hit] = SourceHits.in(Kind, sources)(hitsIn)
 
   /** The rows bin/quality_ratchet.py holds: the vacuity floor's count, the limit, then a row per source holding one. */
-  def rows(sources: Int, hits: Seq[Hit]): Seq[String] =
-    Seq(s"scanned\t$Kind-sources\t$sources", s"limit\t$Kind\t0") ++ SourceHits.countRows(Kind, hits)
+  def rows(sources: Int, hits: Seq[Hit]): Seq[String] = SourceHits.flooredRows(Kind, sources, hits)
 
   /** One line an annotation for bin/ratchet-explain, naming the remedy. */
-  def explained(hits: Seq[Hit]): Seq[String] =
-    SourceHits.explained(Kind, hits.map(hit => hit.copy(written = s"${hit.written}: $Remedy")))
+  def explained(hits: Seq[Hit]): Seq[String] = SourceHits.remedied(Kind, hits, Remedy)
 
   private def hitsIn(path: String, tree: Tree): Seq[Hit] =
     tree

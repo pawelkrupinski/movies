@@ -149,6 +149,17 @@ one as a dated, specific row of `scala-warnings-exceptions.tsv` under `Design:`.
 compatibility files, where one of two imports is always unused) are `suppress-warnings` rows of `test/resources/suppress-warnings-exceptions.tsv`, each its
 file's annotation count, the baseline holding none; a new one is fixed or takes a row there under `Design: suppress-warnings`. `scripts/ratchet-explain suppress-warnings <path>` lists each.
 
+## A resource opened in a method is released by a closure
+
+**A `finally` that releases by hand what its method opened** (the owner, 2027-01-02: "resources opened in a method are
+released by a closure"; every Scala source, main and test, `ratchets.quality.HandReleases`, the library's v0.75.0, opted
+in by `quality/baselines/measure-rules.tsv`) is counted per source into `test/resources/scala-hand-release-baseline.tsv`
+(`hand-release`, limit 0, only falling, no trailer admits a rise; a block that must stay is a dated
+`scala-mixed-exceptions.tsv` row). Use `scala.util.Using.resource` / `Using.Manager`, or a loan helper built on them. An
+`ExecutorService` is `AutoCloseable` since JDK 19 and its `close()` waits up to a day, so it takes a loan that shuts it
+down with a bounded, logged wait, never `Using.resource`. Release order and exceptions are behaviour: `Using` releases in
+reverse order of acquisition and keeps the body's exception, suppressing the release's.
+
 ## Coverage only falls; surviving mutants go to zero
 
 **Coverage only falls; surviving mutants go to zero** (the owner, 2026-12-25; production Scala, the shared library's v0.46.0 report

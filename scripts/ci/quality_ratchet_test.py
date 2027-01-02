@@ -31,6 +31,7 @@ CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
 PORTS = "test/resources/scala-ports-baseline.tsv"
 SOURCE_RULES = "test/resources/scala-source-rules-baseline.tsv"
 TEST_DUPLICATION = "test/resources/test-duplication-baseline.tsv"
+HAND_RELEASE = "test/resources/scala-hand-release-baseline.tsv"
 TEST_LENGTH = "test/resources/test-length-baseline.tsv"
 FAMILY = "test/resources/scala-family-baseline.tsv"
 QUALITY_EXCEPTIONS = "test/resources/quality-exceptions.tsv"
@@ -71,6 +72,8 @@ hand-json\ta/src/main/scala/A.scala\t4
 limit\tvalue-class-lambda\t0
 value-class-lambda\ta/src/test/scala/ASpec.scala\t2
 limit\tpoint-marker\t0
+limit\thand-release\t0
+hand-release\ta/src/main/scala/A.scala\t2
 limit\tport-bare-impl\t0
 port-bare-impl\ta/src/test/scala/ASpec.scala\t3
 limit\tprivate-transport\t0
@@ -116,7 +119,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, VALUE_CLASS: ROWS, POINTS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, TEST_LENGTH: ROWS, PORTS: ROWS, SOURCE_RULES: ROWS, FAMILY: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, VALUE_CLASS: ROWS, HAND_RELEASE: ROWS, POINTS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, TEST_LENGTH: ROWS, PORTS: ROWS, SOURCE_RULES: ROWS, FAMILY: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -616,6 +619,22 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.assert_only_unrecorded(rows(f"value-class-lambda\t{frozen}\t1", drop=(f"value-class-lambda\t{frozen}",)),
                                     f"value-class-lambda {frozen} 2 -> 1")
         self.commit({"test/resources/scala-mixed-exceptions.tsv": f"value-class-lambda\t{new}\t2026-12-17\twhy\t1\n"}, "keep one")
+        self.assert_passes(added)
+
+    def test_a_hand_release_added_or_raised_is_refused_whatever_the_trailer_an_exception_row_keeps_one(self):
+        """The hand-release baseline (the owner, 2027-01-02: "resources opened in a method are released by a closure") only
+        falls: a source with a new `finally` releasing by hand is refused whatever the trailer, a frozen source never rises,
+        a fall is recorded, and only a dated row of scala-mixed-exceptions.tsv keeps one."""
+        frozen, new = "a/src/main/scala/A.scala", "a/src/test/scala/BSpec.scala"
+        added = rows(f"hand-release\t{new}\t1")
+        head = self.commit({HAND_RELEASE: added}, "a finally that closes\n\nDesign: no trailer admits it")
+        self.assert_fails(added, "BSpec.scala", rng=f"{self.base}..{head}")
+        self.commit({HAND_RELEASE: ROWS}, "back")
+        self.assert_fails(rows(f"hand-release\t{frozen}\t3", drop=(f"hand-release\t{frozen}",)),
+                          f"hand-release {frozen}: 3, past its baseline 2")
+        self.assert_only_unrecorded(rows(f"hand-release\t{frozen}\t1", drop=(f"hand-release\t{frozen}",)),
+                                    f"hand-release {frozen} 2 -> 1")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": f"hand-release\t{new}\t2027-01-02\twhy\t1\n"}, "keep one")
         self.assert_passes(added)
 
     def test_a_misplaced_marker_is_refused_outright_a_test_without_a_marker_is_no_finding(self):

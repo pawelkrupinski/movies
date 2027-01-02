@@ -328,6 +328,10 @@ Good: `enum PosterLoadResult { case Succeeded, Failed, NotAttempted }`.
 `Await` / `Unsafe`; no raw SQL; no pool or thread creation; no repository call inside a loop; no default on a `Boolean` or a
 collaborator parameter. A site that must stay is a dated `scala-mixed-exceptions.tsv` row.
 
+**A resource opened in a method is released by a closure** (every Scala source, limit 0; `hand-release`): `Using.resource` /
+`Using.Manager` or a loan built on them, never a hand-written `finally`; never `Using.resource` over an executor (its
+`close()` waits up to a day).
+
 **Warnings are fixed, not silenced:** `@SuppressWarnings` / `@nowarn` count everywhere (one `-Werror` needs is a dated row of
 `suppress-warnings-exceptions.tsv`); an `@unused` or `@nowarn` in production Scala says why in 3+ words beside it. Unused code fails
 the build. **Scala warnings are frozen and only fall** (the `Lint` compile, `scala-warnings-baseline.tsv`; never write its warnings

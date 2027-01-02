@@ -1,6 +1,6 @@
 package ratchets.quality
 
-import ratchets.config.{MeasureRules, Parallel, ParametersRule}
+import ratchets.config.{MeasureRules, OptInKind, Parallel, ParametersRule}
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
@@ -56,7 +56,9 @@ import scala.jdk.CollectionConverters.*
   * source's JSON read by hand (HandJson, when a profile names `json-lookup` rows: `play-json`; limit 0);
   * port-bare-impl / private-transport / port-subclass-client a port's chain broken (PortDecorators, the `port` rows of
   * quality/baselines/port-rules.tsv; limit 0); construction-io a type reaching IO while
-  * it is built (ConstructionIo, over `--construction`, `EffectSites`' third output; limit 0)
+  * it is built (ConstructionIo, over `--construction`, `EffectSites`' third output; limit 0); hand-release a main or
+  * test source's `finally` blocks releasing a value their own method bound (HandReleases, the measure rules' `opt-in`
+  * row; limit 0; scanned hand-release-sources)
   *
   * ratchets.quality.QualityReport --root <repository> --rows <out> --tasty-inputs <in> --effects <in> --touches
   * <in> [--construction <in>] [--collaborators <in>] [--report <markdown out>] [--files <out>] [--explain <out>]
@@ -212,6 +214,7 @@ object QualityReport {
     private val listEmpties = ListEmpties.of(everySource.map(s => s.path -> s.text))
     private val suppressions = WarningSuppressions.of(everySource.map(s => s.path -> s.text))
     private val optionalBooleans = OptionalBooleans.of(everySource.map(s => s.path -> s.text))
+    private val handReleases = Option.when(rules.optIns(OptInKind.HandRelease))(HandReleases.of(everySource.map(s => s.path -> s.text)))
     private val ports = PortDecorators.declared(root)
     private val portLinks = PortDecorators.measure(if (ports.isEmpty) Nil else PortDecorators.sources(root, rules), ports)
     private val construction =
@@ -232,6 +235,7 @@ object QualityReport {
         HandJson.rows(measurement.handJson, rules.knowledge.json) ++
         (if (ports.isEmpty) Nil else PortDecorators.rows(portLinks)) ++
         construction.toSeq.flatMap(ConstructionIo.rows) ++
+        handReleases.toSeq.flatMap(SourceHits.flooredRows(HandReleases.Kind, everySource.size, _)) ++
         testMethods.toSeq.flatMap(TestClones.lengthRows)
 
     /** One line for each safety finding, test clone copy, string id, empty List, List append and json cursor walk. */
@@ -243,7 +247,8 @@ object QualityReport {
         SourceRules.explained(sourceRules) ++
         FamilyReport.explained(families, familyLimits) ++ PointMarkers.explained(pointMarkers) ++
         OptionalBooleans.explained(optionalBooleans) ++ effects.explained ++ HandJson.explained(measurement.handJson) ++
-        PortDecorators.explained(portLinks) ++ construction.toSeq.flatMap(ConstructionIo.explained)
+        PortDecorators.explained(portLinks) ++ construction.toSeq.flatMap(ConstructionIo.explained) ++
+        handReleases.toSeq.flatMap(HandReleases.explained)
 
     def report: Seq[String] =
       QualityReport.report(sources, measured) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++

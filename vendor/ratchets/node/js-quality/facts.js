@@ -8,9 +8,11 @@
 const path = require('node:path');
 const {
   children, nodesIn, walk, dotted, effectOf, effectOfModule, memberRoot, moduleSource, effectAt, isFunction, declarationOf, loadStatements,
-  patternNames,
+  patternNames, isPureRead, pureLoads,
 } = require('./facts_syntax');
-const { importBindings, classicGlobals, globalCallsAtLoad, functionFacts, moduleReferences } = require('./facts_functions');
+const {
+  importBindings, classicGlobals, globalCallsAtLoad, plainConstants, functionFacts, moduleReferences,
+} = require('./facts_functions');
 const { scriptProgram } = require('./svelte_parse');
 
 const AtImport = new Set(['clock', 'process', 'env', 'network', 'storage', 'random', 'files']);
@@ -32,35 +34,39 @@ function countEffects(root, { intoFunctions, effectIn = effectAt }) {
 
 // local name -> the effect a call through it runs: a binding of an effectful node module, or of a member of a required one
 // (`const fsp = require('fs').promises`)
-function effectNames(program, bindings) {
+function effectNames(program, bindings, pure) {
   const found = new Map([...bindings].filter(([, bound]) => bound.effect).map(([name, bound]) => [name, bound.effect]));
   for (const d of program.body.filter((s) => s.type === 'VariableDeclaration').flatMap((s) => s.declarations)) {
-    const effect = d.init && effectOfModule(moduleSource(memberRoot(d.init)));
+    const load = d.init && memberRoot(d.init);
+    const effect = load && !pure.has(load) && effectOfModule(moduleSource(load));
     if (effect) patternNames(d.id).forEach((name) => found.set(name, effect));
   }
   return found;
 }
 
 // The effect a node runs as its module loads: loading a module is none (`require(..)` as `import`); calling one is.
-function effectAtLoad(node, parent, names) {
+function effectAtLoad(node, parent, { names, bindings, pure }) {
   if (typeof moduleSource(node) === 'string') return null;
   if (node.type !== 'CallExpression') return effectAt(node, parent);
-  const root = memberRoot(node.callee);
-  return root.type === 'Identifier' ? names.get(root.name) || null : effectOfModule(moduleSource(root));
+  const { callee } = node;
+  const root = memberRoot(callee);
+  if (root.type !== 'Identifier') return pure.has(root) ? null : effectOfModule(moduleSource(root));
+  if (isPureRead(root, callee.object === root ? callee : null, bindings.get(root.name)?.source)) return null;
+  return names.get(root.name) || null;
 }
 
 // How often each effect kind a module's load runs (outside its definitions) is touched, those of `AtImport` summed.
-function importIo(program, bindings) {
-  const names = effectNames(program, bindings);
-  const effectIn = (node, parent) => effectAtLoad(node, parent, names);
+function importIo(program, bindings, pure) {
+  const loading = { names: effectNames(program, bindings, pure), bindings, pure };
+  const effectIn = (node, parent) => effectAtLoad(node, parent, loading);
   const counts = loadStatements(program).flatMap((statement) => Object.entries(countEffects(statement, { intoFunctions: false, effectIn })));
   return counts.filter(([kind]) => AtImport.has(kind)).reduce((sum, [, n]) => sum + n, 0);
 }
 
 
 // Module-level names a function may write: every `let` / `var`, and every `const` bound to a container.
-function moduleBindings(program) {
-  const declarators = program.body.map(declarationOf).filter((s) => s.type === 'VariableDeclaration')
+function moduleBindings(statements) {
+  const declarators = statements.map(declarationOf).filter((s) => s.type === 'VariableDeclaration')
     .flatMap((s) => s.declarations.filter((d) => d.id.type === 'Identifier').map((d) => ({ name: d.id.name, kind: s.kind, init: d.init })));
   const namesOf = (keep) => new Set(declarators.filter(keep).map((d) => d.name));
   return {
@@ -97,13 +103,31 @@ function writtenName(node, { rebindable, containers }) {
   return root !== null && (rebindable.has(root) || containers.has(root)) ? root : null;
 }
 
+// `bindings` less the names `statements` declare themselves.
+function unshadowed({ rebindable, containers }, statements) {
+  const own = new Set();
+  statements.map(declarationOf).filter((s) => s.type === 'VariableDeclaration')
+    .forEach((s) => s.declarations.forEach((d) => patternNames(d.id, own)));
+  const kept = (names) => new Set([...names].filter((name) => !own.has(name)));
+  return { rebindable: kept(rebindable), containers: kept(containers) };
+}
+
+// The names of `bindings` written under `root`, added to `written`.
+function addWritten(root, bindings, written) {
+  walk(root, (node) => { const name = writtenName(node, bindings); if (name) written.add(name); });
+}
+
 function moduleState(program) {
-  const bindings = moduleBindings(program);
+  // a Svelte instance script's variables are each component instance's; what it runs -- its functions, and its own top level,
+  // once an instance -- still writes the module script's
+  const shared = moduleBindings(program.body.filter((statement) => !statement.perInstance));
+  const fromInstance = unshadowed(shared, program.body.filter((statement) => statement.perInstance));
   const written = new Set();
   for (const statement of program.body) {
-    walk(statement, (node) => {
+    if (statement.perInstance) addWritten(statement, fromInstance, written);
+    else walk(statement, (node) => {
       if (!isFunction(node)) return true;
-      if (node.body) walk(node.body, (inner) => { const name = writtenName(inner, bindings); if (name) written.add(name); });
+      if (node.body) addWritten(node.body, shared, written);
       return false;
     });
   }
@@ -147,7 +171,7 @@ function names(file, program) {
 }
 
 // THE OPTIONAL BOOLEANS (no optional booleans if possible: use enums): a TS union of `boolean`
-// with `null` or `undefined`, and an optional `?: boolean` property or parameter -- a three-state value that wants a
+// with `null` or `undefined` and nothing else (`string | boolean | null` is a union of values, no flag), and an optional `?: boolean` property or parameter -- a three-state value that wants a
 // named enum. JS has no types to read, so only TS files hold any.
 const absent = new Set(['TSNullKeyword', 'TSUndefinedKeyword']);
 const isBooleanType = (annotation) => Boolean(annotation) && annotation.typeAnnotation && annotation.typeAnnotation.type === 'TSBooleanKeyword';
@@ -157,21 +181,23 @@ function optionalBooleans(program) {
   walk(program, (node) => {
     if (node.type === 'TSUnionType') {
       const kinds = node.types.map((t) => t.type);
-      if (kinds.includes('TSBooleanKeyword') && kinds.some((k) => absent.has(k))) count += 1;
+      const present = kinds.filter((k) => !absent.has(k));
+      if (present.length < kinds.length && present.join() === 'TSBooleanKeyword') count += 1;
     } else if (node.optional && /^(TSPropertySignature|PropertyDefinition|Identifier)$/.test(node.type) && isBooleanType(node.typeAnnotation)) count += 1;
   });
   return count;
 }
 
-// A file's facts, the shape model.Module reads.
-function factsOf(file, program, known = new Set()) {
+// A file's facts, the shape model.Module reads; `known` the files measured, `constants` each one's plain constants.
+function factsOf(file, program, known = new Set(), constants = new Map()) {
   const { names: found, classes } = names(file, program);
   const bindings = importBindings(file, program, known);
+  const pure = pureLoads(program);
   return {
     path: file,
     names: found,
-    effects: countEffects(program, { intoFunctions: true }),
-    importIo: importIo(program, bindings),
+    effects: countEffects(program, { intoFunctions: true, effectIn: (node, parent) => (pure.has(node) ? null : effectAt(node, parent)) }),
+    importIo: importIo(program, bindings, pure),
     // a Svelte script is a module: it declares no page global
     globals: file.endsWith('.svelte') ? [] : classicGlobals(program),
     globalCallsAtLoad: globalCallsAtLoad(program, bindings),
@@ -179,7 +205,7 @@ function factsOf(file, program, known = new Set()) {
     state: moduleState(program),
     statefulTypes: classes.filter((c) => c.stateful).map((c) => c.name),
     abstractTypes: classes.filter((c) => c.abstract).length + (exportsOnlyTypes(program) ? 1 : 0),
-    functions: functionFacts(file, program, known),
+    functions: functionFacts(file, program, { known, constants }),
     references: moduleReferences(file, program, known),
   };
 }
@@ -222,8 +248,11 @@ function parsedEach(files, read) {
 // Every file's facts.
 function measureFacts(files, texts) {
   const known = new Set(files);
-  const { results, unparsed } = parsedEach(files, (file, parsers) => factsOf(file, programOf(file, texts.get(file), parsers), known));
-  return { facts: results, unparsed };
+  const parsed = parsedEach(files, (file, parsers) => [file, programOf(file, texts.get(file), parsers)]);
+  const programs = new Map(parsed.results);
+  const constants = new Map(parsed.results.map(([file, program]) => [file, plainConstants(program)]));
+  const { results, unparsed } = parsedEach([...programs.keys()], (file) => factsOf(file, programs.get(file), known, constants));
+  return { facts: results, unparsed: [...parsed.unparsed, ...unparsed] };
 }
 
 module.exports = { measureFacts, parsedEach, factsOf, effectOf, parse, walk, children, nodesIn, dotted };

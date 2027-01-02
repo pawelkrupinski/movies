@@ -54,6 +54,7 @@ for m in "${mutants[@]}"; do
   mkdir -p "$work/mutants/$i/library" && cp -R "$REPO_ROOT/vendor/ratchets/python/ratchets" "$work/mutants/$i/library/"
   target="$work/mutants/$i/quality_ratchet.py"
   case "$name" in # the engine: violations, growth, limits, the rename credit, in whichever file of the library holds the text
+    "family: a renamed root"*) target="$work/mutants/$i/family_renames.py" ;;
     "baseline_ratchet.py: "*) target=$(grep -l -F -- "$from" "$work/mutants/$i/library/ratchets/"{baseline_ratchet,renames,git_renames}.py | head -1) ;;
   esac
   python3 -I -B - "$target" "$target" "$from" "$to" <<'PY'

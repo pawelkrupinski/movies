@@ -26,8 +26,16 @@ package ratchets.config
   *     `test-method-lines` rows list every test method past it, as `method-lines` does the production ones;
   *   - `parameters-rule` what exempts a class constructor from the `parameters` count: `dependencies` (the default: its
   *     parameters carry no data by their syntax) or `collaborators` (every parameter is a collaborator by the
-  *     `--collaborators` table's verdicts: [[ParametersRule]]).
+  *     `--collaborators` table's verdicts: [[ParametersRule]]);
+  *   - `opt-in` a per-source kind that is off unless asked for: `hand-release` ([[OptInKind]]).
   */
+/** A per-source kind a repository asks for (the measure rules' `opt-in` rows): off unless a row names it, so a
+  * consumer that did not ask sees no row of it after a bump.
+  */
+enum OptInKind derives CanEqual {
+  case HandRelease
+}
+
 /** What a package's abstractness A is taken over (the measure rules' `abstractness` row): `Types`, every type (the
   * default), or `Collaborators`, the collaborator types only, like fan-out -- a data type (a case class, an enum, an
   * object of constants) then neither dilutes A nor counts in it, and a package with no collaborator has A 0.
@@ -62,7 +70,8 @@ final case class MeasureRules(
     idNames: Set[String] = Set.empty,
     testTrees: Seq[String] = Nil,
     testMethodLines: Option[Int] = None,
-    parametersRule: ParametersRule = ParametersRule.Dependencies) {
+    parametersRule: ParametersRule = ParametersRule.Dependencies,
+    optIns: Set[OptInKind] = Set.empty) {
 
   /** The root package, or "" for none (no cut below the top two segments; every import is the repository's own). */
   def root: String = rootPackage.getOrElse("")
@@ -96,7 +105,9 @@ object MeasureRules {
   private val ParametersRules: Map[String, ParametersRule] = Map(
     "dependencies" -> ParametersRule.Dependencies,
     "collaborators" -> ParametersRule.Collaborators)
+  private val OptIns: Map[String, OptInKind] = Map("hand-release" -> OptInKind.HandRelease)
   private val ManyKinds = Set(
+    "opt-in",
     "profile", "excluded-module", "test-kit-module", "wire-module-suffix", "wire-path-contains", "wire-path-suffix",
     "not-entity-id", "total-get-holder", "id-name", "test-tree")
   private val Kinds = SingleKinds ++ ManyKinds
@@ -133,7 +144,8 @@ object MeasureRules {
       many("id-name").toSet,
       many("test-tree"),
       one("test-method-lines").map(testMethodLinesOf),
-      one("parameters-rule").map(parametersRuleOf).getOrElse(ParametersRule.Dependencies))
+      one("parameters-rule").map(parametersRuleOf).getOrElse(ParametersRule.Dependencies),
+      many("opt-in").map(optInOf).toSet)
     if (Seq(rules.controllerType, rules.routeInterpreter, rules.noAuthRouteInterpreter).count(_.nonEmpty) % 3 != 0)
       throw new IllegalArgumentException(
         "measure-rules.tsv: `controller-type`, `route-interpreter` and `no-auth-route-interpreter` come together")
@@ -158,6 +170,12 @@ object MeasureRules {
       value,
       throw new IllegalArgumentException(
         s"measure-rules.tsv: `parameters-rule` is `dependencies` or `collaborators`, not `$value`"))
+
+  private def optInOf(value: String): OptInKind =
+    OptIns.getOrElse(
+      value,
+      throw new IllegalArgumentException(
+        s"measure-rules.tsv: `opt-in` names ${OptIns.keys.map(k => s"`$k`").mkString(" or ")}, not `$value`"))
 
   private def testMethodLinesOf(value: String): Int =
     value.toIntOption.filter(_ >= 1).getOrElse(

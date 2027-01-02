@@ -28,6 +28,14 @@ object SourceHits {
   def countRows(measure: String, hits: Seq[Hit]): Seq[String] =
     hits.groupBy(_.path).toSeq.sortBy(_._1).map((path, found) => s"$measure\t$path\t${found.size}")
 
+  /** A kind's rows with its vacuity floor: the sources it read, its limit 0, then a row per source holding a hit. */
+  private[quality] def flooredRows(measure: String, sources: Int, hits: Seq[Hit]): Seq[String] =
+    Seq(s"scanned\t$measure-sources\t$sources", s"limit\t$measure\t0") ++ countRows(measure, hits)
+
+  /** [[explained]], each line ending in what to do about it. */
+  private[quality] def remedied(measure: String, hits: Seq[Hit], remedy: String): Seq[String] =
+    explained(measure, hits.map(hit => hit.copy(written = s"${hit.written}: $remedy")))
+
   /** One line a hit for bin/ratchet-explain: `<measure><TAB><path><TAB>finding<TAB><path>:<line><TAB><as written>`. */
   def explained(measure: String, hits: Seq[Hit]): Seq[String] =
     hits.map(hit => s"$measure\t${hit.path}\tfinding\t${hit.path}:${hit.line}\t${hit.written}")

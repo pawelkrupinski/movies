@@ -15,6 +15,8 @@ const EffectNames = [
 ];
 const EffectModules = new Map([['child_process', 'process'], ['fs', 'files'], ['fs/promises', 'files'],
   ['http', 'network'], ['https', 'network'], ['net', 'network']]);
+// module -> its members that only compute: loading or calling one of them is no effect
+const PureMembers = new Map([['net', new Set(['isIP', 'isIPv4', 'isIPv6'])]]);
 const Skipped = new Set(['parent', 'loc', 'range', 'tokens', 'comments']);
 const Definitions = /^(FunctionDeclaration|ClassDeclaration|ImportDeclaration|TSInterfaceDeclaration|TSTypeAliasDeclaration)$/;
 const Branches = /^(IfStatement|ConditionalExpression|ForStatement|ForInStatement|ForOfStatement|WhileStatement|DoWhileStatement|CatchClause)$/;
@@ -66,6 +68,10 @@ const moduleSource = (node) => {
 };
 
 const effectOfModule = (source) => (typeof source === 'string' ? EffectModules.get(source.replace(/^node:/, '')) || null : null);
+
+const pureMembersOf = (source) => (typeof source === 'string' && PureMembers.get(source.replace(/^node:/, ''))) || null;
+
+const isPureMember = (source, name) => Boolean(pureMembersOf(source)?.has(name));
 
 // what a member chain starts at: `a` of `a.b.c`, the `require(..)` of `require('fs').promises`
 const memberRoot = (node) => (node.type === 'MemberExpression' ? memberRoot(node.object) : node);
@@ -138,7 +144,56 @@ function patternNames(id, out = new Set()) {
   return out;
 }
 
+const isPureRead = (node, parent, source) => Boolean(parent) && parent.type === 'MemberExpression' && parent.object === node
+  && !parent.computed && isPureMember(source, parent.property.name);
+
+// Whether every read of `name` (a whole module's binding) is of a pure member, and there is one.
+function readsPureOnly(program, name, source) {
+  const reads = [];
+  const visit = (node, parent) => {
+    const declares = parent && parent.type === 'VariableDeclarator' && parent.id === node;
+    if (node.type === 'Identifier' && node.name === name && !declares && isReference(node, parent)) reads.push(isPureRead(node, parent, source));
+    for (const child of children(node)) visit(child, node);
+  };
+  visit(program, null);
+  return reads.length > 0 && reads.every(Boolean);
+}
+
+const isPureSpecifier = (program, specifier, source) => (specifier.type === 'ImportSpecifier'
+  ? isPureMember(source, specifier.imported.name || specifier.imported.value)
+  : readsPureOnly(program, specifier.local.name, source));
+
+const isPurePattern = (program, id, source) => {
+  if (id.type === 'Identifier') return readsPureOnly(program, id.name, source);
+  return id.type === 'ObjectPattern' && id.properties.every((p) => p.type === 'Property' && isPureMember(source, p.key.name));
+};
+
+function isPureImport(program, node) {
+  const source = node.source.value;
+  return Boolean(pureMembersOf(source)) && node.specifiers.length > 0 && node.specifiers.every((s) => isPureSpecifier(program, s, source));
+}
+
+// The module load `node` makes that takes pure members alone, or null.
+function pureLoadAt(program, node) {
+  if (node.type === 'ImportDeclaration') return isPureImport(program, node) ? node : null;
+  if (node.type === 'VariableDeclarator') {
+    const source = node.init && moduleSource(node.init);
+    return pureMembersOf(source) && isPurePattern(program, node.id, source) ? node.init : null;
+  }
+  return node.type === 'MemberExpression' && isPureMember(moduleSource(node.object), node.property.name) ? node.object : null;
+}
+
+// Every `import` / `require(..)` of `program` that takes pure members alone: no effect, though its module has effects.
+function pureLoads(program) {
+  const found = new Set();
+  walk(program, (node) => {
+    const load = pureLoadAt(program, node);
+    if (load) found.add(load);
+  });
+  return found;
+}
+
 module.exports = {
   children, nodesIn, walk, dotted, isFunction, effectOf, effectOfModule, memberRoot, moduleSource, effectAt, decisionsAt, declarationOf, loadStatements,
-  isReference, isBareCall, boundAt, importedCall, patternNames,
+  isReference, isBareCall, boundAt, importedCall, patternNames, isPureMember, isPureRead, pureLoads,
 };

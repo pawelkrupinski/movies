@@ -7,7 +7,8 @@
 //                      iteration is no such await). Not a pacing `sleep` / `delay`.
 //   hand-json          what `JSON.parse(...)` or a response's `.json()` yields, used undecoded: not handed straight to a
 //                      decoder (`x.parse`, `decode...`, `parse...`, `validate...`, `from...`, `assert...`, `to...`), nor held in a
-//                      name every use of which is. One held as `unknown` is no reading of it: TypeScript makes its user check.
+//                      name every use of which is. One held as `unknown` -- or handed to a `.then` callback that takes it as
+//                      `unknown` -- is no reading of it: TypeScript makes its user check.
 'use strict';
 
 const { walk } = require('./facts');
@@ -71,13 +72,25 @@ const isUnknown = (type) => Boolean(type) && (type.type === 'TSUnknownKeyword' |
 const heldUnknown = (value, parent) => (parent && parent.type === 'VariableDeclarator' && isUnknown(parent.id.typeAnnotation))
   || isUnknown(value.typeAnnotation);
 
+const isThenOf = (member, read) => member?.type === 'MemberExpression' && member.object === read && member.property.name === 'then';
+
+// `read.then((value: unknown) => ...)`: `member` is the `read.then`, `call` its call.
+function thenUnknown(read, member, call) {
+  if (!isThenOf(member, read) || call?.callee !== member) return false;
+  const [callback] = call.arguments;
+  return Boolean(callback) && isFunctionNode(callback) && isUnknown(callback.params[0]?.typeAnnotation);
+}
+
+// Whether the read's `value` goes somewhere that has to check it.
+const isChecked = (value, parent, call) => heldUnknown(value, parent) || isDecoderArgument(value, parent) || thenUnknown(value, parent, call);
+
 function handJson(node, ancestors) {
   if (!isRead(node)) return null;
   let value = node;
   let at = ancestors.length - 1;
   while (at >= 0 && /^(AwaitExpression|TSAsExpression|TSTypeAssertion|TSNonNullExpression)$/.test(ancestors[at].type)) value = ancestors[at--];
   const parent = ancestors[at];
-  if (heldUnknown(value, parent) || isDecoderArgument(value, parent)) return null;
+  if (isChecked(value, parent, ancestors[at - 1])) return null;
   const scope = [...ancestors].reverse().find((a) => a.type === 'BlockStatement' || a.type === 'Program');
   const held = parent && parent.type === 'VariableDeclarator' && parent.id.type === 'Identifier' && decodedByName(parent.id.name, scope);
   return held ? null : [{ what: 'JSON used undecoded' }];

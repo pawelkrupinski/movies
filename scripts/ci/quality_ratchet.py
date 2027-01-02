@@ -31,6 +31,7 @@
 #                a hand-json row for any other source)
 #   value-class  value-class-lambda of any Scala source (ratchets.quality.ValueClassLambdas)  test/resources/scala-value-class-baseline.tsv  (none)
 #   point-markers  point-marker of a test source (ratchets.quality.PointMarkers)  test/resources/scala-point-markers-baseline.tsv  (none)
+#   hand-release hand-release of any Scala source (ratchets.quality.HandReleases, opt-in)  test/resources/scala-hand-release-baseline.tsv  (none)
 #   ports        port-bare-impl / private-transport / port-subclass-client of a source  test/resources/scala-ports-baseline.tsv  (none)
 #                (ratchets.quality.PortDecorators over production, test, it, fixtures and the kits: CLAUDE.md, "A port's
 #                cross-cutting concerns are decorators"); only falls, as safety
@@ -82,15 +83,15 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Set, Tuple
+from typing import Callable, Dict, List, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # baseline_ratchet.py and trailers.py beside it, under `python3 -I` too
 import trailers  # noqa: E402
 from ratchets import baseline_ratchet  # noqa: E402
 import ci_machine  # noqa: E402
 from coupling_rows import QUALITY_EXCEPTIONS  # noqa: E402  (the one path: coupling_ratchet reads its ce and module-edge rows)
-import tool_git  # noqa: E402  (scripts/lib, put on the path by baseline_ratchet's trailers)
 from ratchets.baseline_ratchet import Rows  # noqa: E402
+from family_renames import RootRenames  # noqa: E402
 
 UPDATE_COMMAND = "scripts/quality-report --update"
 MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
@@ -122,6 +123,7 @@ SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "paramet
 LIST_KINDS = ("list-empty", "list-append", "suppress-warnings")  # ListEmpties / ListAppends / WarningSuppressions (v0.53.0), every Scala source: limit 0, no exception row of scala-mixed admits one
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
+HAND_RELEASE_KINDS = ("hand-release",)  # ratchets.quality.HandReleases, every Scala source: a finally releasing by hand, per source
 POINT_KINDS = ("point-marker",)  # ratchets.quality.PointMarkers, every test source: a misplaced marker (limit 0, never kept)
 VALUE_CLASS_KINDS = ("value-class-lambda",)  # ratchets.quality.ValueClassLambdas, every Scala source: a lambda that crashes, per source
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")  # ratchets.quality.PortDecorators, per source
@@ -130,7 +132,7 @@ SOURCE_RULE_KINDS = ("catch-all", "impl-suffix", "magic-duration", "println", "a
                      "default-boolean", "default-collaborator")  # the last two: the library's v0.50.0
 FAMILY_COMPONENTS = baseline_ratchet.FAMILY_COMPONENTS
 FAMILY_KINDS = baseline_ratchet.FAMILY_KINDS  # ratchets.quality.Families: a family's score, then its smell components
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-clone-lines", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + VALUE_CLASS_KINDS + SOURCE_RULE_KINDS
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-clone-lines", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + VALUE_CLASS_KINDS + SOURCE_RULE_KINDS + HAND_RELEASE_KINDS
 
 
 def integer(text: str) -> float:
@@ -167,43 +169,6 @@ class Ratchet:
             return common
         return dataclasses.replace(common, held_rows="family rows", follows=RootRenames, fresh=baseline_ratchet.new_family_within_limit,
                                    records_every_row=baseline_ratchet.FAMILY_KINDS)
-
-
-def fqn_of(path: str) -> Optional[str]:
-    """The FQN a Scala source's path names: its directories below `scala/` and its file name (`a/src/main/scala/tools/
-    Fetch.scala` -> `tools.Fetch`); None for a path that is no Scala source under a `scala/` directory."""
-    head, sep, tail = path.rpartition("/scala/")
-    return tail[:-len(".scala")].replace("/", ".") if sep and head and tail.endswith(".scala") else None
-
-
-class RootRenames:
-    """Where git's rename detection says a family's ROOT went (the owner, 2026-12-15: families reshape, roots get renamed): a
-    root FQN is read as its source `*/scala/<package path>/<Name>.scala`; a root whose source is gone from the tree is followed
-    from the commit that deleted it by git's renames (baseline_ratchet.Renames), and the source it landed in names the new FQN.
-    A root still in its source stays itself; one declared in a source of another name, or deleted with no rename, has no
-    target. A path key (no family's) is followed as a path."""
-
-    def __init__(self) -> None:
-        self.paths = baseline_ratchet.Renames()
-
-    def follow(self, key: str) -> Optional[str]:
-        return self.paths.follow(key) if "/" in key else self.root(key)
-
-    def root(self, key: str) -> Optional[str]:
-        """Read: the root's source in the tree, the one git last deleted and where git renamed that; then decide (landed_root)."""
-        pattern = f"*/scala/{key.replace('.', '/')}.scala"
-        git = tool_git.Git.here()
-        in_tree = git.text("ls-files", "--", pattern).split()
-        deleted = git.text("log", "-1", "--no-renames", "--diff-filter=D", "--format=", "--name-only", "--", pattern).split()
-        return landed_root(key, in_tree, [self.paths.follow(path) for path in deleted[:1]])
-
-
-def landed_root(key: str, in_tree: List[str], landed: List[Optional[str]]) -> Optional[str]:
-    """Where the root `key` is now: itself while its source is in the tree, else the FQN of the source git renamed its
-    deleted one to; None when it was deleted with no rename."""
-    if in_tree:
-        return key
-    return next((fqn_of(path) for path in landed if path), None)
 
 
 RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
@@ -319,6 +284,16 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             "Make the value class an opaque type (models.FilmId's ONE FORM), or write the working shape at the site (a pattern,"
             " `xs.map(_.value).map(f)`, a parameter typed with its opaque type) -- or keep a dated scala-mixed-exceptions.tsv row.",
             unadmitted=VALUE_CLASS_KINDS),
+    Ratchet("hand-release", "test/resources/scala-hand-release-baseline.tsv", "Design", HAND_RELEASE_KINDS,
+            """# THE SCALA HAND-RELEASE BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every Scala source -- main and test -- holding a `finally` that releases by hand what its own method opened
+# (ratchets.quality.HandReleases, the library's v0.75.0, opted in by quality/baselines/measure-rules.tsv; the owner,
+# 2027-01-02: "resources opened in a method are released by a closure"), frozen to be converted and only falling:
+#   limit hand-release 0; hand-release <path>, its such `finally` blocks""",
+            "Let a closure own the release: `scala.util.Using.resource` / `Using.Manager`, or a loan helper built on them"
+            " (an executor: one that shuts down with a bounded wait, never `Using.resource(pool)`) -- or keep it as a dated,"
+            " specific row of scala-mixed-exceptions.tsv (`Design: <why>`): no trailer admits a baseline row.",
+            unadmitted=HAND_RELEASE_KINDS),
     Ratchet("point-markers", "test/resources/scala-point-markers-baseline.tsv", "Design", POINT_KINDS,
             """# THE SCALA POINT-MARKERS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every Scala TEST source's test cases (ratchets.quality.PointMarkers; the owner, 2026-12-17): `thePoint { }` (the library's ratchets.testsupport.ThePoint) wraps

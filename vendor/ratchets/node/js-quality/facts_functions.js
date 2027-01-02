@@ -2,14 +2,14 @@
 // to a name, a method, a property's function -- qualified by the classes and functions holding it; an anonymous
 // callback is folded into the function holding it (one at the top level into `(anonymous)`). Each: the effects its own
 // body touches (a name bound by an import of `child_process` / `fs` / `http` counts as that effect where it is used),
-// the local modules its own calls go through (resolved against `known`, the files measured), the functions of its own
+// the local modules its own calls go through (resolved against `known`, the files measured; a read of one's plain constant is none), the functions of its own
 // module it calls (the `mixed` rule follows them), its cyclomatic complexity; and the module's imports and global calls.
 'use strict';
 
 const path = require('node:path');
 const {
   children, dotted, isFunction, effectOfModule, moduleSource, effectAt, decisionsAt, loadStatements, isBareCall, boundAt, importedCall,
-  patternNames,
+  patternNames, isPureMember, isPureRead, pureLoads, declarationOf,
 } = require('./facts_syntax');
 const { dispatchOf } = require('./facts_dispatch');
 const { choiceAt } = require('./facts_choices');
@@ -39,12 +39,14 @@ function patternPairs(id) {
   return id.type === 'ObjectPattern' ? id.properties.filter(isNamedProperty).map((p) => [p.value.name, p.key.name]) : [];
 }
 
-// [local name, binding] of each pair imported from `source`: { effect } for an effectful node module, { module } for a measured one.
+// [local name, binding] of each pair imported from `source`: { effect, source } for an effectful node module's (a pure member of
+// one is none), { module } for a measured one's.
 function bindingEntries(file, known, pairs, source) {
   const effect = effectOfModule(source);
   const local = resolveLocal(file, source, known);
   if (!effect && !local) return [];
-  return pairs.map(([name, imported]) => [name, effect ? { effect } : { module: local, imported }]);
+  return pairs.filter(([, imported]) => !isPureMember(source, imported))
+    .map(([name, imported]) => [name, effect ? { effect, source } : { module: local, imported }]);
 }
 
 function bindingsIn(file, known, statement) {
@@ -181,7 +183,11 @@ function frameFor(node, parent, frame, context) {
   return /^Class(Declaration|Expression)$/.test(node.type) && node.id ? enterClass(node, frame) : frame;
 }
 
-const effectIn = (node, parent, bound) => (node.type === 'ImportDeclaration' ? null : effectAt(node, parent)) || (bound && bound.effect) || null;
+function effectIn(node, parent, { bound, pure }) {
+  const own = node.type === 'ImportDeclaration' || pure.has(node) ? null : effectAt(node, parent);
+  if (own) return own;
+  return bound && bound.effect && !isPureRead(node, parent, bound.source) ? bound.effect : null;
+}
 
 function recordCalls(node, parent, frame, bindings) {
   const { here } = frame;
@@ -192,12 +198,12 @@ function recordCalls(node, parent, frame, bindings) {
   if (local) here.local.push(local);
 }
 
-function recordNode(node, parent, frame, bindings) {
+function recordNode(node, parent, frame, { bindings, pure, constants }) {
   const { here } = frame;
   const bound = boundAt(node, parent, bindings);
-  const effect = effectIn(node, parent, bound);
+  const effect = effectIn(node, parent, { bound, pure });
   if (effect) here.effects[effect] = (here.effects[effect] || 0) + 1;
-  if (bound && bound.module) here.calls.add(bound.module);
+  if (bound && bound.module && !readsConstant(node, parent, bound, constants)) here.calls.add(bound.module);
   recordCalls(node, parent, frame, bindings);
   here.cyclomatic += decisionsAt(node);
   const choice = choiceAt(node, { bindings, free: (name) => freeIn(frame.scopes, bindings, name) });
@@ -206,7 +212,7 @@ function recordNode(node, parent, frame, bindings) {
 
 function visitFunctions(node, parent, frame, context) {
   const inner = frameFor(node, parent, frame, context);
-  if (inner.here) recordNode(node, parent, inner, context.bindings);
+  if (inner.here) recordNode(node, parent, inner, context);
   for (const child of children(node)) visitFunctions(child, node, inner, context);
 }
 
@@ -219,15 +225,40 @@ const recordFacts = (r, records) => ({
   localCalls: resolvedLocals(r, records), cyclomatic: r.cyclomatic, dispatch: r.dispatch, choices: r.choices,
 });
 
-function functionFacts(file, program, known) {
+function functionFacts(file, program, { known, constants }) {
   const records = new Map();
-  const context = { bindings: importBindings(file, program, known), records };
+  const context = { bindings: importBindings(file, program, known), pure: pureLoads(program), constants, records };
   visitFunctions(program, null, { scope: [], here: null, fns: [], cls: null, scopes: [declaredIn(program)] }, context);
   return [...records.values()].map((r) => recordFacts(r, records));
 }
 
+// A regex, a string or a number written out (`-1` too): a value, whose use runs nothing of its module.
+function isPlainValue(node) {
+  if (!node) return false;
+  if (node.type === 'UnaryExpression') return node.operator === '-' && isPlainValue(node.argument);
+  if (node.type === 'TemplateLiteral') return node.expressions.length === 0;
+  return node.type === 'Literal' && (Boolean(node.regex) || typeof node.value === 'string' || typeof node.value === 'number');
+}
+
+// The names a module exports that are `const`s of plain values.
+function plainConstants(program) {
+  const values = program.body.map(declarationOf).filter((s) => s.type === 'VariableDeclaration' && s.kind === 'const')
+    .flatMap((s) => s.declarations.filter((d) => d.id.type === 'Identifier' && isPlainValue(d.init)).map((d) => d.id.name));
+  const plain = new Set(values);
+  const exports = program.body.filter((s) => s.type === 'ExportNamedDeclaration');
+  const declared = exports.flatMap((s) => s.declaration?.declarations || []).map((d) => d.id.name).filter((name) => plain.has(name));
+  const listed = exports.flatMap((s) => (s.source ? [] : s.specifiers)).filter((s) => plain.has(s.local.name)).map((s) => s.exported.name);
+  return new Set([...declared, ...listed]);
+}
+
 // `object.member` read: the member's name, for a whole-module binding read by its members.
 const memberRead = (node, parent) => (parent && parent.type === 'MemberExpression' && parent.object === node && !parent.computed ? parent.property.name : null);
+
+// Whether the read `node` makes of an import is of one of its module's plain constants (`constants`: module -> names).
+function readsConstant(node, parent, bound, constants) {
+  const name = bound.imported || memberRead(node, parent);
+  return Boolean(constants.get(bound.module)?.has(name));
+}
 
 // [module, name] of one identifier read through an import of a measured local module, or null.
 function referenceOf(node, parent, bindings) {
@@ -251,4 +282,4 @@ function moduleReferences(file, program, known) {
   return [...found.keys()].sort().map((key) => found.get(key));
 }
 
-module.exports = { importBindings, classicGlobals, globalCallsAtLoad, functionFacts, moduleReferences };
+module.exports = { importBindings, classicGlobals, globalCallsAtLoad, plainConstants, functionFacts, moduleReferences };
