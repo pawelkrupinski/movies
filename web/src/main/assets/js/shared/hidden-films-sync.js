@@ -8,7 +8,7 @@
 /* global accountWriteRoute, isLoggedIn, sessionUnconfirmed, whoIsLookingIsUnknown */  // auth.js
 /* global forgetPendingLanguage */  // language-sync.js
 /* global sendRequest */  // network.js
-/* global forgetStored, forgetStoredWithPrefix, readStoredFlag, readStoredJson, storeFlag, storeJson */  // local-store.js
+/* global decodeNames, forgetStored, forgetStoredWithPrefix, readStoredFlag, readStoredJson, storeFlag, storeJson */  // local-store.js
 /* exported bootMergeFromServer, clearHiddenFilmsOnServer, hiddenFilmsAnswerUse, hiddenFilmsBootRoute, hiddenFilmsMerge,
    hiddenFilmsReadHeaders, hiddenFilmsValidatorsVouch, hiddenFilmsWriteOutcome, hideFilmOnServer, pendingAfterWrite,
    unhideFilmOnServer */
@@ -91,8 +91,15 @@ function _hiddenFilmsPendingKey(country)    { return 'hiddenFilmsPending:' + cou
 // Pending writes for `country`: `[[method, title], …]`, `title` null for a
 // clear (as every write here names one). At most one per title, the latest; a clear supersedes them all.
 function _pendingHiddenFilms(country) {
-  return readStoredJson(_hiddenFilmsPendingKey(country)) || [];
+  return readStoredJson(_hiddenFilmsPendingKey(country), decodePendingWrites) || [];
 }
+// The stored pending writes, `[method, title]` pairs.
+function decodePendingWrites(value) {
+  if (!Array.isArray(value)) throw new Error('stored pending writes are not a list');
+  return value.filter(op => Array.isArray(op) && typeof op[0] === 'string');
+}
+// The account's hidden titles, as `/api/me/:country/hidden-films` answers them.
+function decodeHiddenFilms(body) { return decodeNames(body.hiddenFilms || []); }
 function _setPendingHiddenFilms(country, ops) {
   if (ops.length) storeJson(_hiddenFilmsPendingKey(country), ops);
   else forgetStored(_hiddenFilmsPendingKey(country));
@@ -163,7 +170,10 @@ function _writeHiddenFilms(method, country, title) {
   const sent = _lastHiddenFilmsWrite(country)
     .then(() => sendRequest(_hiddenFilmsUrl(country, title), { method: method }))
     .then(resp => _settleHiddenFilmsWrite(resp, method, country, title))
-    .catch(() => _unlandedHiddenFilmsWrite(country, method, title, true));
+    .catch(e => {
+      console.warn('kinowo: hidden-films write not sent, still owed', e);
+      return _unlandedHiddenFilmsWrite(country, method, title, true);
+    });
   pageState.hiddenFilmsWrites[country] = sent;
   return sent;
 }
@@ -186,10 +196,16 @@ async function _settleHiddenFilmsWrite(resp, method, country, title) {
 
 // A landed write's answer carries the account's list: keep the validators only while it vouches for the local one.
 async function _rememberHiddenFilmsValidators(resp, country) {
-  const answer = await resp.json().then(body => body.hiddenFilms || [], () => null);
+  const answer = await _answeredHiddenFilms(resp);
   if (hiddenFilmsValidatorsVouch(answer, getHidden(country), _pendingHiddenFilms(country).length)) {
     _storeHiddenFilmsValidators(country, resp);
   } else _forgetHiddenFilmsValidators(country);
+}
+
+// The list a landed write answered with, null when it does not read.
+async function _answeredHiddenFilms(resp) {
+  try { return decodeHiddenFilms(await resp.json()); }
+  catch (e) { console.warn('kinowo: unreadable hidden-films answer', e); return null; }
 }
 
 function hideFilmOnServer(title, country)   { _writeHiddenFilms('PUT', country, title); }
@@ -217,7 +233,7 @@ function _syncHiddenFilms(country, attempt) {
   const firstSync = readStoredFlag(_hiddenFilmsSyncedKey(country)) !== '1';
   return sendRequest(_hiddenFilmsUrl(country, null), { headers: _hiddenFilmsReadHeaders(country, firstSync) })
     .then(resp => _useHiddenFilmsAnswer(country, resp, { edits, firstSync, attempt }))
-    .catch(() => { /* network blew up — localStorage is still usable */ });
+    .catch(e => console.warn('kinowo: could not sync the hidden films', e));   // localStorage is still usable
 }
 
 // What a fetched answer is good for: nothing, when it is a 304 (`remote` null: unchanged, so localStorage is already
@@ -230,13 +246,13 @@ function hiddenFilmsAnswerUse(remote, editsBefore, editsNow) {
 }
 
 async function _useHiddenFilmsAnswer(country, resp, asked) {
-  const remote = resp.ok ? await resp.json() : null;
+  const remote = resp.ok ? decodeHiddenFilms(await resp.json()) : null;
   switch (hiddenFilmsAnswerUse(remote, asked.edits, _editCount(country))) {
     case 'unchanged': return;
     case 'askAgain': return _mergeAgainAfterWrites(country, asked.attempt);
   }
   _storeHiddenFilmsValidators(country, resp);
-  _mergeServerHiddenFilms(country, remote.hiddenFilms, asked.firstSync);
+  _mergeServerHiddenFilms(country, remote, asked.firstSync);
   applyFilters();
   updateFormatButton();   // the merged hidden set may light or clear the funnel
 }

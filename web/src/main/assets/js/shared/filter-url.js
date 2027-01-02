@@ -139,11 +139,13 @@ function copyFilterLinkToClipboard(button) {
   copyToClipboard(window.location.origin + path, () => flashCopied(button));
 }
 
+// How long a copy button says "copied".
+const COPIED_LABEL_MS = 1500;
 function flashCopied(button) {
   if (!button) return;
   const previous = button.textContent;
   button.textContent = window.t('nav.copied');
-  setTimeout(() => { button.textContent = previous; }, 1500);
+  setTimeout(() => { button.textContent = previous; }, COPIED_LABEL_MS);
 }
 
 // `text` onto the clipboard, then `done` (also when it was refused).
@@ -160,7 +162,7 @@ function copyToClipboard(text, done) {
     ta.style.opacity  = '0';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); } catch (_) {}
+    try { document.execCommand('copy'); } catch (e) { console.warn('kinowo: copy refused', e); }
     document.body.removeChild(ta);
     done();
   }

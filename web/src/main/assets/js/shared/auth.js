@@ -136,12 +136,18 @@ function hydrateAuth() {
     // Offline, or the request failed: the page stays signed out, which is the
     // safe way to be wrong — it offers the way back in rather than an avatar
     // for a session we could not confirm.
-    .catch(() => {});
+    .catch(e => console.warn('kinowo: could not ask who is signed in', e));
 }
 function _settleMeAnswer(response) {
   pageState.authAnswered = meAnswer(response) !== 'unanswered';
   _rememberSignedIn(response);
-  if (response.ok) return response.json().then(buildAuthMenu);
+  if (response.ok) return _showSignedIn(response);
+}
+async function _showSignedIn(response) { buildAuthMenu(decodeMe(await response.json())); }
+// `/api/me`'s account: the fields the avatar menu shows, '' for one the provider did not give.
+function decodeMe(body) {
+  const text = value => (typeof value === 'string' ? value : '');
+  return { displayName: text(body.displayName), email: text(body.email), avatarUrl: text(body.avatarUrl) };
 }
 
 // ── Signing out ───────────────────────────────────────────────────────────
@@ -238,7 +244,7 @@ function verifySessionOnReturn() {
     .then(_reloadIfSignedOut)
     // Offline, or the request failed: leave the page exactly as it is. A
     // network blip is not evidence that the visitor signed out.
-    .catch(function () {});
+    .catch(function (e) { console.warn('kinowo: could not check the session', e); });
 }
 function _reloadIfSignedOut(response) {
   if (meAnswer(response) === 'signedOut') window.location.reload();
@@ -261,6 +267,7 @@ document.addEventListener('submit', event => {
 // to log into).
 
 const NAG_SHOWN_AT_KEY = 'lastAnonymousNagAt';
+const NAG_VISIBLE_MS = 8000;
 function maybeShowAnonymousNag() {
   if (noSignInToOffer()) return;
   const now = wallClockNow();
@@ -278,7 +285,7 @@ function showAnonymousNag() {
   if (!toast) return;
   toast.classList.add('open');
   clearTimeout(pageState.nagDismissTimer);
-  pageState.nagDismissTimer = setTimeout(closeAnonymousNag, 8000);
+  pageState.nagDismissTimer = setTimeout(closeAnonymousNag, NAG_VISIBLE_MS);
 }
 function closeAnonymousNag() {
   const toast = document.getElementById('anon-nag-toast');

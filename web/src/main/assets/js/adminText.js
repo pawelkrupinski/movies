@@ -20,10 +20,10 @@ function ageText(ms, secondsInTheHour) {
   return h + 'h ' + (m % 60) + 'm';
 }
 
-// A fetch response's JSON, or an "HTTP <status>" error for a refusal.
-function jsonOrThrow(r) {
+// A fetch response's JSON as `decode` reads it, or an "HTTP <status>" error for a refusal.
+async function jsonOrThrow(r, decode) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
+  return decode(await r.json());
 }
 
 /** The fields of a listing key a line ends with, by name: a venue page's key (venue, page, title) or a published

@@ -94,6 +94,11 @@
       });
     }
 
+    // The data endpoint's answer: its server clock and its countries; one without them is a failed poll.
+    function decodeStaging(body) {
+      if (!Array.isArray(body.countries) || !Number.isFinite(body.now)) throw new Error("not a staging answer");
+      return body;
+    }
     function since(page) {
       return page.order.filter(function (code) { return page.state[code] && page.state[code].cursor != null; })
         .map(function (code) { return code + ":" + page.state[code].cursor; }).join(",");
@@ -417,7 +422,7 @@
     function poll(page) {
       var q = since(page);
       sendRequest("@routes.IdentityStagingController.data(None)" + (q ? "?since=" + encodeURIComponent(q) : ""), { credentials: "same-origin" })
-        .then(jsonOrThrow)
+        .then(function (r) { return jsonOrThrow(r, decodeStaging); })
         .then(function (data) {
           var clientNow = wallClockNow();
           apply(page, data, clientNow);

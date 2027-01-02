@@ -15,12 +15,11 @@
 // resets the backoff cycle, matching iOS's scenePhase → .active reset.
 
 const _POSTER_RETRY_MAX = 4;
+const _POSTER_FIRST_RETRY_SECONDS = 2;
 
 function _posterDelay(attempt) {
   var clampedAttempt = Math.max(0, Math.min(attempt, _POSTER_RETRY_MAX));
-  var delay = 2;
-  for (var i = 0; i < clampedAttempt; i++) delay *= 3;
-  return delay;
+  return _POSTER_FIRST_RETRY_SECONDS * 3 ** clampedAttempt;
 }
 
 function _posterCacheBust(url, gen) {

@@ -1,7 +1,7 @@
 // The films a visitor hid, as this device keeps them: one list per country, in localStorage.
 
 /* global currentCountryCode */  // city.js
-/* global forgetStored, forgetStoredWithPrefix, readStoredFlag, readStoredJson, storeJson */  // local-store.js
+/* global decodeNames, forgetStored, forgetStoredWithPrefix, readStoredFlag, readStoredJson, storeJson */  // local-store.js
 /* exported getHidden, hiddenFilmsUnion, legacyHiddenFilmsOwner, setHidden */
 
 // Hidden films are kept PER COUNTRY (`hiddenFilms:<cc>`), as the server and
@@ -12,7 +12,7 @@
 // /uk's titles into the /de account. A list's key names its country: this
 // page's when none is named.
 function _hiddenFilmsKey(country) { return 'hiddenFilms:' + (country || currentCountryCode()); }
-function _storedHiddenFilms(country) { return readStoredJson(_hiddenFilmsKey(country)) || []; }
+function _storedHiddenFilms(country) { return readStoredJson(_hiddenFilmsKey(country), decodeNames) || []; }
 // Both lists' titles, each once: what a union of two hidden lists keeps. A value that is no list (storage someone
 // else wrote) adds nothing.
 function hiddenFilmsUnion(a, b) {
@@ -30,7 +30,7 @@ function legacyHiddenFilmsOwner(marker, pageCountry) {
   return marker && /^[a-z]{2}$/.test(marker) ? marker : pageCountry;
 }
 function _settleLegacyHiddenFilms() {
-  const legacy = readStoredJson(LEGACY_HIDDEN_FILMS_KEY);
+  const legacy = readStoredJson(LEGACY_HIDDEN_FILMS_KEY, decodeNames);
   if (legacy === null) return;
   const owner = legacyHiddenFilmsOwner(readStoredFlag(LEGACY_HIDDEN_FILMS_COUNTRY_KEY), currentCountryCode());
   storeJson(_hiddenFilmsKey(owner), hiddenFilmsUnion(_storedHiddenFilms(owner), legacy));

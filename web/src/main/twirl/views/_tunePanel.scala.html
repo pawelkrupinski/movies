@@ -138,8 +138,10 @@
     try {
       await navigator.clipboard.writeText(text);
       copiedMsg.style.display = 'inline';
-      setTimeout(() => { copiedMsg.style.display = 'none'; }, 1500);
+      const copiedShownMs = 1500;
+      setTimeout(() => { copiedMsg.style.display = 'none'; }, copiedShownMs);
     } catch (e) {
+      console.warn('kinowo: clipboard refused, the text is selected instead', e);
       dump.select();
     }
   });

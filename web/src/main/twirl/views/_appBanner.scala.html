@@ -67,8 +67,8 @@
   var SNOOZE_MS = 24 * 60 * 60 * 1000;
   var INTERVAL_MOBILE = 1, INTERVAL_DESKTOP = 10;   // days
   // localStorage throws in some private modes — a missing gate just means "not set".
-  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { console.warn('kinowo: banner stamp not read', e); return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) { console.warn('kinowo: banner stamp not kept', e); } }
   // Whole days between two "YYYY-MM-DD" dates, parsed as UTC midnight so a
   // DST transition can't shift the count by an hour and flip a day boundary.
   function daysBetween(from, to) {

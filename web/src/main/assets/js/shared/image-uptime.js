@@ -41,16 +41,22 @@
   // fronted it, the URL's own host when PosterProxy skipped the proxy
   // (multikino, m.media-amazon.com, acsta.net all arrive unwrapped).
   function originHost(src) {
-    try { return new URL(directUrl(src) || src, window.location.href).host || 'unknown'; }
-    catch (e) { return 'unknown'; }
+    var url = parsedUrl(directUrl(src) || src);
+    return (url && url.host) || 'unknown';
+  }
+
+  // `src` as a URL against this page, or null (and said) when it is none.
+  function parsedUrl(src) {
+    try { return new URL(src, window.location.href); }
+    catch (e) { console.warn('kinowo: unreadable image url', src, e); return null; }
   }
 
   // A weserv URL with no inner `url=` is still a weserv request worth
   // counting against the proxy's row, so this asks the outer host alone —
   // `directUrl` is the one that needs a target to unwrap.
   function isProxied(src) {
-    try { return new URL(src, window.location.href).host === PROXY_HOST; }
-    catch (e) { return false; }
+    var url = parsedUrl(src);
+    return !!url && url.host === PROXY_HOST;
   }
 
   // The origin URL behind a proxied `src`, or '' when it wasn't proxied (or
@@ -59,11 +65,9 @@
   // scheme-less one before we fetch it ourselves.
   function directUrl(src) {
     if (!isProxied(src)) return '';
-    try {
-      var inner = new URL(src, window.location.href).searchParams.get('url');
-      if (!inner) return '';
-      return /^https?:\/\//i.test(inner) ? inner : 'https://' + inner;
-    } catch (e) { return ''; }
+    var inner = new URL(src, window.location.href).searchParams.get('url');
+    if (!inner) return '';
+    return /^https?:\/\//i.test(inner) ? inner : 'https://' + inner;
   }
 
   // A failed <img> carries no status code, so a broken proxied poster is as
@@ -148,7 +152,7 @@
 
   function sendQuietly(body) {
     try { sendBeaconJson(mountPrefix() + '/uptime/img-event', body); }
-    catch (e) { /* tracker must never throw into page code */ }
+    catch (e) { console.warn('kinowo: image-uptime batch not sent', e); }   // never thrown into page code
   }
 
   document.addEventListener('load',  function(ev) { record(ev.target, true);  }, true);

@@ -28,8 +28,9 @@ test.describe('admin text helpers', { tag: '@agnostic' }, () => {
     expect(keyFields('no key here')).toBeNull();
   });
 
-  test('a response is its JSON, or an HTTP error', async () => {
-    expect(await jsonOrThrow({ ok: true, json: async () => ({ a: 1 }) })).toEqual({ a: 1 });
-    expect(() => jsonOrThrow({ ok: false, status: 503 })).toThrow('HTTP 503');
+  test('a response is its JSON as the decoder reads it, or an HTTP error', async () => {
+    const decode = (body: { a: number }) => `a=${body.a}`;
+    expect(await jsonOrThrow({ ok: true, json: async () => ({ a: 1 }) }, decode)).toBe('a=1');
+    await expect(jsonOrThrow({ ok: false, status: 503 }, decode)).rejects.toThrow('HTTP 503');
   });
 });

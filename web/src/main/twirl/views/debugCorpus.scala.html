@@ -306,12 +306,17 @@
   // Buffer one SSE frame (coalescing by id, last write wins) and arm the flush.
   // Named (not an inline closure) so tests can drive it without a live EventSource.
   function bufferSseFrame(page, data) {
-    let msg;
-    try { msg = JSON.parse(data); } catch (e) { return; }
-    if (msg.type === 'delete') page.moviePending.set(msg.id, null);
-    else if (msg.type === 'upsert' && msg.html) page.moviePending.set(msg.id, msg.html);
-    else return;
+    let frame;
+    try { frame = decodeFrame(JSON.parse(data)); }
+    catch (e) { console.warn('kinowo: unreadable live frame', e); return; }
+    if (!frame) return;
+    page.moviePending.set(frame.id, frame.html);
     scheduleSseFlush(page);
+  }
+  // A change-stream frame as `{id, html}`, `html` null for a delete; null for a frame that asks for nothing.
+  function decodeFrame(msg) {
+    if (msg.type === 'delete') return { id: msg.id, html: null };
+    return msg.type === 'upsert' && msg.html ? { id: msg.id, html: msg.html } : null;
   }
 
   // Wires the page up around its one state object: the parked details, the coalescing buffer and its flush timer.
@@ -335,7 +340,7 @@
       const es = openEventStream("@routes.DebugStreamController.stream()");
       es.onmessage = function (ev) { bufferSseFrame(page, ev.data); };
       // EventSource auto-reconnects on a dropped connection; nothing to do on error.
-    } catch (e) { /* SSE unsupported — the static table still works */ }
+    } catch (e) { console.warn('kinowo: no live updates, the static table still works', e); }
   }
   init();
 </script>

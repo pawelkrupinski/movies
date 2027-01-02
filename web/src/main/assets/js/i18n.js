@@ -24,9 +24,16 @@
 // runtime values (e.g. a brand/city name) for `{0}`/`{1}` substitution.
 // `data-i18n-attr="attr1:key1;attr2:key2"` swaps an attribute (aria-label,
 // title, …) instead of the element's own text.
+// The embedded packs: `{language: {key: text}}`, as `I18nPackGenerator` writes them.
+function decodePacks(value) {
+  if (!value || typeof value !== 'object') throw new Error('language packs are not an object');
+  return value;
+}
+
 var I18N_PACKS = (function() {
   var el = document.getElementById('i18n-packs');
-  try { return el ? JSON.parse(el.textContent) : {}; } catch (e) { return {}; }
+  try { return el ? decodePacks(JSON.parse(el.textContent)) : {}; }
+  catch (e) { console.warn('kinowo: no language packs on this page', e); return {}; }
 })();
 var DEFAULT_LANG = (typeof KINOWO_LOCALE !== 'undefined' && KINOWO_LOCALE.lang) || 'pl';
 

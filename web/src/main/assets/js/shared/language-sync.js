@@ -44,11 +44,12 @@ function scheduleServerSync() {
   }
 }
 function _owePick() { _setPendingLanguage(readStoredFlag(LANGUAGE_KEY)); }
+// Long enough that a rapid run of picker clicks folds into one PUT.
+const LANGUAGE_PUSH_DEBOUNCE_MS = 400;
 function _sendPickSoon() {
   _owePick();
   clearTimeout(pageState.serverSyncTimer);
-  // 400ms — long enough that a rapid run of picker clicks folds into one PUT.
-  pageState.serverSyncTimer = setTimeout(pushStateToServer, 400);
+  pageState.serverSyncTimer = setTimeout(pushStateToServer, LANGUAGE_PUSH_DEBOUNCE_MS);
 }
 
 // Called for a pick (`onLanguageChange` in i18n.js, via the debounce in
@@ -88,7 +89,7 @@ function _sendLanguage(keepalive) {
     body:    JSON.stringify({ language: lang })
   }, LANGUAGE_PUSH_TIMEOUT_MS)
     .then(resp => _settlePush(resp, lang))
-    .catch(() => { /* offline or timed out — still pending, the next reconcile resends it */ });
+    .catch(e => console.warn('kinowo: language pick not sent, the next reconcile resends it', e));   // offline or timed out
 }
 
 // What a finished push of `sent` means, `pending` being the pick the account is still owed now:
@@ -149,10 +150,12 @@ async function reconcileLanguage({ adoptOnly = false } = {}) {
   try {
     const resp = await sendRequest(mountPrefix() + '/api/me/state', { headers: { 'Accept': 'application/json' } });
     if (!resp.ok) return;
-    const remote = await resp.json();
-    _settleLanguage(remote.language, adoptOnly);
-  } catch (e) { /* network blew up — localStorage is still usable */ }
+    _settleLanguage(decodeAccountLanguage(await resp.json()), adoptOnly);
+  } catch (e) { console.warn('kinowo: could not read the account\'s language', e); }   // localStorage is still usable
 }
+
+// `/api/me/state`'s language pick, '' when the account has none.
+function decodeAccountLanguage(body) { return typeof body.language === 'string' ? body.language : ''; }
 
 // What a reconcile does with the account's pick against this device's own: `push` a pick still owed to the account
 // (`pending`: made while the fetch was out, newer than its answer), else `adopt` the account's (it wins whenever it

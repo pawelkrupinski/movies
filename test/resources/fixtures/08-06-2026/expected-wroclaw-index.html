@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kinowo</title>
   
-  <script>(function(e){e.classList.add('grid-cloak');setTimeout(function(){e.classList.remove('grid-cloak')},2000)})(document.documentElement)</script>
+  <script>(function(e){const failsafeMs=2000;e.classList.add('grid-cloak');setTimeout(function(){e.classList.remove('grid-cloak')},failsafeMs)})(document.documentElement)</script>
   
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/img/favicon.png">
 
@@ -94,8 +94,8 @@ var DAY = 'kinowoAppBannerDay';
 var SNOOZE = 'kinowoAppBannerSnoozedUntil';
 var SNOOZE_MS = 24 * 60 * 60 * 1000;
 var INTERVAL_MOBILE = 1, INTERVAL_DESKTOP = 10;
-function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-function set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+function get(k) { try { return localStorage.getItem(k); } catch (e) { console.warn('kinowo: banner stamp not read', e); return null; } }
+function set(k, v) { try { localStorage.setItem(k, v); } catch (e) { console.warn('kinowo: banner stamp not kept', e); } }
 function daysBetween(from, to) {
 return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
 }

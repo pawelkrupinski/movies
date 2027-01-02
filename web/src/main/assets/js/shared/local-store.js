@@ -1,7 +1,7 @@
 // Reading and writing the device's own storage: JSON lists in localStorage, the legacy cookies they
 // moved out of, and the plain flags the one-off hints keep.
 
-/* exported forgetSessionFlag, forgetStored, forgetStoredWithPrefix, readSessionFlag, readStoredFlag, readStoredJson,
+/* exported decodeNames, forgetSessionFlag, forgetStored, forgetStoredWithPrefix, readSessionFlag, readStoredFlag, readStoredJson,
    storeCookie, storeFlag, storeJson, storeSessionFlag */
 
 // ── Hidden-films + disabled-cinemas storage ───────────────────────────────
@@ -15,21 +15,33 @@
 // localStorage has a ~5 MB origin budget, doesn't get sent with every
 // request, and works the same across browsers.
 
-function readStoredJson(key) {
+// A storage call the browser refused (site data blocked, a full quota) or a stored value that does not read: said once
+// where it happens, then the caller goes on without it.
+function _storageRefused(error) { console.warn('kinowo: this browser would not read or keep a value', error); }
+
+// The stored JSON list under `key` as `decode` reads it; null when there is none or it does not read.
+function readStoredJson(key, decode) {
   try {
     const raw = localStorage.getItem(key);
     if (raw === null) return null;
-    return JSON.parse(raw);
-  } catch { return null; }
+    return decode(JSON.parse(raw));
+  } catch (e) { _storageRefused(e); return null; }
 }
 
 function storeJson(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { _storageRefused(e); }
+}
+
+// The film titles or cinema names a stored list holds.
+function decodeNames(value) {
+  if (!Array.isArray(value)) throw new Error('stored value is not a list');
+  return value.filter(name => typeof name === 'string');
 }
 
 function _cookieRead(name) {
   const match = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]*)'));
-  try { return match ? JSON.parse(decodeURIComponent(match[1])) : null; } catch { return null; }
+  try { return match ? decodeNames(JSON.parse(decodeURIComponent(match[1]))) : null; }
+  catch (e) { _storageRefused(e); return null; }
 }
 
 function _cookieClear(name) {
@@ -40,7 +52,7 @@ function _cookieClear(name) {
 // value, lift it across and drop the cookie. Runs once per key; subsequent
 // page loads find localStorage already populated.
 function _migrate(key) {
-  if (readStoredJson(key) !== null) return;
+  if (readStoredJson(key, decodeNames) !== null) return;
   const legacy = _cookieRead(key);
   if (legacy !== null) {
     storeJson(key, legacy);
@@ -50,22 +62,22 @@ function _migrate(key) {
 _migrate('hiddenFilms');
 _migrate('disabledCinemas');
 
-function readStoredFlag(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-function storeFlag(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode — skip */ } }
-function forgetStored(k) { try { localStorage.removeItem(k); } catch (e) { /* private mode — skip */ } }
+function readStoredFlag(k) { try { return localStorage.getItem(k); } catch (e) { _storageRefused(e); return null; } }
+function storeFlag(k, v) { try { localStorage.setItem(k, v); } catch (e) { _storageRefused(e); } }
+function forgetStored(k) { try { localStorage.removeItem(k); } catch (e) { _storageRefused(e); } }
 // Every stored key starting with one of `prefixes`: a per-country family of keys, all at once.
 function forgetStoredWithPrefix(...prefixes) {
   try {
     Object.keys(localStorage)
       .filter(k => prefixes.some(prefix => k.indexOf(prefix) === 0))
       .forEach(k => localStorage.removeItem(k));
-  } catch (e) { /* private mode — skip */ }
+  } catch (e) { _storageRefused(e); }
 }
 
 // The same flags for this tab alone (`sessionStorage`), which private-mode Safari throws on rather than answering null.
-function readSessionFlag(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
-function storeSessionFlag(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* no storage — skip */ } }
-function forgetSessionFlag(k) { try { sessionStorage.removeItem(k); } catch (e) { /* no storage — skip */ } }
+function readSessionFlag(k) { try { return sessionStorage.getItem(k); } catch (e) { _storageRefused(e); return null; } }
+function storeSessionFlag(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { _storageRefused(e); } }
+function forgetSessionFlag(k) { try { sessionStorage.removeItem(k); } catch (e) { _storageRefused(e); } }
 
 // A year-long cookie `name=value` for `path`.
 function storeCookie(name, value, path) {

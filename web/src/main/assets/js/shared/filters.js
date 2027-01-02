@@ -83,9 +83,10 @@ function badgeFormatMatch(badgeFormatSet, requiredTokens) {
 
 // Debounce wrapper for fast-firing inputs (the search box). Discrete inputs
 // like select/radio/checkbox still call applyFilters() directly.
+const SEARCH_DEBOUNCE_MS = 80;
 function applyFiltersDebounced() {
   clearTimeout(pageState.filterDebounce);
-  pageState.filterDebounce = setTimeout(applyFilters, 80);
+  pageState.filterDebounce = setTimeout(applyFilters, SEARCH_DEBOUNCE_MS);
 }
 
 // The Filtry submenus, each a checkbox list `#<key>-list` under its row `#<key>-row`.

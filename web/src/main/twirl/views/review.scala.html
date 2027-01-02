@@ -303,7 +303,21 @@
     refresh(page);
   }
 
-  function jsonOrThrow(r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); }
+  async function jsonOrThrow(r) {
+    var answer = decodeAnswer(await r.json());
+    if (!r.ok) throw new Error(answer.error || r.status);
+    return answer;
+  }
+  // The answer endpoint's reply, its absent fields blank.
+  function decodeAnswer(j) {
+    return { error: j.error || '', verdict: j.verdict || '', ref: j.ref || '', url: j.url || '', warnings: j.warnings || [],
+      exportError: j.exportError || '', path: j.path || '', exported: j.exported || '' };
+  }
+  // A card's own record, its `data-card`: sent back with the answer as it is, its listings read for the cinema fold.
+  function decodeCard(card) {
+    if (!Array.isArray(card.listings)) console.warn('kinowo: a card with no listings', card);
+    return Object.assign({}, card, { listings: card.listings || [] });
+  }
   function post(url, body) {
     return sendRequest(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(jsonOrThrow);
@@ -318,7 +332,7 @@
     if (!button) return;
     if (button.getAttribute('data-other')) {
       var link = own.querySelector('a');
-      link.textContent = j.ref || '';
+      link.textContent = j.ref;
       link.setAttribute('href', j.url || '#');
       own.hidden = false;
       return;
@@ -341,11 +355,12 @@
     else out.textContent = j.path + '\n' + j.exported;
     refresh(page);
     // A warning stays on screen until the reviewer has read it; otherwise the filter takes the card.
-    if (!j.warnings.length) setTimeout(function () { applyFilter(page, card); refresh(page); }, 600);
+    const answeredShownMs = 600;
+    if (!j.warnings.length) setTimeout(function () { applyFilter(page, card); refresh(page); }, answeredShownMs);
   }
   // The answer a button gives for its card: the verdict, with the candidate it names or the reference typed in.
   function answerBody(card, button) {
-    var body = { card: JSON.parse(card.getAttribute('data-card')), verdict: button.getAttribute('data-verdict') };
+    var body = { card: decodeCard(JSON.parse(card.getAttribute('data-card'))), verdict: button.getAttribute('data-verdict') };
     if (button.getAttribute('data-ref')) body.ref = button.getAttribute('data-ref');
     if (button.getAttribute('data-other')) body.ref = card.querySelector('input.other').value;
     return body;
@@ -419,7 +434,7 @@
     if (!fold.matches || !fold.matches('details[data-listings]') || !fold.open) return;
     var list = fold.querySelector('ul');
     if (list.childElementCount) return;
-    JSON.parse(fold.closest('.card').getAttribute('data-card')).listings.forEach(function (l) {
+    decodeCard(JSON.parse(fold.closest('.card').getAttribute('data-card'))).listings.forEach(function (l) {
       l.venues.forEach(function (venue) {
         var item = document.createElement('li');
         if (l.page && /^https?:\/\//.test(l.page)) {

@@ -155,7 +155,7 @@
     // Expand the compact payload (controllers.UptimeBarPayload) into the two maps
     // hover and the live feed read: slot labels by timestamp, and each service's
     // recorded buckets by timestamp.
-    function expandBarPayload(barPayload) {
+    function decodeBarPayload(barPayload) {
       var slotTimestamps = barPayload.slots.map(function(s) { return String(s[0]); });
       var barSlots = {}, barDetail = {};
       barPayload.slots.forEach(function(s) {
@@ -346,8 +346,14 @@
     // Each frame is a BATCH of updates (the server coalesces a poll's changes
     // into one frame), so one parse + one pass applies them all.
     // Wires the page up around its one state object: the expanded payload, the rows by service and the hover overlay.
+    // One live frame: the updates it batches.
+    function decodeBatch(batch) {
+      if (Array.isArray(batch)) return batch;
+      console.warn('kinowo: a live frame that is no batch', batch);
+      return [];
+    }
     function init() {
-      var page = expandBarPayload(JSON.parse(document.getElementById('uptime-bars').textContent));
+      var page = decodeBarPayload(JSON.parse(document.getElementById('uptime-bars').textContent));
       page.overlay = document.getElementById('overlay');
       renderBars(page);
       page.rowsByService = indexRowsByService();
@@ -365,8 +371,7 @@
       });
       var es = openEventStream('@routes.UptimeStreamController.stream()');
       es.onmessage = function(ev) {
-        var batch = JSON.parse(ev.data);
-        batch.forEach(function(d) { applyLiveUpdate(page, d); });
+        decodeBatch(JSON.parse(ev.data)).forEach(function(d) { applyLiveUpdate(page, d); });
       };
     }
     init();

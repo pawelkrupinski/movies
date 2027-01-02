@@ -67,15 +67,21 @@
     function withHuman(value, human) { return human ? value + " (" + human + ")" : value; }
 
     async function load() {
-      try { await refresh(); } catch (e) { setStatus("load failed", "err"); }
+      try { await refresh(); } catch (e) { console.warn("kinowo: knobs not loaded", e); setStatus("load failed", "err"); }
     }
 
     async function refresh() {
       const r = await sendRequest("@routes.EnvConfigController.data()", { headers: { "Accept": "application/json" } });
       if (!r.ok) { setStatus("load failed (" + r.status + ")", "err"); return; }
-      const j = await r.json();
-      render(j.rows);
-      setStatus(j.rows.length + " knobs", "");
+      const rows = decodeKnobs(await r.json());
+      render(rows);
+      setStatus(rows.length + " knobs", "");
+    }
+
+    // The data endpoint's knobs; an answer without them is a failed load.
+    function decodeKnobs(body) {
+      if (!Array.isArray(body.rows)) throw new Error("no knobs in the answer");
+      return body.rows;
     }
 
     function render(rows) {
@@ -171,9 +177,15 @@
     // What the status line says of the server's answer: `success` when it took the change, else its own error, or `failure`.
     async function outcomeOf(r, success, failure) {
       if (r.ok) return { ok: true, message: success };
-      const j = await r.json().catch(() => ({}));
-      return { ok: false, message: j.error || failure };
+      return { ok: false, message: (await errorOf(r)) || failure };
     }
+
+    // The server's own words for a refusal, '' when its answer holds none.
+    async function errorOf(r) {
+      try { return decodeError(await r.json()); }
+      catch (e) { console.warn("kinowo: a refusal with no readable reason", e); return ""; }
+    }
+    function decodeError(body) { return typeof body.error === "string" ? body.error : ""; }
 
     function report(outcome) { setStatus(outcome.message, outcome.ok ? "ok" : "err"); }
 
@@ -193,7 +205,8 @@
 
     document.getElementById("refresh").onclick = load;
     load();
-    setInterval(() => { if (!isEditing()) load(); }, 10000);
+    const REFRESH_MS = 10000;
+    setInterval(() => { if (!isEditing()) load(); }, REFRESH_MS);
   </script>
 </body>
 </html>

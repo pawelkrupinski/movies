@@ -116,6 +116,7 @@
   <script>
     "use strict";
     var POLL_MS = 5000;
+    var AGE_TICK_MS = 1000;
     var STATE_ORDER = ["waiting", "worked_on", "deleted"];
 
     var esc = escapeHtml;
@@ -143,7 +144,7 @@
     }
 
     function countsHtml(snap) {
-      var counts = snap.counts || {};
+      var counts = snap.counts;
       return STATE_ORDER.map(function (st) {
         var n = counts[st] || 0;
         return '<div class="pill ' + st + '"><div class="n">' + n +
@@ -152,7 +153,7 @@
     }
 
     function rowsHtml(snap, now) {
-      var rows = snap.active || [];
+      var rows = snap.active;
       if (rows.length === 0) return '<tr><td colspan="8" class="empty">No active tasks — queue drained.</td></tr>';
       return rows.map(function (t) { return rowHtml(t, now); }).join("");
     }
@@ -176,9 +177,9 @@
     }
 
     function statusText(snap, clientNow) {
-      var shown = snap.shown || 0, limit = snap.limit || 0;
+      var shown = snap.shown, limit = snap.limit;
       var more = shown >= limit ? (" (showing first " + limit + ")") : "";
-      return "live · " + (snap.active || []).length + " active shown" + more + " · refreshed " +
+      return "live · " + snap.active.length + " active shown" + more + " · refreshed " +
         new Date(clientNow).toLocaleTimeString();
     }
 
@@ -186,7 +187,7 @@
     // it survives the task doc's instant deletion, so the operator sees what a
     // click actually did (counts + how long ago) instead of a vanished task.
     function renderLastResults(lastSnap, now) {
-      var results = lastSnap.lastResults || {};
+      var results = lastSnap.lastResults;
       document.querySelectorAll(".runresult").forEach(function (el) {
         var r = results[el.dataset.tasktype];
         if (!r) { el.className = "runresult"; el.textContent = "not run yet"; el.title = ""; return; }
@@ -204,9 +205,18 @@
       });
     }
 
+    // The tasks snapshot, its absent parts empty.
+    function decodeSnapshot(body) {
+      return { now: body.now, counts: body.counts || {}, active: body.active || [], lastResults: body.lastResults || {},
+        shown: body.shown || 0, limit: body.limit || 0 };
+    }
+    // A Run button's answer.
+    function decodeRun(body) { return { error: body.error || "", duplicate: !!body.duplicate }; }
+    async function runOutcome(r) { return { ok: r.ok, run: decodeRun(await r.json()) }; }
+
     function poll(page) {
       sendRequest("@routes.TasksController.data()", { headers: { "Accept": "application/json" } })
-        .then(jsonOrThrow)
+        .then(function (r) { return jsonOrThrow(r, decodeSnapshot); })
         .then(function (snap) {
           var clientNow = wallClockNow();
           page.lastSnap = snap;
@@ -231,7 +241,7 @@
         if (document.hidden) stop(page); else start(page);
       });
       // Tick ages locally between polls so the page feels live without extra requests.
-      setInterval(function () { if (!document.hidden) render(page, wallClockNow()); }, 1000);
+      setInterval(function () { if (!document.hidden) render(page, wallClockNow()); }, AGE_TICK_MS);
 
       // Run buttons: POST a corpus-wide refresh, report enqueued / already-running,
       // then poll once so the new task shows up in the table immediately.
@@ -242,10 +252,10 @@
           btn.disabled = true;
           st.textContent = "enqueuing " + label + "…";
           sendRequest(btn.dataset.url, { method: "POST", headers: { "Accept": "application/json" } })
-            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(runOutcome)
             .then(function (res) {
-              if (!res.ok) st.textContent = label + " — error: " + (res.j.error || "HTTP error");
-              else if (res.j.duplicate) st.textContent = label + " — already running";
+              if (!res.ok) st.textContent = label + " — error: " + (res.run.error || "HTTP error");
+              else if (res.run.duplicate) st.textContent = label + " — already running";
               else st.textContent = label + " — enqueued ✓";
               poll(page);
             })

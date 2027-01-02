@@ -4,9 +4,9 @@
 /* exported readStoredLanguage, storeLanguage */
 
 function readStoredLanguage() {
-  try { return localStorage.getItem('kinowo_lang'); } catch (e) { return null; }
+  try { return localStorage.getItem('kinowo_lang'); } catch (e) { console.warn('kinowo: could not read the stored language', e); return null; }
 }
 
 function storeLanguage(code) {
-  try { localStorage.setItem('kinowo_lang', code); } catch (e) { /* private mode — skip */ }
+  try { localStorage.setItem('kinowo_lang', code); } catch (e) { console.warn('kinowo: could not store the language', e); }
 }

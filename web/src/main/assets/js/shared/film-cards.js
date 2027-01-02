@@ -76,14 +76,17 @@ document.addEventListener('mouseover', e => {
 
 // Mobile long-press
 
+// A room badge's tooltip: shown after a press this long, then for this long.
+const ROOM_PRESS_MS = 500;
+const ROOM_TOOLTIP_MS = 2000;
 document.addEventListener('touchstart', e => {
   if (!(e.target instanceof Element)) return;
   const badge = e.target.closest('.badge-time[data-room]');
   if (!badge) return;
   pageState.roomTimer = setTimeout(() => {
     showRoomTooltip(badge);
-    setTimeout(hideRoomTooltip, 2000);
-  }, 500);
+    setTimeout(hideRoomTooltip, ROOM_TOOLTIP_MS);
+  }, ROOM_PRESS_MS);
 }, { passive: true });
 
 document.addEventListener('touchend',  () => { clearTimeout(pageState.roomTimer); pageState.roomTimer = null; }, { passive: true });

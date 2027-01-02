@@ -1,7 +1,7 @@
 // The cinema filter: which cinemas this device switched off, the seasonal venues, the Filtry
 // cinema and area panels, the first-visit area picker, and the empty state they can cause.
 
-/* global readStoredFlag, readStoredJson, storeFlag, storeJson */  // local-store.js
+/* global decodeNames, readStoredFlag, readStoredJson, storeFlag, storeJson */  // local-store.js
 /* global makeFoldHeader, panelCheckboxRow, registerNarrowing, updateFormatButton */  // filters.js
 /* exported buildCinemaPanel, getDisabledCinemas, maybeShowAreaPicker, setDisabledCinemas, toggleAllCinemas,
    updateEmptyState */
@@ -9,7 +9,7 @@
 // disabledCinemas is device-local ONLY — no server round-trip at all, ever
 // (see `hidden-films-sync.js`, which no longer models this field in either
 // direction).
-function getDisabledCinemas()  { return readStoredJson('disabledCinemas') || []; }
+function getDisabledCinemas()  { return readStoredJson('disabledCinemas', decodeNames) || []; }
 function setDisabledCinemas(l) { storeJson('disabledCinemas', l); }
 // `disabledCinemas` is ONE global list (cinema display-names) shared across
 // every city — switching city is a full navigation that doesn't touch it, so

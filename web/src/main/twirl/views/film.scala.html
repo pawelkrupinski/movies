@@ -242,7 +242,7 @@
     var ref = document.referrer;
     if (!ref) return null;
     var url;
-    try { url = new URL(ref); } catch (e) { return null; }
+    try { url = new URL(ref); } catch (e) { console.warn('kinowo: unreadable referrer', ref, e); return null; }
     return url.origin === window.location.origin ? url : null;
   }
 
