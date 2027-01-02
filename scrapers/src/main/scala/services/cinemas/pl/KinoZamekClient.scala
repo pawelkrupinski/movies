@@ -264,11 +264,7 @@ object KinoZamekClient {
     * drop it as past) is what actually happened. */
   private def resolveDate(day: Int, month: Int, dated: Seq[LocalDate], today: LocalDate): Option[LocalDate] =
     dated.find(d => d.getDayOfMonth == day && d.getMonthValue == month)
-      .orElse {
-        Seq(today.getYear - 1, today.getYear, today.getYear + 1)
-          .flatMap(year => ScrapeDates.date(year, month, day))
-          .minByOption(candidate => math.abs(candidate.toEpochDay - today.toEpochDay))
-      }
+      .orElse(ScrapeDates.monthDay(day, month).flatMap(ScrapeDates.nearestDate(_, today)))
 
   /** Drop the programme-strand suffix a cycle page appends to a film's heading
     * ("MILCZENIE OWIEC – JONATHAN DEMME", "PIĘKNOŚĆ DNIA – BUÑUEL. NIECH ŻYJĄ

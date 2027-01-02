@@ -8,7 +8,7 @@ import java.nio.file.{Files, Paths}
 
 /**
  * A scraper reads the year of a page date the page prints without one ONLY through
- * `ScrapeDates.upcomingDate` / `upcomingMonthDate` (with `ScrapeDates.monthDay` for a numeric
+ * `ScrapeDates.upcomingDate` / `upcomingMonthDate` / `nearestDate` (with `ScrapeDates.monthDay` for a numeric
  * day and month) — never a year rule of its own.
  *
  * The class of failure: a dozen clients each carried their own "this year, or next if it's past"
@@ -31,12 +31,6 @@ class NoHandRolledYearInferenceSpec extends AnyFlatSpec with Matchers {
   /** file → why it may still derive a year itself. */
   private val Allowlist: Map[String, String] = Map(
     ClientRoot.file("common/ScrapeDates.scala").toString -> "the shared year rule itself",
-    ClientRoot.file("pl/KinoZamekClient.scala").toString -> (
-      "a cycle page lists the whole season, so a yearless date is the occurrence NEAREST today (June's opening night " +
-        "read in August is past, not eleven months ahead) — the opposite of upcomingDate's next-occurrence rule"),
-    ClientRoot.file("pl/KinoPortClient.scala").toString -> (
-      "walks one post's day headers in order and rolls the year when the month goes backwards, re-anchored by any " +
-        "month header that prints a year: the post's own order decides, not today"),
     ClientRoot.file("pl/KinoDKFRumcajsClient.scala").toString ->
       "a monthly post whose title prints its year; today's year is only the fallback for a title without one",
     ClientRoot.file("pl/MuranowClient.scala").toString ->
@@ -69,7 +63,8 @@ class NoHandRolledYearInferenceSpec extends AnyFlatSpec with Matchers {
       yearRules(src).map(line => s"$path:$line: ${read(Paths.get(path)).linesIterator.drop(line - 1).next().trim}")
     }
     withClue("Read the date's year through ScrapeDates.monthDay(day, month).flatMap(ScrapeDates.upcomingDate(_, today, " +
-      "grace)) — or upcomingMonthDate for a calendar listing only the current month onwards — instead of a year " +
+      "grace)) — or upcomingMonthDate for a calendar listing only the current month onwards, nearestDate for posts left up " +
+      "long after their days — instead of a year " +
       "rule of the client's own; or add the file to Allowlist with why its year cannot come from today:\n" +
       found.mkString("\n") + "\n")(found shouldBe empty)
   }
