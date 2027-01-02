@@ -15,6 +15,9 @@ http://127.0.0.1:8788 — two pages from one process:
   configuration: app ids, privacy-policy links, store languages, the `movies` vault keys, and the
   run state in `~/.cache/kinowo-nixos-dashboard/mobile-release/`. Like fleetkit it is a git
   dependency on a tag.
+  One release of a version runs at a time (`kinowo-mobile-release-<version>.lock` in the temp directory,
+  `$TMPDIR`). A run that dies while taking over a stale lock leaves `<lock>.takeover` behind, which is never
+  taken over: when no release is running, remove it by hand and run again.
 
 Layout: `src/` holds the process (server, the `pages.ts` composition root), the fleet page and the
 thin entry points of the mobile lane (`mobile-ship.ts`, `android-signed.ts`); `src/shared/` and
