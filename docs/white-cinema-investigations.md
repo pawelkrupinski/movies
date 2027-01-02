@@ -1,13 +1,13 @@
 # White-cinema investigations
 
-> **Summary.** An append-only log, newest run first (44 runs, 2026-06-25 → 2026-12-30). Before
+> **Summary.** An append-only log, newest run first (45 runs, 2026-06-25 → 2027-01-02). Before
 > investigating a white (parsed-but-empty) or red venue, search this file for the venue's name: its last verdict
 > (`fixed` / `unfixable` / `intentionally-dormant` / `needs-human` / `recovered` / `transient`) is in the newest run
 > that names it. The [methodology](#how-to-find-the-white-list-methodology) section is current; run entries are
 > dated records — those before 2026-08-29 mention a `flyctl proxy` on `:27017` that no longer exists, and those
 > before 2026-10-23 read prod Mongo directly, which is user-only now (runs read the local prod mirror).
 >
-> **Runs:** [2026-12-30](#2026-12-30) · [2026-12-27](#2026-12-27) · [2026-12-24](#2026-12-24) · [2026-12-20](#2026-12-20) · [2026-12-15](#2026-12-15) · [2026-12-12](#2026-12-12) · [2026-12-08](#2026-12-08) · [2026-12-05](#2026-12-05) · [2026-12-02](#2026-12-02) · [2026-11-27](#2026-11-27) · [2026-11-14](#2026-11-14) · [2026-11-09](#2026-11-09) · [2026-11-06](#2026-11-06) · [2026-11-03](#2026-11-03) · [2026-10-30](#2026-10-30) · [2026-10-27](#2026-10-27) · [2026-10-23](#2026-10-23) · [2026-10-07](#2026-10-07) · [2026-09-29](#2026-09-29) · [2026-09-27](#2026-09-27) · [2026-09-26](#2026-09-26) · [2026-09-19](#2026-09-19) · [2026-09-15](#2026-09-15) · [2026-09-12](#2026-09-12) · [2026-09-08](#2026-09-08) · [2026-09-04](#2026-09-04) · [2026-08-24](#2026-08-24) · [2026-08-21](#2026-08-21) · [2026-08-15](#2026-08-15) · [2026-08-12](#2026-08-12) · [2026-08-08](#2026-08-08) · [2026-08-04](#2026-08-04) · [2026-07-31](#2026-07-31) · [2026-07-31 follow-up](#2026-07-31--follow-up-pass-fix-everything-outstanding) · [2026-07-28](#2026-07-28) · [2026-07-24](#2026-07-24) · [2026-07-21](#2026-07-21) · [2026-07-18](#2026-07-18) · [2026-07-14](#2026-07-14) · [2026-07-11](#2026-07-11) · [2026-07-07](#2026-07-07) · [2026-07-03](#2026-07-03) · [2026-06-28](#2026-06-28) · [2026-06-25](#2026-06-25)
+> **Runs:** [2027-01-02](#2027-01-02) · [2026-12-30](#2026-12-30) · [2026-12-27](#2026-12-27) · [2026-12-24](#2026-12-24) · [2026-12-20](#2026-12-20) · [2026-12-15](#2026-12-15) · [2026-12-12](#2026-12-12) · [2026-12-08](#2026-12-08) · [2026-12-05](#2026-12-05) · [2026-12-02](#2026-12-02) · [2026-11-27](#2026-11-27) · [2026-11-14](#2026-11-14) · [2026-11-09](#2026-11-09) · [2026-11-06](#2026-11-06) · [2026-11-03](#2026-11-03) · [2026-10-30](#2026-10-30) · [2026-10-27](#2026-10-27) · [2026-10-23](#2026-10-23) · [2026-10-07](#2026-10-07) · [2026-09-29](#2026-09-29) · [2026-09-27](#2026-09-27) · [2026-09-26](#2026-09-26) · [2026-09-19](#2026-09-19) · [2026-09-15](#2026-09-15) · [2026-09-12](#2026-09-12) · [2026-09-08](#2026-09-08) · [2026-09-04](#2026-09-04) · [2026-08-24](#2026-08-24) · [2026-08-21](#2026-08-21) · [2026-08-15](#2026-08-15) · [2026-08-12](#2026-08-12) · [2026-08-08](#2026-08-08) · [2026-08-04](#2026-08-04) · [2026-07-31](#2026-07-31) · [2026-07-31 follow-up](#2026-07-31--follow-up-pass-fix-everything-outstanding) · [2026-07-28](#2026-07-28) · [2026-07-24](#2026-07-24) · [2026-07-21](#2026-07-21) · [2026-07-18](#2026-07-18) · [2026-07-14](#2026-07-14) · [2026-07-11](#2026-07-11) · [2026-07-07](#2026-07-07) · [2026-07-03](#2026-07-03) · [2026-06-28](#2026-06-28) · [2026-06-25](#2026-06-25)
 
 Durable cross-run log for the recurring (~every 3 days) "white cinema"
 investigation. A **white** uptime bar = the scrape *fetch succeeded* but the
@@ -357,6 +357,131 @@ Iluzja, Sanok) against their bars. Then fetch `<base>/MSI/mvc/pl?sort=Name&date=
 A venue with a `filmwebFallback` doc reading `UNCOVERED` and `fallbackRef: null`
 has NO Filmweb cover. Before 2026-09-29 that was every venue outside the five
 big cities (see that entry). It is now only venues Filmweb itself doesn't list.
+
+---
+
+## 2027-01-02
+
+**Twenty-ninth all-five-country sweep.** It read the local prod mirror at 04:23 and again at 05:13 UTC (the figures below), 3 days after the last
+run. All five mirrors were fresh: the newest bucket was 05:00 UTC.
+
+| DB | services | white | white % | red | green→white | seasonal | `thin` | fallback venues | probed |
+|---|---|---|---|---|---|---|---|---|---|
+| `kinowo` (PL) | 539 | **73** | 13.5% | **1** | 36 | 0 | 66 | 6 (buckets), 15 active docs | Cinema City, the fallbacks and 8 whites live; the rest by archive |
+| `kinowo_uk` | 800 | **6** | 0.8% | **36** | 0 | 0 | 48 | 0 | the new reds live; the whites by archive |
+| `kinowo_de` | 1,542 | **311** | 20.2% | 0 | 0 | 115 | 43 | 41 | 13 candidates: 6 `noScheduleListed`, 6 of the other 7 live |
+| `kinowo_us` | 5,009 | **927** | 18.5% | 0 | 0 | 271 | 0 | 0 | 121 candidates: 120 `noScheduleListed`, 1 by archive |
+| `kinowo_es` | 603 | **154** | 25.5% | 0 | 0 | 24 | 11 | 8 | 23 candidates, all `noScheduleListed`; 6 live with a control |
+
+The cut is unchanged: a green→white transition, or a non-seasonal white with a content-bearing archive at most 10 days old.
+
+### New Year broke two things, both fixed
+
+**All 36 Cinema City venues: `fixed` (see `git log --grep "Cinema City: ask for every day on sale"`).** White from about 21:30 UTC on 01-01. The
+client asked the chain for its days "until 2027-01-01", a far-future bound when it was written. On that day the API began to answer `[]`; the same
+call until 2099-12-31 lists every day on sale. `NoDatedBoundInScrapersSpec` now refuses a whole date written into a cinema client;
+it found no other one.
+Arkadia, Bemowo, Biała Podlaska, Bielsko-Biała, Bonarka, Bydgoszcz, Bytom, Cieszyn, Czerwona Droga, Elbląg, Felicity, Galeria Północna, Gliwice,
+Janki, Jurajska, Kazimierz, Kinepolis, Korona, Lublin Plaza, Manufaktura, Mokotów, Poznań Plaza, Promenada, Punkt 44, Ruda Śląska, Rybnik, Sadyba,
+Silesia, Sosnowiec, Starogard Gdański, Toruń Plaza, Wałbrzych, Wolność, Wroclavia, Zakopianka, Zielona Góra.
+
+**KinoPort, Dom Kultury w Łapach, artKino: `fixed` (see `git log --grep "Yearless dates at New Year"`).** All three were GREEN, serving last autumn's
+screenings as next autumn's:
+- **KinoPort:** its newest programme is a post of 2026-11-04, so all 51 stored screenings were dated November 2027. A day is now dated from the
+  post's publication. No newer programme is published (two later posts give opening hours only), so the bar will stay green on past rows, or go
+  white and dormant.
+- **Dom Kultury w Łapach:** the "7 listopada" post is still on its page; 4 films were dated 2027-11-07. A day is now the one nearest today.
+- **artKino (Krosno):** 12-28 was dated 2027-12-28. It also had a second bug: 6 and 7 January share one paragraph, and the 7th's three screenings
+  were served on the 6th.
+
+**How it was found, worth repeating every January:** a green bar proves only that something parsed. Look in `cinema_scrapes` for venues whose every
+stored showtime is past, or more than 300 days ahead. PL was checked one by one: PCKul (its booking URL says 2027-11-21) and Kino Zbyszek Olkusz (a
+"2027" marathon) are right. Kino Krapkowice and Służewski DK hold only past rows, which is harmless. The far dates of UK, DE and US were
+only skimmed: mostly event cinema.
+
+### UK reds: 36, 30 new
+
+**29 Indy Systems venues: `needs-human`.** `HTTP 403 POST https://api-uk.indy.systems/graphql`, since 2026-12-30 17:16 UTC. It is an Akamai "Access
+Denied", and it looks like a geo-fence: the same 403 comes from the worker, from the laptop, from a real Chrome in Poland and through the venues' own
+`/graphql`, while check-host.net nodes in London, the US, Canada and Singapore reach the API and every other European one gets 403. The
+venues' sites themselves answer 200. Nothing was bypassed (`docs/scrape-source-policy.md`). **The owner decides:** retire them, or read them through a
+sanctioned GB egress. Until then the last scrape's future shows are still served, and they age (Glasgow Film Theatre had 270 left, Jam Jar 130).
+Also catalogued in `infra/test/alert-incidents.yml` (`uk-indy-systems-403-2026-12-30`).
+Birks Aberfeldy, Campbeltown Picture House, Chalmers Filmhouse Arbroath, Chiswick Cinema, Discovery Centre Cinema Rothesay, Dominion Cinema Edinburgh,
+Elite Cinema and Theatre Ashbourne, Filmhouse Edinburgh, Flower Bowl Entertainment Centre Preston, Glasgow Film Theatre, Grosvenor Cinema Glasgow,
+Highland Cinema Fort William, Jam Jar Cinema, LAS Port Righ (Aros Cinema Portree), Market Pavilion Cinema Blyth, Northern Light Sale, Northern Light
+Wirksworth, Number 30 Huntly, Playhouse Cinema Perth, Reading Biscuit Factory, Regal Melton Mowbray, Regent Street Cinema London, Rex Wilmslow, Ritz
+Belper, Ritz Multiplex Cookstown, Savoy Cinema Heaton Moor, Scotsman Picturehouse Edinburgh, The Montrose Playhouse, The Parade Cinema Marlborough.
+
+| Venue | Error | Verdict |
+|---|---|---|
+| Palace Cinema Cinderford (new) | `no film link in the Jacro home page` | **`fixed`** (`git log --grep "Palace Cinderford"`): the page says "No Films Available" (its projector is broken), an empty programme. It will turn **white, and dormant** |
+| Fraser Centre Tranent, Village Picture House Cuddington, Pavilion Cinema Whitby, Saffron Screen, Gwyn Hall Neath | `HTTP 403` / no bytes | **`unfixable`** (no paid route, the owner, 12-15) |
+| Odeon Beckenham | closed 2026-11-29 | **`unfixable: venue closed`**; retire by hand this month |
+
+Not red, still flapping on upstream `HTTP 520`: IMC Banbridge, Enniskillen and Newtownards. Not changed: `WtwCinemasParser.films` has the same
+"no card means the site changed" check Cinderford tripped over; no WTW venue is red today.
+
+### UK whites: 6, all `intentionally-dormant`, by archive
+Buxton Pavilion Arts Centre, Rich Mix Shoreditch, Nerve Centre Londonderry, Beau Séjour Guernsey, Everyman Durham, and Regent Blackpool (red until 12-30's fix,
+and white as that fix predicted).
+
+### Poland red: 1
+| Venue | Host | Error | Red since | Covered? | Verdict |
+|---|---|---|---|---|---|
+| Kino MOK Nowa Ruda | bilety.nowaruda.pl | connect timeout → circuit open | 12-28 11:48 UTC | **no**: Filmweb lists nothing for it | **`unfixable: upstream down`**, from the laptop too. The last scrape's 25+ screenings (01-08 to 01-29) are still served |
+
+### Filmweb-fallback sweep (PL only): 15 active, 0 fixed
+
+| Venue | Since | Last reason | Verdict |
+|---|---|---|---|
+| Kino Rejs | 12-31 05:34 (new) | no screenings | **covered** by Filmweb 447; its ekobilet page lists nothing |
+| Kino Renesans (Ryki) | 12-31 04:42 (new) | no screenings | **`intentionally-dormant`**: last film 12-30, ekobilet "Brak wydarzeń" |
+| Nowe Kino Warszawa (Gostynin) | 12-27 19:24 | no screenings | **covered now**: Filmweb 3246 lists 12 screenings of 2 films, 01-02 to 01-05. Its MSI portal still lists no film |
+| Kino Eva | 12-29 17:14 | `ConnectException` | **`unfixable: the domain lapsed`**, and still does not resolve; **covered** by Filmweb 1662 |
+| Kino Uciecha (Góra Kalwaria) | 12-28 00:58 | no screenings | **`intentionally-dormant`** (biletyna "Brak wydarzeń") |
+| Kino Słońce, Kino Promień Więcbork, Kino MDK Myszków, Grójecki OK, Kino GOK (Tychowo) | 12-13 to 12-23 | no screenings | **`intentionally-dormant`** (as 12-30) |
+| Wybrzeże, Kino Warszawa, Kino Tatry | 10-23 / 11-01 / 11-01 | no screenings | **`intentionally-dormant`** (as 12-30) |
+
+RECOVERED since 12-30: **Kozienicki DK** (12-30 06:04, green from its own site: 12-30's fix works), Kino Uciecha Człuchów, Kino Rodło, Kino Relaks, Kino
+Zamek, Kino Kultura Bełchatów, Cinema N 3D, Kino SCK. `transient` UNCOVERED blips: Kino Promień, Kino SCK Strzegom, Kino Apollo (HTTP 500, now 200).
+
+### Poland: the other 37 whites, all `intentionally-dormant`
+- **Ten are the uncovered fallback venues of the table above:** Renesans, Uciecha, Słońce,
+  Promień Więcbork, MDK Myszków, Grójecki OK, GOK, Wybrzeże, Warszawa, Tatry.
+- **New:** Kino Zbyszek (Dzierżoniów): its January calendar holds no event yet. Re-check.
+- **Checked live:** Mewa Budzyń and Wisła Brzeszcze ("Brak wydarzeń"), Kino Plon (one concert on 01-02; films announced with no date), Kino SDK Sanok
+  (its January and February pages list nothing).
+- **By archive, as 12-30:** MDK Opoczno, Kino Promień, Książka, MGOK Recz, Kino na Szekspirowskim, Choszczeński DK, GOK Lipka, SCK Strzegom, DKF Rumcajs,
+  Teatr Boto, Mewa Międzychód, Gryfiński DK, OK Jastrowie, CKiS Sępólno, Chatka Żaka, CKiT Iłża, DKF Politechnika, Drawieński OK, Teatr Atelier, WDK
+  Włodawa, Baszta, Nowotomyski OK.
+
+### DE / US / ES: 157 candidates, 0 parser bugs
+149 carry `noScheduleListed: true`. What stands out:
+- **ES, 13 Odeon Multicines venues: `transient`, a source gap to watch.** Plaza de Armas, Mirador, Girona, Parque Astur, Vilanova, Alicante, León, Sambil,
+  Tres Cantos, Bahía Plaza, Cuenca, Burgos and Narón have had no show after 12-31 (Cuenca 12-30). SensaCine's page lists no day for the six read live,
+  while Yelmo Ideal lists plenty. The chain is trading (Tres Cantos advertises its January premieres), so its feed to SensaCine stopped with the
+  year. The chain's own site blocks us (Cloudflare 403), so it is no source. Taquilla, which we already read for other Spanish chains, was
+  not settled: the three addresses guessed for these cinemas only opened city pages. If the gap lasts, run `data/spain/scripts/harvest_taquilla.py`.
+- **ES, the other 10**, each with no day listed: Red Dog Cinemas, Cinema Paris Lérida, Cine Teatro Perelló, Teatro San Francisco, Herri Antzokia, Cinema
+  Teatre Patronat, Mont-Àgora, Autocine Star, Cine Madrigal, Teatro España.
+- **DE, `intentionally-dormant`, each asked with its client's own query:** cineamo answers 0 showings for Bürgerzentrum Alter Schlachthof, AJZ Kino and
+  Atelier Tübingen; kinoheld answers an empty programme for Königsburg Süchteln, Kino im Cobra and Stattkino. Luna Filmtheater (Ludwigslust): **not checked**,
+  kinoprogramm.com did not answer the laptop.
+- **Rialto Theater Searcy (US):** dormant, by archive.
+
+`HTTP 404` from aggregator pages, for the closure sweep to judge: 41 German and 25 Spanish venues in the window, and Tower Theatre Fresno (US) for a third
+run, with Cinemark Sugarhouse Salt Lake City.
+
+### Left for next run
+- **Owner:** the 29 Indy Systems venues (above).
+- **Cinema City:** green again, all 36?
+- **KinoPort, Łapy, artKino:** no showtime in autumn 2027?
+- **Odeon Multicines (ES):** does SensaCine list days again? If not, Taquilla.
+- **Kino Zbyszek, Kino Renesans, Kino MOK Nowa Ruda, Kino Eva, Nowe Kino Warszawa:** back on their own sources?
+- **Tower Theatre Fresno:** 404 three times; judge it closed or renamed. **Odeon Beckenham:** retire it.
+- **Carried over:** IMC (NI) `HTTP 520`; the Filmweb resolver's town tokens; the `Accept-Language: pl-PL` default; abandoned 0-chunk runs recorded white;
+  Linden-Theater Meschede; Kino Tatry after 2027-04-01; the five UK venues still blocked (no paid route, don't raise again).
 
 ---
 
