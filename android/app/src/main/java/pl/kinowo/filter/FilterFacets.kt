@@ -1,9 +1,16 @@
 package pl.kinowo.filter
 
-import pl.kinowo.model.CinemaCatalog
-import pl.kinowo.model.Film
 import java.time.Instant
 import java.time.ZoneId
+import pl.kinowo.model.CinemaCatalog
+import pl.kinowo.model.Film
+
+/** What the person has put away: the films hidden and the cinemas unticked. */
+data class Suppressions(val hiddenFilms: Set<String> = emptySet(), val disabledCinemas: Set<String> = emptySet())
+
+/** When and where a listing is read: the instant, the city's zone, and the country whose version a slot naming none is
+ *  taken to be ([FilmTagPills.IMPLIED_VERSIONS]: Poland's NAP). */
+data class ListingMoment(val now: Instant, val zone: ZoneId = WARSAW, val countryCode: String? = null)
 
 /** A name with how many films carry it — drives the country/director/cast lists. */
 data class NameCount(val name: String, val count: Int)
@@ -45,32 +52,15 @@ object FilterFacets {
             .sortedWith(compareByDescending<NameCount> { it.count }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
 
-    /** The filtered, sorted listing of one [date] page in the country of [countryCode], whose version a slot
-     *  naming none is taken to be ([FilmTagPills.IMPLIED_VERSIONS]: Poland's NAP). */
+    /** The filtered, sorted listing of one [date] page, as read at [moment]. */
     fun filmsFor(
         all: List<Film>,
         date: DateFilter,
         axes: FilterAxes,
-        hidden: Set<String>,
-        disabledCinemas: Set<String>,
-        now: Instant,
-        zone: ZoneId,
-        countryCode: String,
+        suppressions: Suppressions,
+        moment: ListingMoment,
     ): List<Film> =
-        all.filteredFor(
-            date = date,
-            format = axes.format.applicable(all),
-            query = axes.query,
-            hidden = hidden,
-            disabledCinemas = disabledCinemas,
-            excludedCountries = axes.excludedCountries,
-            excludedGenres = axes.excludedGenres,
-            excludedDirectors = axes.excludedDirectors,
-            excludedCast = axes.excludedCast,
-            now = now,
-            zone = zone,
-            impliedVersion = FilmTagPills.IMPLIED_VERSIONS[countryCode],
-        ).sortedFor(axes.sort)
+        all.filteredFor(date, axes.copy(format = axes.format.applicable(all)), suppressions, moment).sortedFor(axes.sort)
 
     /**
      * Whether any filter narrows the listing — lights the Filtry icon.

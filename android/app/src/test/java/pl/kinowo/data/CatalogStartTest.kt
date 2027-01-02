@@ -23,6 +23,7 @@ class CatalogStartTest {
         val start = CatalogStart.of(CatalogCache.Cached("not json", "\"old\""), plSeed)
         assertEquals(Catalog.fallback, start.catalog)
         assertEquals("\"old\"", start.etag)
+        assertEquals("cached catalog", start.undecodable)
     }
 
     @Test
@@ -35,7 +36,10 @@ class CatalogStartTest {
     @Test
     fun withNeitherTheCompileTimeFallbackAndNoEtag() {
         assertEquals(CatalogStart(Catalog.fallback, null), CatalogStart.of(null, null))
-        assertEquals(CatalogStart(Catalog.fallback, null), CatalogStart.of(null, "not json"))
+        assertEquals(
+            CatalogStart(Catalog.fallback, null, undecodable = "bundled catalog seed"),
+            CatalogStart.of(null, "not json"),
+        )
     }
 
     @Test

@@ -61,12 +61,11 @@ internal val SearchBarBottomInset = 84.dp
 @Composable
 private fun posterGridCells(): GridCells {
     val config = LocalConfiguration.current
-    val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
-    return posterGridColumns(landscape, config.smallestScreenWidthDp)
+    return posterGridColumns(config.orientation, config.smallestScreenWidthDp)
 }
 
-internal fun posterGridColumns(landscape: Boolean, layoutWidthDp: Int): GridCells =
-    if (!landscape) GridCells.Fixed(2)
+internal fun posterGridColumns(orientation: Int, layoutWidthDp: Int): GridCells =
+    if (orientation != Configuration.ORIENTATION_LANDSCAPE) GridCells.Fixed(2)
     else GridCells.Adaptive(minSize = PosterGridMetrics.cardColumnDp(layoutWidthDp).dp)
 
 /**
@@ -110,14 +109,16 @@ internal fun ScrollToTopOnChange(state: LazyGridState, key: Any?) {
     }
 }
 
+/** What a card in the grid can do, by film title. */
+internal class FilmActions(val open: (String) -> Unit, val hide: (String) -> Unit)
+
 @Composable
 internal fun FilmsGrid(
     films: List<Film>,
     state: LazyGridState,
     bottomInset: Dp,
     showCinemaHeaders: Boolean,
-    onOpen: (String) -> Unit,
-    onHide: (String) -> Unit,
+    actions: FilmActions,
     modifier: Modifier = Modifier,
 ) {
     if (films.isEmpty()) {
@@ -140,7 +141,7 @@ internal fun FilmsGrid(
         modifier = modifier.fillMaxSize(),
     ) {
         items(films, key = { it.title }) { film ->
-            FilmCard(film, showCinemaHeaders = showCinemaHeaders, onOpen = { onOpen(film.title) }, onHide = { onHide(film.title) })
+            FilmCard(film, showCinemaHeaders = showCinemaHeaders, onOpen = { actions.open(film.title) }, onHide = { actions.hide(film.title) })
         }
     }
 }

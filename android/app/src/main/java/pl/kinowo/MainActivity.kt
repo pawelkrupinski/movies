@@ -48,7 +48,8 @@ class MainActivity : ComponentActivity() {
     private val country: Country by lazy { Country.byCode(UserPreferences(applicationContext).blockingCountryCode()) }
 
     private val viewModel: KinowoViewModel by viewModels {
-        (application as KinowoGraphProvider).viewModelFactory(country)
+        val graph = checkNotNull(application as? KinowoGraphProvider) { "the Application builds no object graph" }
+        graph.viewModelFactory(country)
     }
 
     // Force the user's selected UI language regardless of the device locale and

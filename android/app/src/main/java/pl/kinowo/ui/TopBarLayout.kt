@@ -1,5 +1,9 @@
 package pl.kinowo.ui
 
+import pl.kinowo.filter.DateFilter
+/** Whether the top bar has room to spare (search inline) or is a portrait phone's. */
+enum class BarLayout { Narrow, Wide }
+
 /**
  * Decides, from the viewport width, where the search field lives.
  *
@@ -35,5 +39,6 @@ object TopBarLayout {
      * clears the labels at 14sp on a 360dp phone (Galaxy S24): they fill WITHOUT
      * clipping. Guarded by DayPillFitTest.
      */
-    fun datePillFillsRow(isAnytime: Boolean, wide: Boolean): Boolean = wide || !isAnytime
+    fun datePillFillsRow(preset: DateFilter, layout: BarLayout): Boolean =
+        layout == BarLayout.Wide || preset != DateFilter.Anytime
 }

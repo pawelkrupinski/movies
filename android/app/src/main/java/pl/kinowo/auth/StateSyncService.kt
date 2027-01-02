@@ -1,5 +1,6 @@
 package pl.kinowo.auth
 
+import kotlinx.coroutines.flow.firstOrNull
 import pl.kinowo.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -9,7 +10,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -166,7 +166,7 @@ class StateSyncService(
      *  server's (`uk`). Using the raw pref instead skipped sync entirely for
      *  anyone who picked their city by hand, and keyed legacy installs under a
      *  country code the per-country API doesn't know. */
-    private suspend fun currentCountry(): String = Country.byCode(prefs.selectedCountryCode.first()).code
+    private suspend fun currentCountry(): String = Country.byCode(prefs.selectedCountryCode.firstOrNull()).code
 
     private suspend fun reconcile(country: String) {
         // Unsent local edits first: until the server has them, its set is
@@ -265,14 +265,14 @@ class StateSyncService(
     private suspend fun fetchLanguage() {
         val confirmedBeforeFetch = languagePushesConfirmed.get()
         val account = languageClient.fetch()
-        if (languagePushesConfirmed.get() == confirmedBeforeFetch) settleLanguage(account, adoptOnly = false)
+        if (languagePushesConfirmed.get() == confirmedBeforeFetch) settleLanguage(account, UnheldPick.Offer)
     }
 
     /** Settle the [account]'s pick against this device's: a pick to push is
      *  only marked owed here, and its sender sends it. Either way the account
      *  is known to hold what it answered, so a pick back to it is no change. */
-    private suspend fun settleLanguage(account: String?, adoptOnly: Boolean) {
-        val settlement = languageSettlement(account, prefs.selectedLanguageTag.first(), adoptOnly, prefs.pendingLanguagePush())
+    private suspend fun settleLanguage(account: String?, unheld: UnheldPick) {
+        val settlement = languageSettlement(account, prefs.selectedLanguageTag.firstOrNull(), unheld, prefs.pendingLanguagePush())
         when (settlement) {
             is LanguageSettlement.Push -> prefs.setPendingLanguagePush(settlement.language)
             is LanguageSettlement.Adopt -> adopt(settlement.language)
@@ -307,7 +307,8 @@ class StateSyncService(
         val failure = runCatchingCancellable {
             try { languageClient.push(pending) } finally { languageSendInFlight.set(false) }
         }.exceptionOrNull()
-        val outcome = languagePushOutcome(failure, pending, prefs.pendingLanguagePush(), languagePicks.get() != picksBeforeSend)
+        val newer = if (languagePicks.get() == picksBeforeSend) NewerPick.None else NewerPick.MadeMeanwhile
+        val outcome = languagePushOutcome(failure, pending, prefs.pendingLanguagePush(), newer)
         when (outcome) {
             LanguagePushOutcome.Landed -> {
                 confirmed(pending)
@@ -334,7 +335,7 @@ class StateSyncService(
     private suspend fun dropRefusedLanguage() {
         accountLanguage.set(null)
         prefs.setPendingLanguagePush(null)
-        runCatchingCancellable { settleLanguage(languageClient.fetch(), adoptOnly = true) }
+        runCatchingCancellable { settleLanguage(languageClient.fetch(), UnheldPick.Withhold) }
     }
 
     /** Take the account's pick as this device's. */
@@ -364,7 +365,8 @@ class StateSyncService(
         languagePicks.incrementAndGet()
         languageDebounceJob?.cancel()
         languageDebounceJob = null
-        when (localPickRoute(tag, accountLanguage.get(), languageSendInFlight.get())) {
+        val wire = if (languageSendInFlight.get()) PushWire.Busy else PushWire.Idle
+        when (localPickRoute(tag, accountLanguage.get(), wire)) {
             LocalPickRoute.AlreadyHeld -> prefs.setPendingLanguagePush(null)
             LocalPickRoute.Owed -> owe(tag)
         }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import pl.kinowo.data.UserPreferences
@@ -18,6 +19,9 @@ import pl.kinowo.filter.NameCount
 import pl.kinowo.model.Catalog
 import pl.kinowo.model.Country
 import pl.kinowo.model.Film
+
+/** How long a deep link waits for its city's repertoire to be the loaded one. */
+private const val CITY_LOAD_TIMEOUT_MS = 10_000L
 
 /**
  * Lands an inbound App Link / kinowo:// link: switches the city (or hands a
@@ -64,7 +68,7 @@ class DeepLinkRouter(
                                   genreSpellings = catalog.genreSpellings) ?: return@launch
         // The STORED choices, not the ViewModel's `stateIn` mirrors, which
         // still read null until DataStore's first emission lands.
-        val (storedCountry, storedCity) = prefs.countryAndCity.first()
+        val (storedCountry, storedCity) = prefs.countryAndCity.firstOrNull() ?: (null to null)
         val current = Country.byCode(storedCountry).code
         val target = link.countryCode
         citySelection.dismissCitySwitch()
@@ -86,7 +90,7 @@ class DeepLinkRouter(
         // never opens — the bug MIUI hits every time, since it keeps the app
         // warm. Bounded so a film that genuinely left the repertoire, or a
         // city whose load fails, falls through to a no-op instead of hanging.
-        withTimeoutOrNull(10_000) { loadedCity.first { it == link.citySlug } }
+        withTimeoutOrNull(CITY_LOAD_TIMEOUT_MS) { loadedCity.first { it == link.citySlug } }
         applyRepertoireDependent(link, films.value)
     }
 

@@ -24,6 +24,8 @@ import pl.kinowo.model.City
 import pl.kinowo.model.Country
 import pl.kinowo.model.nearestWithin100km
 import pl.kinowo.ui.CityGate
+import pl.kinowo.ui.GateActions
+import pl.kinowo.ui.NearestCity
 
 /**
  * The first-launch gate is scoped to the SELECTED country, and the selected
@@ -87,11 +89,8 @@ class CityGateCountryScopeTest {
     ) = CityGate(
         start = start.collectAsState().value,
         catalog = catalog,
-        onPick = { _, _ -> },
-        onConfirm = onConfirm,
-        onCountry = {},
-        resolveNearest = fixInPoznan,
-        resolveNearestAnyCountry = fixInPoznanAnyCountry,
+        actions = GateActions(onPick = { _, _ -> }, onConfirm = onConfirm, onCountry = {}),
+        locate = NearestCity(inCountry = fixInPoznan, anyCountry = fixInPoznanAnyCountry),
     )
 
     /**
@@ -246,11 +245,8 @@ class CityGateCountryScopeTest {
             CityGate(
                 start = start.collectAsState().value,
                 catalog = catalog,
-                onPick = { _, _ -> },
-                onConfirm = { confirmed = it },
-                onCountry = {},
-                resolveNearest = fixInPoznan,
-                resolveNearestAnyCountry = { cities -> cities.nearestWithin100km(0.0, 0.0) },
+                actions = GateActions(onPick = { _, _ -> }, onConfirm = { confirmed = it }, onCountry = {}),
+                locate = NearestCity(inCountry = fixInPoznan, anyCountry = { cities -> cities.nearestWithin100km(0.0, 0.0) }),
             )
         }
         compose.waitForIdle()

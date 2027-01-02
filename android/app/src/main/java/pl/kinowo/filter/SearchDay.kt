@@ -3,6 +3,9 @@ package pl.kinowo.filter
 import java.time.Instant
 import java.time.ZoneId
 
+/** Whether a day was picked while the search ran. */
+enum class DayPick { None, Made }
+
 /**
  * A search's day. A search looks through EVERY day: the first letter typed moves the listing to
  * "All" and remembers the day it was on; clearing the search goes back there -- unless a day was
@@ -13,8 +16,7 @@ import java.time.ZoneId
 data class SearchDay(
     /** The day the listing was on when the search began; null while no search runs. */
     val origin: DateFilter? = null,
-    /** A day was picked while the search ran. */
-    val picked: Boolean = false,
+    val pick: DayPick = DayPick.None,
 ) {
     /** The next state, and the day to move the listing to (null: leave it where it is). */
     data class Change(val next: SearchDay, val moveTo: DateFilter?)
@@ -24,7 +26,7 @@ data class SearchDay(
         val searching = query.isNotBlank()
         return when {
             searching && origin == null -> Change(SearchDay(origin = showing), moveUnless(showing, DateFilter.Anytime))
-            !searching && origin != null -> Change(SearchDay(), moveUnless(showing, if (picked) null else origin))
+            !searching && origin != null -> Change(SearchDay(), moveUnless(showing, if (pick == DayPick.Made) null else origin))
             else -> Change(this, null)
         }
     }
@@ -33,10 +35,10 @@ data class SearchDay(
     private fun moveUnless(showing: DateFilter, target: DateFilter?): DateFilter? = target?.takeIf { it != showing }
 
     /** The person moved the day (not [queryChanged]'s answer): mid-search, that day stays. */
-    fun dayPicked(): SearchDay = if (origin != null) copy(picked = true) else this
+    fun dayPicked(): SearchDay = if (origin != null) copy(pick = DayPick.Made) else this
 
     /** The day the search began from, while nothing has been picked since; else null. */
-    val outsideOf: DateFilter? get() = if (picked) null else origin
+    val outsideOf: DateFilter? get() = if (pick == DayPick.Made) null else origin
 
     /** On the page for [page]: whether a day ("YYYY-MM-DD") is one the search brought in, to draw
      *  lighter -- only on the "All" page, measured on the city's clock. Null when none is. */

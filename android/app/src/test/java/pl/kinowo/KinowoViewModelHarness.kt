@@ -61,9 +61,9 @@ class KinowoViewModelHarness : ExternalResource() {
     ): KinowoViewModel {
         val http = OkHttpClient().also { clients += it }
         val factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                testKinowoViewModel(context, repository, prefs, sync, location, http, catalogSeed, clientSupportGate, authBaseUrl, clock) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = checkNotNull(
+                modelClass.cast(testKinowoViewModel(context, repository, prefs, sync, location, http, catalogSeed, clientSupportGate, authBaseUrl, clock)),
+            )
         }
         val store = ViewModelStore().also { stores += it }
         return ViewModelProvider(store, factory)[KinowoViewModel::class.java]

@@ -30,8 +30,11 @@ data class ClientSupport(
     companion object {
 
         /** Parse a `/api/client-support` 200 body, or null when it doesn't decode. */
-        fun parse(body: String): ClientSupport? =
-            runCatching { LenientJson.decodeFromString<ClientSupport>(body) }.getOrNull()
+        fun parse(body: String): ClientSupport? = try {
+            LenientJson.decodeFromString<ClientSupport>(body)
+        } catch (_: IllegalArgumentException) { // what an undecodable document throws (SerializationException)
+            null
+        }
     }
 }
 

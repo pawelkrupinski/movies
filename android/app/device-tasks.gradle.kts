@@ -75,19 +75,27 @@ class PhysicalDevice(private val adb: String) {
 // `pl.kinowo` signed with a different key (e.g. the debug build from the
 // emulator tasks / Android Studio), which Android won't update in place — by
 // uninstalling the old copy and reinstalling.
+// emulator-tasks.gradle.kts and signing.gradle.kts set these.
+val adbExe: String? by project.extra
+val appPackage: String by project.extra
+val mainComponent: String by project.extra
+val hasReleaseSigning: Boolean by project.extra
+val vaultRoute: String by project.extra
+val noSdkMessage: String by project.extra
+
 tasks.register("runOnDevice") {
     group = "device"
     description = "Install the signed, unminified release build (releaseFast) on an attached device (USB or WiFi) and launch it. Pick a device with -Pserial=<serial>."
     // Only build the APK when it can be signed; otherwise the doLast below
     // explains the missing-signing case instead of installing an unsigned APK.
-    if (project.extra["hasReleaseSigning"] as Boolean) dependsOn("assembleReleaseFast")
-    val adb = project.extra["adbExe"] as String?
-    val appPkg = project.extra["appId"] as String
-    val component = project.extra["mainComponent"] as String
-    val signed = project.extra["hasReleaseSigning"] as Boolean
-    val route = project.extra["vaultRoute"] as String
-    val serialOverride = (findProperty("serial") as String?)
-    val noSdk = project.extra["noSdkMessage"] as String
+    if (hasReleaseSigning) dependsOn("assembleReleaseFast")
+    val adb = adbExe
+    val appPkg = appPackage
+    val component = mainComponent
+    val signed = hasReleaseSigning
+    val route = vaultRoute
+    val serialOverride = findProperty("serial")?.toString()
+    val noSdk = noSdkMessage
     // Captured at configuration time (a plain File) so the action stays
     // config-cache clean. assembleReleaseFast writes app-releaseFast.apk here.
     val apkDir = layout.buildDirectory.dir("outputs/apk/releaseFast").get().asFile

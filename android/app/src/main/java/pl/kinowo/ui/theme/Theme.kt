@@ -1,6 +1,5 @@
 package pl.kinowo.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -67,7 +66,6 @@ private val KinowoColors = darkColorScheme(
 @Composable
 fun KinowoTheme(content: @Composable () -> Unit) {
     // The app is dark-only (matches iOS `preferredColorScheme(.dark)`).
-    @Suppress("UNUSED_EXPRESSION") isSystemInDarkTheme()
     MaterialTheme(
         colorScheme = KinowoColors,
         typography = MaterialTheme.typography,

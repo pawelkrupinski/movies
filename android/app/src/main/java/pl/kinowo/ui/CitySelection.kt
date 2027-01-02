@@ -7,7 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pl.kinowo.data.UserPreferences
@@ -176,7 +176,7 @@ class CitySelection(
             chosenSlug = chosen,
             lat = fix.first,
             lon = fix.second,
-            lastPromptKey = prefs.citySwitchPromptKey.first(),
+            lastPromptKey = prefs.citySwitchPromptKey.firstOrNull(),
             countryCode = selectedCountryCode.value ?: Country.default.code,
         ) ?: return@launch
         prefs.setCitySwitchPromptKey(suggestion.key)

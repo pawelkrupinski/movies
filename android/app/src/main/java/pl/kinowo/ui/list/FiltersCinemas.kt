@@ -30,6 +30,7 @@ import pl.kinowo.filter.CinemaCheck
 import pl.kinowo.filter.CinemaFilterSection
 import pl.kinowo.filter.CinemaSection
 import pl.kinowo.filter.FilterFacets
+import pl.kinowo.filter.asCinemaToggle
 import pl.kinowo.model.CinemaArea
 import pl.kinowo.model.CinemaCatalog
 import pl.kinowo.model.Film
@@ -66,7 +67,7 @@ internal fun CinemasSection(viewModel: KinowoViewModel, films: List<Film>) {
         // shows EVERY cinema — the outer sheet scrolls.
         Column(Modifier.fillMaxWidth()) {
             ToggleRow(stringResource(R.string.areabar_all_cinemas), section.allCheck == CinemaCheck.ON) { on ->
-                viewModel.setDisabledCinemas(section.settingAll(on))
+                viewModel.setDisabledCinemas(section.settingAll(on.asCinemaToggle()))
             }
             CinemaRows(section, effective) { viewModel.setDisabledCinemas(it) }
         }
@@ -83,8 +84,8 @@ private fun CinemaRows(section: CinemaFilterSection, catalog: CinemaCatalog, onD
                 area = area,
                 catalog = catalog,
                 section = section,
-                onSetArea = { on -> onDisabledChange(section.settingArea(area, on)) },
-                onSetCinema = { cinema, on -> onDisabledChange(section.settingCinema(cinema, on)) },
+                onSetArea = { on -> onDisabledChange(section.settingArea(area, on.asCinemaToggle())) },
+                onSetCinema = { cinema, on -> onDisabledChange(section.settingCinema(cinema, on.asCinemaToggle())) },
             )
         }
     } else {
@@ -93,7 +94,7 @@ private fun CinemaRows(section: CinemaFilterSection, catalog: CinemaCatalog, onD
                 cinema = cinema,
                 catalog = catalog,
                 checked = section.checkOfCinema(cinema) == CinemaCheck.ON,
-            ) { on -> onDisabledChange(section.settingCinema(cinema, on)) }
+            ) { on -> onDisabledChange(section.settingCinema(cinema, on.asCinemaToggle())) }
         }
     }
 }

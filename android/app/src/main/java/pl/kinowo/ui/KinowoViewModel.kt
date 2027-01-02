@@ -1,5 +1,7 @@
 package pl.kinowo.ui
 
+import pl.kinowo.filter.ListingMoment
+import pl.kinowo.filter.Suppressions
 import pl.kinowo.runCatchingCancellable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,7 +17,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Job
@@ -224,7 +226,9 @@ class KinowoViewModel(
         all: List<Film>,
         hidden: Set<String>,
         disabledCinemas: Set<String> = emptySet(),
-    ): List<Film> = FilterFacets.filmsFor(all, date, filters.axes, hidden, disabledCinemas, clock.instant(), currentZone(), countryCode())
+    ): List<Film> = FilterFacets.filmsFor(
+        all, date, filters.axes, Suppressions(hidden, disabledCinemas), ListingMoment(clock.instant(), currentZone(), countryCode()),
+    )
 
     /** The selected CITY's local zone — its own where the catalog gave it one,
      *  else its country's (live catalog entry when present, else the compile-time
@@ -244,7 +248,7 @@ class KinowoViewModel(
         filters.clear()
         val catalog = catalog.value
         return viewModelScope.launch {
-            prefs.setDisabledCinemas(FilterFacets.clearedDisabledCinemas(prefs.disabledCinemas.first(), catalog, films))
+            prefs.setDisabledCinemas(FilterFacets.clearedDisabledCinemas(prefs.disabledCinemas.firstOrNull().orEmpty(), catalog, films))
             sync.clear(prefs.unhideAll())
         }
     }
@@ -357,9 +361,9 @@ class KinowoViewModel(
     fun purgePostersIfNeeded(context: Context, today: String) = viewModelScope.launch {
         val current = films.value
         if (current.isEmpty()) return@launch
-        if (prefs.posterPurgeDate.first() == today) return@launch
+        if (prefs.posterPurgeDate.firstOrNull() == today) return@launch
         val keep = PosterCachePurge.keepUrls(current)
-        val toEvict = PosterCachePurge.toEvict(prefs.seenPosterUrls.first(), keep)
+        val toEvict = PosterCachePurge.toEvict(prefs.seenPosterUrls.firstOrNull().orEmpty(), keep)
         if (toEvict.isNotEmpty()) withContext(Dispatchers.IO) {
             val loader = context.applicationContext.imageLoader
             for (url in toEvict) {
@@ -378,8 +382,8 @@ class KinowoViewModel(
      * cached StateFlow so the decision can't race the flow's initial value.
      */
     suspend fun shouldShowSwipeHint(today: String): Boolean = SwipeHint.shouldShow(
-        hasSwiped = prefs.hasSwipedScreens.first(),
-        lastShownDate = prefs.swipeHintShownDate.first(),
+        swipes = if (prefs.hasSwipedScreens.firstOrNull() == true) ScreenSwipes.Made else ScreenSwipes.NeverMade,
+        lastShownDate = prefs.swipeHintShownDate.firstOrNull().orEmpty(),
         today = today,
     )
 

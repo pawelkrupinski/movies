@@ -49,8 +49,7 @@ class EmptyDayRefreshTest {
                     state = rememberLazyGridState(),
                     bottomInset = 0.dp,
                     showCinemaHeaders = false,
-                    onOpen = {},
-                    onHide = {},
+                    actions = FilmActions(open = {}, hide = {}),
                 )
             }
         }

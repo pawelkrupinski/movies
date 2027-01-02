@@ -68,7 +68,8 @@ class DateFilterTest {
         // a circular companion ⇄ object init can leave preset entries null.
         val presets = DateFilter.presets
         assertEquals(4, presets.size)
-        assertTrue("no preset may be null", presets.none { @Suppress("SENSELESS_COMPARISON") (it == null) })
+        val possiblyNull: List<DateFilter?> = presets
+        assertTrue("no preset may be null", possiblyNull.none { it == null })
         // Narrow → broad order (labels now resolve per-locale via labelText()).
         assertEquals(
             listOf(DateFilter.Today, DateFilter.Tomorrow, DateFilter.Week, DateFilter.Anytime),

@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -95,10 +96,12 @@ fun openUrl(context: Context, url: String?) {
     if (url.isNullOrBlank()) return
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    } catch (_: ActivityNotFoundException) {
-    } catch (_: Exception) {
+    } catch (error: Exception) {
+        Log.w(TAG, "failed to open $url", error)
     }
 }
+
+private const val TAG = "PosterImage"
 
 /** The IMDb app's `imdb://title/tt…` deep link, derived from the public IMDb
  *  web URL, or null when that URL carries no `tt…` title id. */
@@ -118,7 +121,9 @@ fun openImdb(context: Context, webUrl: String?) {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(appUri)))
             return
         } catch (_: ActivityNotFoundException) {
-        } catch (_: Exception) {
+            // No IMDb app: the web page below.
+        } catch (error: Exception) {
+            Log.w(TAG, "failed to open $appUri, falling back to the web page", error)
         }
     }
     openUrl(context, webUrl)

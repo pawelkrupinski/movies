@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.kinowo.R
 import pl.kinowo.auth.UserProfile
+import pl.kinowo.filter.ImaxFilter
 import pl.kinowo.model.Country
 import pl.kinowo.model.selected
 import pl.kinowo.filter.SortOption
@@ -227,8 +228,8 @@ private fun LazyListScope.formatItems(viewModel: KinowoViewModel, films: List<Fi
     }
     if (films.hasImaxShowtime()) {
         item {
-            ToggleRow(stringResource(R.string.imax_only), viewModel.formatFilter.imax) {
-                viewModel.formatFilter = viewModel.formatFilter.copy(imax = it)
+            ToggleRow(stringResource(R.string.imax_only), viewModel.formatFilter.imax == ImaxFilter.Only) {
+                viewModel.formatFilter = viewModel.formatFilter.copy(imax = if (it) ImaxFilter.Only else ImaxFilter.All)
             }
         }
     }
@@ -441,7 +442,7 @@ private fun LanguageSection(viewModel: KinowoViewModel) {
 
     FilterSectionLabel(stringResource(R.string.filter_language))
     Dropdown(
-        label = LanguageOptions.firstOrNull { it.first == selected }?.second ?: LanguageOptions.first().second,
+        label = LanguageOptions.firstOrNull { it.first == selected }?.second ?: LanguageOptions.firstOrNull()?.second.orEmpty(),
         expanded = expanded,
         onExpandedChange = { expanded = it },
         items = LanguageOptions.map { (tag, name) -> name to tag },

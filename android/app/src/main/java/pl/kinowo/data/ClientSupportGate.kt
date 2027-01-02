@@ -1,5 +1,6 @@
 package pl.kinowo.data
 
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,8 +28,12 @@ class ClientSupportGate(
     val updateStoreUrl: StateFlow<String?> = _updateStoreUrl.asStateFlow()
 
     suspend fun check() {
-        val android = runCatchingCancellable { ClientSupport.parse(api.fetchClientSupport()) }
-            .getOrNull()?.android ?: return
-        _updateStoreUrl.value = android.storeUrl.takeUnless { ClientVersion.isSupported(appVersion, android) }
+        val body = runCatchingCancellable { api.fetchClientSupport() }.getOrNull() ?: return
+        supportIn(body)?.android?.let { android ->
+            _updateStoreUrl.value = android.storeUrl.takeUnless { ClientVersion.isSupported(appVersion, android) }
+        }
     }
+
+    private fun supportIn(body: String): ClientSupport? =
+        ClientSupport.parse(body).also { if (it == null) Log.e("ClientSupportGate", "undecodable client-support answer") }
 }

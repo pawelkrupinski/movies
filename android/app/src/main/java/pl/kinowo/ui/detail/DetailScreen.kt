@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.children
 import pl.kinowo.R
 import pl.kinowo.filter.FilmTagPills
 import pl.kinowo.model.Film
@@ -319,8 +320,7 @@ private fun TrailerPlayer(embedUrl: String) {
         // actually changes, otherwise an in-progress trailer is reloaded from
         // scratch each time the flow-driven detail screen recomposes.
         update = { frame ->
-            val web = (frame as FrameLayout).getChildAt(0) as WebView
-            if (web.tag != html) {
+            frame.children.filterIsInstance<WebView>().filter { it.tag != html }.forEach { web ->
                 web.tag = html
                 web.loadDataWithBaseURL(TrailerEmbedBaseUrl, html, "text/html", "utf-8", null)
             }

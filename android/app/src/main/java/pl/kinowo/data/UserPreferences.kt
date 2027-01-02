@@ -1,15 +1,17 @@
 package pl.kinowo.data
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.decodeFromString
@@ -187,6 +189,9 @@ class UserPreferences(private val context: Context) : SyncPrefs {
         return link
     }
 
+    /** The stored preferences as they are now (none when the store yields none). */
+    private suspend fun snapshot(): Preferences = context.dataStore.data.firstOrNull() ?: emptyPreferences()
+
     /** [selectedCountryCode] and [selectedCity] paired from the SAME
      *  snapshot. Unlike `combine(selectedCountryCode, selectedCity)`, which
      *  re-emits whenever EITHER upstream flow delivers — and each is its
@@ -202,7 +207,7 @@ class UserPreferences(private val context: Context) : SyncPrefs {
      *  activity attach/wiring time, before any coroutine scope exists, to pick
      *  the API base URL and forced locale. Everywhere else observe the
      *  [selectedCountryCode] flow instead. */
-    fun blockingCountryCode(): String? = runBlocking { selectedCountryCode.first() }
+    fun blockingCountryCode(): String? = runBlocking { selectedCountryCode.firstOrNull() }
 
     /** BCP-47 language tag the user explicitly picked in the Filtry sheet, or
      *  null until they choose one — then [pl.kinowo.model.LanguageDefault]
@@ -217,7 +222,7 @@ class UserPreferences(private val context: Context) : SyncPrefs {
     }
 
     override suspend fun pendingLanguagePush(): String? =
-        context.dataStore.data.first()[KEY_PENDING_LANGUAGE]
+        snapshot()[KEY_PENDING_LANGUAGE]
 
     override suspend fun setPendingLanguagePush(tag: String?) {
         context.dataStore.edit { prefs ->
@@ -228,7 +233,7 @@ class UserPreferences(private val context: Context) : SyncPrefs {
     /** The persisted language tag read synchronously, or null if none. Used at
      *  activity attach/wiring time, before any coroutine scope exists, to force
      *  the locale. Everywhere else observe the [selectedLanguageTag] flow instead. */
-    fun blockingLanguageTag(): String? = runBlocking { selectedLanguageTag.first() }
+    fun blockingLanguageTag(): String? = runBlocking { selectedLanguageTag.firstOrNull() }
 
     /** The `chosen→nearest` pair the "switch to a nearer city" prompt was last
      *  shown for, or null if never. Remembering only the single most-recent pair
@@ -286,7 +291,7 @@ class UserPreferences(private val context: Context) : SyncPrefs {
     }
 
     override suspend fun hiddenFilmsFor(country: String): Set<String> =
-        context.dataStore.data.first().hiddenIn(country)
+        snapshot().hiddenIn(country)
 
     override suspend fun setHiddenFilms(country: String, films: Set<String>) {
         context.dataStore.edit { prefs -> prefs.putHidden(country, films) }
@@ -360,17 +365,17 @@ class UserPreferences(private val context: Context) : SyncPrefs {
         if (this[KEY_HIDDEN_LEGACY] != null) null else this[key]
 
     override suspend fun isHiddenFilmsMigrated(country: String): Boolean =
-        context.dataStore.data.map { it[migratedKey(country)] ?: false }.first()
+        snapshot()[migratedKey(country)] ?: false
 
     override suspend fun setHiddenFilmsMigrated(country: String, migrated: Boolean) {
         context.dataStore.edit { prefs -> prefs[migratedKey(country)] = migrated }
     }
 
     override suspend fun hiddenFilmsEtag(country: String): String? =
-        context.dataStore.data.first().validator(etagKey(country))
+        snapshot().validator(etagKey(country))
 
     override suspend fun hiddenFilmsLastModified(country: String): String? =
-        context.dataStore.data.first().validator(lastModifiedKey(country))
+        snapshot().validator(lastModifiedKey(country))
 
     override suspend fun setHiddenFilmsValidators(country: String, etag: String?, lastModified: String?) {
         context.dataStore.edit { prefs ->
@@ -380,8 +385,12 @@ class UserPreferences(private val context: Context) : SyncPrefs {
     }
 
     override suspend fun pendingHiddenFilmsOps(country: String): List<HiddenFilmsOp> =
-        context.dataStore.data.first()[pendingOpsKey(country)]
-            ?.let { runCatching { Json.decodeFromString<List<String>>(it) }.getOrNull() }
+        snapshot()[pendingOpsKey(country)]
+            ?.let { stored ->
+                runCatching { Json.decodeFromString<List<String>>(stored) }
+                    .onFailure { Log.e("UserPreferences", "undecodable pending hidden-films edits for $country", it) }
+                    .getOrNull()
+            }
             .orEmpty()
             .mapNotNull(HiddenFilmsOp::fromToken)
 

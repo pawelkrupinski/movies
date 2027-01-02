@@ -87,6 +87,10 @@ private class PickerState {
     }
 }
 
+/** The chooser's "use my location" button: what a tap does, whether an attempt is in flight, and whether the last
+ *  one found no city nearby. */
+data class LocateButton(val onClick: () -> Unit, val busy: Boolean, val failed: Boolean)
+
 /**
  * Fallback city picker shown when the location gate can't place the user
  * (permission denied, no fix, or out of range of every supported city). A
@@ -101,9 +105,7 @@ fun CityChoiceScreen(
     onPick: (City) -> Unit,
     selectedCountryCode: String? = null,
     onCountry: (String) -> Unit = {},
-    onLocateMe: () -> Unit = {},
-    locating: Boolean = false,
-    locateFailed: Boolean = false,
+    locate: LocateButton = LocateButton(onClick = {}, busy = false, failed = false),
 ) {
     val country = Country.normalizeCode(selectedCountryCode) ?: Country.default.code
     val picker = remember { PickerState() }
@@ -123,11 +125,11 @@ fun CityChoiceScreen(
             countries = catalog.countries,
             selectedCode = selectedCountryCode,
             onSelect = onCountry,
-            onLocateMe = onLocateMe,
-            locating = locating,
+            onLocateMe = locate.onClick,
+            locating = locate.busy,
             modifier = Modifier.padding(top = 24.dp),
         )
-        if (locateFailed) NoNearbyNote()
+        if (locate.failed) NoNearbyNote()
         PickerHeading(picker, pickingRegion)
         BackControl(picker)
         PickerSearchField(picker, country)

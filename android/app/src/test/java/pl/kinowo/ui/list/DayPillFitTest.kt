@@ -63,8 +63,7 @@ class DayPillFitTest {
                     wide = false,
                     highlighted = DateFilter.Today,
                     filtersActive = false,
-                    search = "",
-                    onSearch = {},
+                    search = SearchText("", onChange = {}),
                     onSelect = {},
                     onOpenFilters = {},
                 )

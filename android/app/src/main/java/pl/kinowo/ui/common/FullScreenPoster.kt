@@ -39,6 +39,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import pl.kinowo.R
 
+/** How long a thrown poster takes to leave the screen. */
+private const val FLY_OFF_MS = 220
+
 /** testTag the UI/unit tests use to find the open viewer. */
 const val FullScreenPosterTag = "fullScreenPoster"
 
@@ -110,7 +113,7 @@ fun FullScreenPoster(
                                 // iOS fly-off.
                                 val target = if (dismissY < 0f) -screenHeightPx else screenHeightPx
                                 scope.launch {
-                                    animate(dismissY, target, animationSpec = tween(220)) { v, _ ->
+                                    animate(dismissY, target, animationSpec = tween(FLY_OFF_MS)) { v, _ ->
                                         dismissY = v
                                     }
                                     onDismiss()

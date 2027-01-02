@@ -1,6 +1,7 @@
 package pl.kinowo.net
 
 import android.content.Context
+import android.util.Log
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import okhttp3.Cookie
@@ -31,6 +32,8 @@ class PersistentCookieJar(context: Context) : CookieJar {
         store.getString(KEY, null)?.let { raw ->
             cookies.set(
                 runCatching { LenientJson.decodeFromString<List<Record>>(raw) }
+                    // The class alone is logged: the message would quote the stored cookies.
+                    .onFailure { Log.e("PersistentCookieJar", "undecodable stored cookies: ${it.javaClass.simpleName}") }
                     .getOrDefault(emptyList())
                     .map { it.toCookie() }
                     .filter { it.expiresAt > now() }
@@ -73,7 +76,7 @@ class PersistentCookieJar(context: Context) : CookieJar {
     private fun persist() {
         do {
             val written = cookies.get()
-            val raw = LenientJson.encodeToString(written.values.map(Record::from))
+            val raw = LenientJson.encodeToString(written.values.map(::record))
             store.edit().putString(KEY, raw).apply()
         } while (cookies.get() !== written)
     }
@@ -92,23 +95,22 @@ class PersistentCookieJar(context: Context) : CookieJar {
         val secure: Boolean,
         val httpOnly: Boolean,
         val hostOnly: Boolean,
-    ) {
-        fun toCookie(): Cookie {
-            val b = Cookie.Builder().name(name).value(value).path(path).expiresAt(expiresAt)
-            if (hostOnly) b.hostOnlyDomain(domain) else b.domain(domain)
-            if (secure) b.secure()
-            if (httpOnly) b.httpOnly()
-            return b.build()
-        }
+    )
 
-        companion object {
-            fun from(c: Cookie) = Record(
-                name = c.name, value = c.value, domain = c.domain, path = c.path,
-                expiresAt = c.expiresAt, secure = c.secure, httpOnly = c.httpOnly,
-                hostOnly = c.hostOnly,
-            )
-        }
+    // The stored shape's two mappings, apart from it: [Record] is the wire data alone.
+    private fun Record.toCookie(): Cookie {
+        val b = Cookie.Builder().name(name).value(value).path(path).expiresAt(expiresAt)
+        if (hostOnly) b.hostOnlyDomain(domain) else b.domain(domain)
+        if (secure) b.secure()
+        if (httpOnly) b.httpOnly()
+        return b.build()
     }
+
+    private fun record(c: Cookie) = Record(
+        name = c.name, value = c.value, domain = c.domain, path = c.path,
+        expiresAt = c.expiresAt, secure = c.secure, httpOnly = c.httpOnly,
+        hostOnly = c.hostOnly,
+    )
 
     private companion object {
         const val KEY = "cookies"

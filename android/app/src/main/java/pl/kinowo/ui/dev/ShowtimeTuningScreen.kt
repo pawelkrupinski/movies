@@ -237,10 +237,7 @@ private fun ControlsSheet(
             }
 
             PageTabs(current = page, onSelect = onSelectPage)
-            SheetHeader(
-                page = page, style = styles.chip, ratingStyle = styles.rating, cardSpacing = styles.spacing,
-                cinemaHeader = styles.cinemaHeader, filmStyle = styles.film, onReset = { styles.reset(page) },
-            )
+            SheetHeader(page, styles, onReset = { styles.reset(page) })
             PageControls(page, styles)
         }
     }
@@ -301,11 +298,7 @@ private fun PageTabs(current: TuningPage, onSelect: (TuningPage) -> Unit) {
 @Composable
 private fun SheetHeader(
     page: TuningPage,
-    style: ShowtimeChipStyle,
-    ratingStyle: RatingPillStyle,
-    cardSpacing: CardSpacingStyle,
-    cinemaHeader: CinemaHeaderStyle,
-    filmStyle: FilmDetailStyle,
+    styles: TuningStyles,
     onReset: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -323,7 +316,7 @@ private fun SheetHeader(
             Text("${page.title} tuning", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             // The two-per-row fit readout only makes sense for the card page.
             if (page == TuningPage.Card) {
-                val fit = ChipFit.evaluate(style, density)
+                val fit = ChipFit.evaluate(styles.chip, density)
                 Text(
                     text = fit.readout,
                     color = if (fit.ok) Color(0xFF66CC66) else Color(0xFFE0A040),
@@ -332,7 +325,7 @@ private fun SheetHeader(
             }
         }
         OutlinedButton(onClick = {
-            clipboard.setText(AnnotatedString(copyTextFor(page, style, ratingStyle, cardSpacing, cinemaHeader, filmStyle, screenWidthDp)))
+            clipboard.setText(AnnotatedString(copyTextFor(page, styles, screenWidthDp)))
         }) {
             Text("Kopiuj", fontSize = 13.sp)
         }

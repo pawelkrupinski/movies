@@ -90,9 +90,9 @@ class CinemaFilterSectionTest {
             val catalog = vectors.catalogs.getValue(t.catalog).value
             val section = CinemaFilterSection(catalog, t.disabled.toSet())
             val result = when (t.op) {
-                "cinema" -> section.settingCinema(t.target!!, t.enabled)
-                "area" -> section.settingArea(catalog.areas.first { it.slug == t.target }, t.enabled)
-                else -> section.settingAll(t.enabled)
+                "cinema" -> section.settingCinema(t.target!!, t.enabled.asCinemaToggle())
+                "area" -> section.settingArea(catalog.areas.first { it.slug == t.target }, t.enabled.asCinemaToggle())
+                else -> section.settingAll(t.enabled.asCinemaToggle())
             }
             assertEquals(t.name, t.result.toSet(), result)
         }

@@ -1,6 +1,7 @@
 package pl.kinowo.data
 
 import android.content.Context
+import android.util.Log
 import java.io.File
 
 /**
@@ -22,7 +23,9 @@ class CatalogCache(dir: File) {
         /** The catalog snapshot bundled in the APK's assets, or null when it cannot be read. */
         fun bundledSeed(context: Context): String? = runCatching {
             context.assets.open("catalog-seed.json").bufferedReader().use { it.readText() }
-        }.getOrNull()
+        }.onFailure { Log.e(TAG, "unreadable bundled catalog seed", it) }.getOrNull()
+
+        private const val TAG = "CatalogCache"
     }
 
     private val bodyFile = File(dir, "catalog-body.json")
@@ -30,12 +33,12 @@ class CatalogCache(dir: File) {
 
     fun load(): Cached? = runCatching {
         if (bodyFile.exists() && etagFile.exists()) Cached(bodyFile.readText(), etagFile.readText()) else null
-    }.getOrNull()
+    }.onFailure { Log.w(TAG, "unreadable cached catalog, fetching anew", it) }.getOrNull()
 
     fun save(body: String, etag: String?) {
         runCatching {
             bodyFile.writeText(body)
             if (etag != null) etagFile.writeText(etag)
-        }
+        }.onFailure { Log.e(TAG, "failed to write the catalog cache", it) }
     }
 }

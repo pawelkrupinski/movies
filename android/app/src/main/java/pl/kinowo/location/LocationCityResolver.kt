@@ -1,7 +1,6 @@
 package pl.kinowo.location
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
@@ -24,8 +23,8 @@ import kotlin.coroutines.resume
  * then maps it to the nearest supported [City] within 100 km via
  * [Cities.nearestWithin100km]. Returns null on no permission, no fix, or when
  * the user is out of range of every city — the caller then offers an explicit
- * pick. The permission check itself lives at the gate, so this is only called
- * once `ACCESS_COARSE_LOCATION` is granted.
+ * pick. The gate asks for `ACCESS_COARSE_LOCATION`; without it every call here
+ * answers null.
  */
 class LocationCityResolver(
     private val context: Context,
@@ -33,7 +32,6 @@ class LocationCityResolver(
     private val elapsedRealtimeNanos: () -> Long,
 ) : GrantedLocationSource {
 
-    @SuppressLint("MissingPermission") // the gate requests ACCESS_COARSE_LOCATION before calling
     suspend fun resolveNearestCity(countryCode: String, cities: List<City>): City? {
         val fix = locationFix() ?: return null
         return cities.nearestWithin100km(fix.first, fix.second, countryCode)
@@ -45,24 +43,18 @@ class LocationCityResolver(
      * location" button, which should find the right city even when the
      * country tab currently open isn't the one the device is actually in.
      */
-    @SuppressLint("MissingPermission") // the gate requests ACCESS_COARSE_LOCATION before calling
     suspend fun resolveNearestCityAnyCountry(cities: List<City>): City? {
         val fix = locationFix() ?: return null
         return cities.nearestWithin100km(fix.first, fix.second)
     }
 
-    /** Checks `ACCESS_COARSE_LOCATION` without requesting it. Returns null on
-     *  no permission, no fix, or any failure. */
-    override suspend fun resolveIfGranted(): Pair<Double, Double>? {
-        val granted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_COARSE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) return null
-        return locationFix()
-    }
+    /** Null on no permission, no fix, or any failure. */
+    override suspend fun resolveIfGranted(): Pair<Double, Double>? = locationFix()
 
-    @SuppressLint("MissingPermission")
+    /** Checks `ACCESS_COARSE_LOCATION` without requesting it: null without it. */
     private suspend fun locationFix(): Pair<Double, Double>? {
+        val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (permission != PackageManager.PERMISSION_GRANTED) return null
         val client = LocationServices.getFusedLocationProviderClient(context)
         val fix = preferRecentHeldFix(
             held = awaitTaskOrNull { client.lastLocation },

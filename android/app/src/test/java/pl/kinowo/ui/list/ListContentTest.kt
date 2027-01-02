@@ -6,15 +6,15 @@ import org.junit.Test
 class ListContentTest {
     @Test
     fun anEmptyGridShowsItsLoadingOrItsError() {
-        assertEquals(ListContent.Loading, ListContent.of(isLoading = true, error = null, hasFilms = false))
-        assertEquals(ListContent.Loading, ListContent.of(isLoading = true, error = "boom", hasFilms = false))
-        assertEquals(ListContent.Failed("boom"), ListContent.of(isLoading = false, error = "boom", hasFilms = false))
+        assertEquals(ListContent.Loading, ListContent.of(Fetch.Running, error = null, filmCount = 0))
+        assertEquals(ListContent.Loading, ListContent.of(Fetch.Running, error = "boom", filmCount = 0))
+        assertEquals(ListContent.Failed("boom"), ListContent.of(Fetch.Settled, error = "boom", filmCount = 0))
     }
 
     @Test
     fun filmsAlreadyShownStayShownWhateverTheReloadDoes() {
-        assertEquals(ListContent.Films, ListContent.of(isLoading = true, error = null, hasFilms = true))
-        assertEquals(ListContent.Films, ListContent.of(isLoading = false, error = "boom", hasFilms = true))
-        assertEquals(ListContent.Films, ListContent.of(isLoading = false, error = null, hasFilms = false))
+        assertEquals(ListContent.Films, ListContent.of(Fetch.Running, error = null, filmCount = 3))
+        assertEquals(ListContent.Films, ListContent.of(Fetch.Settled, error = "boom", filmCount = 3))
+        assertEquals(ListContent.Films, ListContent.of(Fetch.Settled, error = null, filmCount = 0))
     }
 }

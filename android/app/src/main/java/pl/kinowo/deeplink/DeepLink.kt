@@ -1,7 +1,9 @@
 package pl.kinowo.deeplink
 
+import java.net.URISyntaxException
 import pl.kinowo.filter.DateFilter
 import pl.kinowo.filter.FormatFilter
+import pl.kinowo.filter.ImaxFilter
 import pl.kinowo.filter.SortOption
 import pl.kinowo.model.Cities
 import pl.kinowo.model.City
@@ -127,7 +129,7 @@ data class DeepLink(
         private fun placeOf(base: String, cities: List<City>): Place? {
             val uri = try {
                 URI(base)
-            } catch (_: Exception) {
+            } catch (_: URISyntaxException) {
                 return null
             }
             val scheme = uri.scheme?.lowercase() ?: return null
@@ -250,8 +252,8 @@ data class DeepLinkFilters(
             language = language ?: base.language,
             imax = when (imax) {
                 ImaxParam.Absent -> base.imax
-                ImaxParam.On -> true
-                ImaxParam.Off -> false
+                ImaxParam.On -> ImaxFilter.Only
+                ImaxParam.Off -> ImaxFilter.All
             },
             fromHour = fromHour ?: base.fromHour,
             fromMinute = fromHour?.let { fromMinute ?: 0 } ?: base.fromMinute,
@@ -284,16 +286,16 @@ data class DeepLinkFilters(
             genreSpellings: GenreSpellings = GenreSpellings(),
         ): DeepLinkFilters {
             val params = QueryParams(query)
-            val from = params.first("from")?.let(::parseFrom)
+            val from = params.value("from")?.let(::parseFrom)
             return DeepLinkFilters(
-                date = params.first("date")?.let(::parseDate),
-                query = params.first("q"),
-                dimension = params.first("dim")?.takeIf { it == "2D" || it == "3D" },
-                language = params.first("lang")?.takeIf { it in versionTokens.accepted },
-                imax = if (!params.has("imax")) ImaxParam.Absent else if (params.first("imax") == "1") ImaxParam.On else ImaxParam.Off,
+                date = params.value("date")?.let(::parseDate),
+                query = params.value("q"),
+                dimension = params.value("dim")?.takeIf { it == "2D" || it == "3D" },
+                language = params.value("lang")?.takeIf { it in versionTokens.accepted },
+                imax = if (!params.has("imax")) ImaxParam.Absent else if (params.value("imax") == "1") ImaxParam.On else ImaxParam.Off,
                 fromHour = from?.first,
                 fromMinute = from?.second,
-                sort = params.first("sort")?.let { v -> SortOption.entries.firstOrNull { it.name.equals(v, ignoreCase = true) } },
+                sort = params.value("sort")?.let { v -> SortOption.entries.firstOrNull { it.name.equals(v, ignoreCase = true) } },
                 includedCountries = params.all("country"),
                 includedGenres = genreSpellings.expanded(params.all("genre")),
                 includedDirectors = params.all("director"),
@@ -322,7 +324,7 @@ data class DeepLinkFilters(
 
 /** A link's decoded query: the first non-empty value of a key, or every value of it. */
 private class QueryParams(private val query: List<Pair<String, String>>) {
-    fun first(key: String): String? =
+    fun value(key: String): String? =
         query.firstOrNull { it.first == key }?.second?.takeIf { it.isNotEmpty() }
 
     /** Repeated params AND legacy comma-lists both flatten to one set. */

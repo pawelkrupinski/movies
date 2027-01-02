@@ -1,5 +1,6 @@
 package pl.kinowo.filter
 
+import java.time.format.DateTimeParseException
 import pl.kinowo.model.CinemaShowings
 import pl.kinowo.model.DayShowings
 import pl.kinowo.model.Film
@@ -108,6 +109,9 @@ fun List<Film>.hasImaxShowtime(): Boolean =
         }
     }
 
+/** Whether only IMAX showtimes pass. */
+enum class ImaxFilter { All, Only }
+
 /**
  * Format axis of the Filtry dropdown: Wymiar / Wersja / IMAX format tokens
  * combined with a from-hour lower bound. Each axis independent — empty
@@ -117,18 +121,18 @@ fun List<Film>.hasImaxShowtime(): Boolean =
 data class FormatFilter(
     val dimension: String = "",   // "" | "2D" | "3D"
     val language: String = "",    // "" | one of the country's `VersionTokens` ("NAP" | "DUB" in Poland)
-    val imax: Boolean = false,
+    val imax: ImaxFilter = ImaxFilter.All,
     val fromHour: Int = -1,       // -1 = Dowolna
     val fromMinute: Int = 0,
 ) {
     val isEmpty: Boolean
-        get() = dimension.isEmpty() && language.isEmpty() && !imax && fromHour < 0
+        get() = dimension.isEmpty() && language.isEmpty() && imax == ImaxFilter.All && fromHour < 0
 
     private val requiredTokens: List<String>
         get() = buildList {
             if (dimension.isNotEmpty()) add(dimension)
             if (language.isNotEmpty()) add(language)
-            if (imax) add("IMAX")
+            if (imax == ImaxFilter.Only) add("IMAX")
         }
 
     /** `null` when the user picked "Dowolna" (any time). */
@@ -141,7 +145,7 @@ data class FormatFilter(
      *  no way to undo it. Kept, not cleared, so it applies again back in an
      *  IMAX city. Mirrors the web, whose checkbox isn't rendered at all there. */
     fun applicable(films: List<Film>): FormatFilter =
-        if (imax && !films.hasImaxShowtime()) copy(imax = false) else this
+        if (imax == ImaxFilter.Only && !films.hasImaxShowtime()) copy(imax = ImaxFilter.All) else this
 
     /** [impliedVersion] is the country's version of a slot naming none ([FilmTagPills.IMPLIED_VERSIONS]:
      *  Poland's NAP), and a slot naming no dimension is 2D — read as the detail screen's tag pills read it. */
@@ -194,7 +198,7 @@ object ShowtimeClock {
 
     private fun wallClockInstant(date: String, time: String, zone: ZoneId): Instant? = try {
         LocalDateTime.parse("$date $time", WALL_CLOCK_DATE_TIME).atZone(zone).toInstant()
-    } catch (_: Exception) {
+    } catch (_: DateTimeParseException) {
         null
     }
 }

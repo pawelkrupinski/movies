@@ -10,7 +10,10 @@ package pl.kinowo.ui
  *  - never again once the user has swiped at least once, and
  *  - otherwise at most once per calendar day.
  */
+/** Whether the user has ever swiped between the screens. */
+enum class ScreenSwipes { NeverMade, Made }
+
 object SwipeHint {
-    fun shouldShow(hasSwiped: Boolean, lastShownDate: String, today: String): Boolean =
-        !hasSwiped && lastShownDate != today
+    fun shouldShow(swipes: ScreenSwipes, lastShownDate: String, today: String): Boolean =
+        swipes == ScreenSwipes.NeverMade && lastShownDate != today
 }

@@ -33,33 +33,33 @@ class LanguageSettlementTest {
     fun everyCaseOfTheSharedVectors() {
         val cases = SharedVectors.load("language-settlement.json", Vectors.serializer()).cases
         for (c in cases) {
-            assertEquals(c.why, c.settlement, name(languageSettlement(c.account, c.local, c.adoptOnly, c.pending)))
+            assertEquals(c.why, c.settlement, name(languageSettlement(c.account, c.local, if (c.adoptOnly) UnheldPick.Withhold else UnheldPick.Offer, c.pending)))
         }
     }
 
     @Test
     fun aPushCarriesThePickOwedElseThisDevicesAndAnAdoptTheAccounts() {
-        assertEquals(LanguageSettlement.Push("pl"), languageSettlement("de", "es", false, "pl"))
-        assertEquals(LanguageSettlement.Push("es"), languageSettlement(null, "es", false, null))
-        assertEquals(LanguageSettlement.Adopt("de"), languageSettlement("de", "es", false, null))
+        assertEquals(LanguageSettlement.Push("pl"), languageSettlement("de", "es", UnheldPick.Offer, "pl"))
+        assertEquals(LanguageSettlement.Push("es"), languageSettlement(null, "es", UnheldPick.Offer, null))
+        assertEquals(LanguageSettlement.Adopt("de"), languageSettlement("de", "es", UnheldPick.Offer, null))
     }
 
     @Test
     fun aPushLandsOnlyWhenNothingNewerIsOwedAndIsRefusedOnlyWhileStillOwed() {
         val refused = LanguagePushRefused(400)
-        assertEquals(LanguagePushOutcome.Landed, languagePushOutcome(null, "es", "es", pickedMeanwhile = false))
-        assertEquals(LanguagePushOutcome.Superseded, languagePushOutcome(null, "es", "es", pickedMeanwhile = true))
-        assertEquals(LanguagePushOutcome.Superseded, languagePushOutcome(null, "es", "de", pickedMeanwhile = false))
-        assertEquals(LanguagePushOutcome.Refused, languagePushOutcome(refused, "es", "es", pickedMeanwhile = true))
-        assertEquals(LanguagePushOutcome.Unconfirmed, languagePushOutcome(refused, "es", "de", pickedMeanwhile = true))
-        assertEquals(LanguagePushOutcome.Unconfirmed, languagePushOutcome(IOException("offline"), "es", "es", pickedMeanwhile = false))
+        assertEquals(LanguagePushOutcome.Landed, languagePushOutcome(null, "es", "es", NewerPick.None))
+        assertEquals(LanguagePushOutcome.Superseded, languagePushOutcome(null, "es", "es", NewerPick.MadeMeanwhile))
+        assertEquals(LanguagePushOutcome.Superseded, languagePushOutcome(null, "es", "de", NewerPick.None))
+        assertEquals(LanguagePushOutcome.Refused, languagePushOutcome(refused, "es", "es", NewerPick.MadeMeanwhile))
+        assertEquals(LanguagePushOutcome.Unconfirmed, languagePushOutcome(refused, "es", "de", NewerPick.MadeMeanwhile))
+        assertEquals(LanguagePushOutcome.Unconfirmed, languagePushOutcome(IOException("offline"), "es", "es", NewerPick.None))
     }
 
     @Test
     fun aPickBackToTheAccountsValueIsOwedOnlyWhileAPushIsOnTheWire() {
-        assertEquals(LocalPickRoute.AlreadyHeld, localPickRoute("de", "de", pushOnTheWire = false))
-        assertEquals(LocalPickRoute.Owed, localPickRoute("de", "de", pushOnTheWire = true))
-        assertEquals(LocalPickRoute.Owed, localPickRoute("es", "de", pushOnTheWire = false))
-        assertEquals(LocalPickRoute.Owed, localPickRoute("de", null, pushOnTheWire = false))
+        assertEquals(LocalPickRoute.AlreadyHeld, localPickRoute("de", "de", PushWire.Idle))
+        assertEquals(LocalPickRoute.Owed, localPickRoute("de", "de", PushWire.Busy))
+        assertEquals(LocalPickRoute.Owed, localPickRoute("es", "de", PushWire.Idle))
+        assertEquals(LocalPickRoute.Owed, localPickRoute("de", null, PushWire.Idle))
     }
 }

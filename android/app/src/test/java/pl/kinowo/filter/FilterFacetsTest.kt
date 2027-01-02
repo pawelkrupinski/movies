@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.kinowo.filter.ImaxFilter
 import pl.kinowo.model.CinemaCatalog
 import pl.kinowo.model.CinemaShowings
 import pl.kinowo.model.DayShowings
@@ -85,7 +86,7 @@ class FilterFacetsTest {
         assertFalse("nothing set", active())
         assertFalse("sort alone", active(FilterAxes(sort = SortOption.RATING)))
         assertFalse("search alone", active(FilterAxes(query = "A")))
-        assertFalse("unsatisfiable IMAX", active(FilterAxes(format = FormatFilter(imax = true))))
+        assertFalse("unsatisfiable IMAX", active(FilterAxes(format = FormatFilter(imax = ImaxFilter.Only))))
         assertFalse("another city's cinema", active(disabled = setOf("Elsewhere")))
         for (format in listOf(FormatFilter(dimension = "3D"), FormatFilter(language = "NAP"), FormatFilter(fromHour = 18))) {
             assertTrue("$format", active(FilterAxes(format = format)))

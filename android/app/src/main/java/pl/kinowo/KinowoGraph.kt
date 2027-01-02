@@ -2,6 +2,7 @@ package pl.kinowo
 
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import java.time.Clock
@@ -54,7 +55,7 @@ internal fun kinowoViewModelFactory(
     // an unreadable one is "" which never parses, so it is treated as supported.
     val appVersion = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    }.getOrNull().orEmpty()
+    }.onFailure { Log.e("KinowoGraph", "unreadable installed version", it) }.getOrNull().orEmpty()
     val userAgent = appUserAgent(appVersion, Build.VERSION.RELEASE, Build.VERSION.SDK_INT)
     val api = KinowoApi(baseUrl = country.baseUrl, client = httpClient, userAgent = userAgent)
     val repository = RepertoireRepository(api, JsonListCache.inAppCache(context, "repertoire", Film.serializer()))
@@ -90,15 +91,16 @@ class KinowoViewModelFactory(
     private val clientSupportGate: ClientSupportGate,
     private val clock: Clock,
 ) : ViewModelProvider.Factory {
-    @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         // What the default `viewModelScope` would be; built here so the sync
         // service shares it and is cancelled with the ViewModel.
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val sync = StateSyncService(prefs, authRepository.user, hiddenFilmsClient, languageClient, scope)
-        return KinowoViewModel(
+        val viewModel = KinowoViewModel(
             repository, detailsRepository, prefs, authRepository, sync,
             catalogApi, catalogRepository, location, clientSupportGate, clock, scope,
-        ) as T
+        )
+        // The checked cast: a factory asked for any other class fails here.
+        return checkNotNull(modelClass.cast(viewModel))
     }
 }

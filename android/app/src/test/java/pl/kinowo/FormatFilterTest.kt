@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.kinowo.filter.FormatFilter
+import pl.kinowo.filter.ImaxFilter
 import pl.kinowo.filter.hasImaxShowtime
 import pl.kinowo.model.Showtime
 
@@ -51,7 +52,7 @@ class FormatFilterTest {
 
     @Test
     fun imaxRequiresImaxToken() {
-        val f = FormatFilter(imax = true)
+        val f = FormatFilter(imax = ImaxFilter.Only)
         assertTrue(f.matches(slot("20:00", "IMAX 3D"), null))
         assertFalse(f.matches(slot("20:00", "3D NAP"), null))
     }
@@ -105,7 +106,7 @@ class FormatFilterTest {
     // is dropped rather than blanking a list whose sheet has no toggle to undo it.
     @Test
     fun applicableDropsImaxWhereNoShowtimeHasIt() {
-        val f = FormatFilter(imax = true, dimension = "3D")
+        val f = FormatFilter(imax = ImaxFilter.Only, dimension = "3D")
         assertEquals(FormatFilter(dimension = "3D"), f.applicable(listOf(film(listOf("3D NAP")))))
         assertEquals(f, f.applicable(listOf(film(listOf("IMAX 3D")))))
     }

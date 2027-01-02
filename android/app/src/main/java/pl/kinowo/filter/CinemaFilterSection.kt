@@ -3,6 +3,12 @@ package pl.kinowo.filter
 import pl.kinowo.model.CinemaArea
 import pl.kinowo.model.CinemaCatalog
 
+/** What toggling a cinema checkbox does to the cinemas it covers. */
+enum class CinemaToggle { Tick, Untick }
+
+/** The [CinemaToggle] a checkbox's new value asks for. */
+fun Boolean.asCinemaToggle(): CinemaToggle = if (this) CinemaToggle.Tick else CinemaToggle.Untick
+
 /** Tri-state for a checkbox covering one or more cinemas. */
 enum class CinemaCheck { ON, OFF, MIXED }
 
@@ -56,23 +62,25 @@ data class CinemaFilterSection(
     }
 
     /** The new excluded set after ticking/unticking one cinema. */
-    fun settingCinema(cinema: String, enabled: Boolean): Set<String> =
-        setting(listOf(cinema), enabled)
+    fun settingCinema(cinema: String, toggle: CinemaToggle): Set<String> =
+        setting(listOf(cinema), toggle)
 
     /** The new excluded set after ticking/unticking a whole area. */
-    fun settingArea(area: CinemaArea, enabled: Boolean): Set<String> =
-        setting(area.cinemas, enabled)
+    fun settingArea(area: CinemaArea, toggle: CinemaToggle): Set<String> =
+        setting(area.cinemas, toggle)
 
     /**
      * The new excluded set after the "all cinemas" master. Scoped to this city's
      * universe so other cities' entries survive a select-all.
      */
-    fun settingAll(enabled: Boolean): Set<String> = setting(cityCinemas, enabled)
+    fun settingAll(toggle: CinemaToggle): Set<String> = setting(cityCinemas, toggle)
 
     /**
      * Every mutator funnels here: add/remove exactly the named cinemas and leave
      * the rest of the (cross-city) set alone.
      */
-    private fun setting(cinemas: List<String>, enabled: Boolean): Set<String> =
-        if (enabled) disabled - cinemas.toSet() else disabled + cinemas.toSet()
+    private fun setting(cinemas: List<String>, toggle: CinemaToggle): Set<String> = when (toggle) {
+        CinemaToggle.Tick -> disabled - cinemas.toSet()
+        CinemaToggle.Untick -> disabled + cinemas.toSet()
+    }
 }

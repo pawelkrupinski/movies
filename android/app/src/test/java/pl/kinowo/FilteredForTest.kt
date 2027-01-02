@@ -8,7 +8,10 @@ import pl.kinowo.TestData.film
 import pl.kinowo.TestData.slot
 import pl.kinowo.TestData.warsawInstant
 import pl.kinowo.filter.DateFilter
+import pl.kinowo.filter.FilterAxes
 import pl.kinowo.filter.FormatFilter
+import pl.kinowo.filter.ListingMoment
+import pl.kinowo.filter.Suppressions
 import pl.kinowo.filter.filteredFor
 import pl.kinowo.model.Film
 import java.time.Instant
@@ -51,7 +54,7 @@ class FilteredForTest {
     )
 
     private fun List<Film>.filteredAt(date: DateFilter, at: Instant): List<Film> =
-        filteredFor(date = date, format = FormatFilter.EMPTY, query = "", hidden = emptySet(), now = at)
+        filteredFor(date, FilterAxes(), Suppressions(), ListingMoment(at))
 
     @Test
     fun tomorrowFilterUsesProvidedNowAtMidnightBoundary() {
@@ -70,8 +73,7 @@ class FilteredForTest {
     fun formatNarrowsShowtimesButKeepsFilmIfAnySlotRemains() {
         val f = FormatFilter(dimension = "3D")
         val result = fixture().filteredFor(
-            date = DateFilter.Anytime, format = f, query = "",
-            hidden = emptySet(), now = now,
+            DateFilter.Anytime, FilterAxes(format = f), Suppressions(), ListingMoment(now),
         )
         assertEquals(listOf("Mandalorian and Grogu"), result.map { it.title })
         val mando = result[0]
@@ -86,8 +88,8 @@ class FilteredForTest {
         // Date=Today ∧ query="Mand" ∧ hidden={Title2} ∧ everything but Helonki
         // unticked: only Mandalorian survives, narrowed to its Helonki group today.
         val result = fixture().filteredFor(
-            date = DateFilter.Today, format = FormatFilter.EMPTY, query = "Mand",
-            hidden = setOf("Title2"), disabledCinemas = setOf("Apollo", "Muza"), now = now,
+            DateFilter.Today, FilterAxes(query = "Mand"),
+            Suppressions(hiddenFilms = setOf("Title2"), disabledCinemas = setOf("Apollo", "Muza")), ListingMoment(now),
         )
         assertEquals(listOf("Mandalorian and Grogu"), result.map { it.title })
         val todayDay = result[0].showings[0]

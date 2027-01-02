@@ -96,17 +96,20 @@ fun RatingBadges(ratings: Ratings, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(m.gap),
         verticalArrangement = Arrangement.spacedBy(m.gap),
     ) {
-        if (ratings.imdb != null || ratings.imdbPending) ImdbPill(ratings, m, style, context)
-        ratings.metascore?.let { MetascorePill(it, ratings, m, style, context) }
-        ratings.rottenTomatoes?.let { RottenTomatoesPill(it, ratings, m, style, context) }
-        if (ratings.filmweb != null || ratings.filmwebPending) FilmwebPill(ratings, m, style, context)
+        if (ratings.imdb != null || ratings.imdbPending) ImdbPill(ratings, m, context)
+        ratings.metascore?.let { MetascorePill(it, ratings, m, context) }
+        ratings.rottenTomatoes?.let { RottenTomatoesPill(it, ratings, m, context) }
+        if (ratings.filmweb != null || ratings.filmwebPending) FilmwebPill(ratings, m, context)
     }
 }
 
-/** [RatingPillStyle]'s dimensional base values multiplied by the viewport scale. */
-private class PillMetrics(val fontSize: TextUnit, val hPad: Dp, val vPad: Dp, val corner: Dp, val gap: Dp) {
+/** [RatingPillStyle] as a pill draws it: its dimensional base values multiplied by the viewport scale, its weights. */
+private class PillMetrics(
+    val fontSize: TextUnit, val hPad: Dp, val vPad: Dp, val corner: Dp, val gap: Dp, val style: RatingPillStyle,
+) {
     companion object {
         fun scaled(style: RatingPillStyle, scale: Float) = PillMetrics(
+            style = style,
             fontSize = (style.baseFontSize.value * scale).sp,
             hPad = (style.hPad.value * scale).dp,
             // vPad stacks on the trimmed font box, which already carries ~4px above the
@@ -120,48 +123,44 @@ private class PillMetrics(val fontSize: TextUnit, val hPad: Dp, val vPad: Dp, va
 }
 
 @Composable
-private fun ImdbPill(ratings: Ratings, m: PillMetrics, style: RatingPillStyle, context: Context) {
+private fun ImdbPill(ratings: Ratings, m: PillMetrics, context: Context) {
     LabelValuePill(
-        label = "IMDb", labelBg = ImdbYellow, labelFg = Color.Black,
-        value = ratings.imdb?.let(::oneDecimal), valueFg = ImdbYellow,
+        label = LabelTab("IMDb", background = ImdbYellow, foreground = Color.Black),
+        value = ratings.imdb?.let { ValueTab(oneDecimal(it), ImdbYellow) },
         spokenLabel = if (ratings.imdb == null) stringResource(R.string.rating_imdb_pending) else null,
-        fontSize = m.fontSize, hPad = m.hPad, vPad = m.vPad, corner = m.corner,
-        labelWeight = style.labelWeight, valueWeight = style.valueWeight,
+        m = m,
         onClick = { openImdb(context, ratings.imdbURL) },
     )
 }
 
 @Composable
-private fun MetascorePill(score: Int, ratings: Ratings, m: PillMetrics, style: RatingPillStyle, context: Context) {
+private fun MetascorePill(score: Int, ratings: Ratings, m: PillMetrics, context: Context) {
     val color = if (score >= 61) MetaGood else if (score >= 40) MetaMid else MetaBad
     SinglePill(
         text = score.toString(), fg = color,
-        fontSize = m.fontSize, hPad = m.hPad, vPad = m.vPad, corner = m.corner,
-        weight = style.solidWeight,
+        m = m,
         onClick = { openUrl(context, ratings.metacriticURL) },
     )
 }
 
 @Composable
-private fun RottenTomatoesPill(score: Int, ratings: Ratings, m: PillMetrics, style: RatingPillStyle, context: Context) {
+private fun RottenTomatoesPill(score: Int, ratings: Ratings, m: PillMetrics, context: Context) {
     val color = if (score >= 60) RtFresh else RtRotten
     LabelValuePill(
-        label = "RT", labelBg = color, labelFg = Color.White,
-        value = "$score%", valueFg = color,
-        fontSize = m.fontSize, hPad = m.hPad, vPad = m.vPad, corner = m.corner,
-        labelWeight = style.labelWeight, valueWeight = style.valueWeight,
+        label = LabelTab("RT", background = color, foreground = Color.White),
+        value = ValueTab("$score%", color),
+        m = m,
         onClick = { openUrl(context, ratings.rottenTomatoesURL) },
     )
 }
 
 @Composable
-private fun FilmwebPill(ratings: Ratings, m: PillMetrics, style: RatingPillStyle, context: Context) {
+private fun FilmwebPill(ratings: Ratings, m: PillMetrics, context: Context) {
     LabelValuePill(
-        label = "FW", labelBg = FwOrange, labelFg = Color.White,
-        value = ratings.filmweb?.let(::oneDecimal), valueFg = FwOrangeLight,
+        label = LabelTab("FW", background = FwOrange, foreground = Color.White),
+        value = ratings.filmweb?.let { ValueTab(oneDecimal(it), FwOrangeLight) },
         spokenLabel = if (ratings.filmweb == null) stringResource(R.string.rating_filmweb_pending) else null,
-        fontSize = m.fontSize, hPad = m.hPad, vPad = m.vPad, corner = m.corner,
-        labelWeight = style.labelWeight, valueWeight = style.valueWeight,
+        m = m,
         onClick = { openUrl(context, ratings.filmwebURL) },
     )
 }
@@ -191,45 +190,46 @@ internal fun pillTextStyle(fontSize: TextUnit, weight: FontWeight) = TextStyle(
  *  the web's `f"$r%.1f"` and iOS's `Film.Ratings.scoreText`. */
 internal fun oneDecimal(value: Double): String = String.format(Locale.US, "%.1f", value)
 
+/** A pill's label tab: its text and colours. */
+private class LabelTab(val text: String, val background: Color, val foreground: Color)
+
+/** A pill's score tab, drawn on the card colour. */
+private class ValueTab(val text: String, val color: Color)
+
 @Composable
 private fun LabelValuePill(
-    label: String, labelBg: Color, labelFg: Color,
+    label: LabelTab,
     /** Null for a rating-less pill: the label tab alone. */
-    value: String?, valueFg: Color,
-    fontSize: TextUnit, hPad: Dp, vPad: Dp, corner: Dp,
-    labelWeight: FontWeight, valueWeight: FontWeight,
+    value: ValueTab?,
+    m: PillMetrics,
     onClick: () -> Unit,
     /** What assistive tech says instead of the pill's text; set for a rating-less pill. */
     spokenLabel: String? = null,
 ) {
     val spoken = if (spokenLabel == null) Modifier else Modifier.semantics(mergeDescendants = true) { contentDescription = spokenLabel }
-    Row(modifier = Modifier.clip(RoundedCornerShape(corner)).clickable(onClick = onClick).then(spoken)) {
+    Row(modifier = Modifier.clip(RoundedCornerShape(m.corner)).clickable(onClick = onClick).then(spoken)) {
         Text(
-            label, color = labelFg, style = pillTextStyle(fontSize, labelWeight),
-            modifier = Modifier.background(labelBg).padding(horizontal = hPad, vertical = vPad),
+            label.text, color = label.foreground, style = pillTextStyle(m.fontSize, m.style.labelWeight),
+            modifier = Modifier.background(label.background).padding(horizontal = m.hPad, vertical = m.vPad),
         )
         if (value != null) {
             Text(
-                value, color = valueFg, style = pillTextStyle(fontSize, valueWeight),
-                modifier = Modifier.background(CardElevated).padding(horizontal = hPad, vertical = vPad),
+                value.text, color = value.color, style = pillTextStyle(m.fontSize, m.style.valueWeight),
+                modifier = Modifier.background(CardElevated).padding(horizontal = m.hPad, vertical = m.vPad),
             )
         }
     }
 }
 
+/** Metacritic's label-less solid pill. */
 @Composable
-private fun SinglePill(
-    text: String, fg: Color,
-    fontSize: TextUnit, hPad: Dp, vPad: Dp, corner: Dp,
-    weight: FontWeight,
-    onClick: () -> Unit,
-) {
+private fun SinglePill(text: String, fg: Color, m: PillMetrics, onClick: () -> Unit) {
     Text(
-        text, color = fg, style = pillTextStyle(fontSize, weight),
+        text, color = fg, style = pillTextStyle(m.fontSize, m.style.solidWeight),
         modifier = Modifier
-            .clip(RoundedCornerShape(corner))
+            .clip(RoundedCornerShape(m.corner))
             .clickable(onClick = onClick)
             .background(CardElevated)
-            .padding(horizontal = hPad, vertical = vPad),
+            .padding(horizontal = m.hPad, vertical = m.vPad),
     )
 }

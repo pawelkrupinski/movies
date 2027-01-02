@@ -17,11 +17,10 @@ import java.time.ZoneId
 class OfflineKinowoApplication : Application(), KinowoGraphProvider {
     override fun viewModelFactory(country: Country): ViewModelProvider.Factory =
         object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 val api = StaticRepertoireApi(listOf(film(TARGET), film("Other")))
                 val repository = RepertoireRepository(api, JsonListCache(cacheDir, "rep_recreate", Film.serializer()))
-                return testKinowoViewModel(this@OfflineKinowoApplication, repository) as T
+                return checkNotNull(modelClass.cast(testKinowoViewModel(this@OfflineKinowoApplication, repository)))
             }
         }
 

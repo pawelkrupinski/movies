@@ -42,17 +42,20 @@ data class Catalog(
          *  decode (it always ships and is guard-tested), so effectively never. */
         val fallback = Catalog(Country.all, Cities.all)
 
-
         /** Parse a `/api/catalog` 200 body (`{countries,cities}`), or null on error. */
-        fun parseBody(body: String): Catalog? = runCatching {
+        fun parseBody(body: String): Catalog? = try {
             LenientJson.decodeFromString<CatalogBody>(body).toCatalog()
-        }.getOrNull()
+        } catch (_: IllegalArgumentException) { // what an undecodable document throws (SerializationException)
+            null
+        }
 
         /** Parse the bundled seed (`{etag,catalog}`) → (etag, catalog), or null. */
-        fun parseSeed(seed: String): Pair<String, Catalog>? = runCatching {
+        fun parseSeed(seed: String): Pair<String, Catalog>? = try {
             val e = LenientJson.decodeFromString<CatalogEnvelope>(seed)
             e.etag to e.catalog.toCatalog()
-        }.getOrNull()
+        } catch (_: IllegalArgumentException) {
+            null
+        }
     }
 }
 

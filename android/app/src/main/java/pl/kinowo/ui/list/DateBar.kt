@@ -31,10 +31,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.kinowo.R
 import pl.kinowo.filter.DateFilter
+import pl.kinowo.ui.BarLayout
 import pl.kinowo.ui.TopBarLayout
 import pl.kinowo.ui.common.labelText
 import pl.kinowo.ui.theme.Brand
 import pl.kinowo.ui.theme.TextSecondary
+
+/** The search box's text and what an edit does. */
+internal class SearchText(val value: String, val onChange: (String) -> Unit)
 
 // The top-bar chrome: the 🎬 mark, the four date pills, the inline search
 // field (wide screens only), and the Filtry button — all on one row. Extracted
@@ -46,8 +50,7 @@ internal fun DateBar(
     wide: Boolean,
     highlighted: DateFilter,
     filtersActive: Boolean,
-    search: String,
-    onSearch: (String) -> Unit,
+    search: SearchText,
     onSelect: (DateFilter) -> Unit,
     onOpenFilters: () -> Unit,
 ) {
@@ -67,7 +70,7 @@ internal fun DateBar(
         // at a fixed width rather than eating the leftover space.
         DatePills(wide, highlighted = highlighted, onSelect = onSelect)
         if (wide) {
-            InlineSearchField(value = search, onValueChange = onSearch)
+            InlineSearchField(value = search.value, onValueChange = search.onChange)
         }
         IconButton(onClick = onOpenFilters) {
             Icon(
@@ -92,7 +95,7 @@ internal fun DateBar(
 @Composable
 private fun RowScope.DatePills(wide: Boolean, highlighted: DateFilter, onSelect: (DateFilter) -> Unit) {
     for (preset in DateFilter.presets) {
-        val fills = TopBarLayout.datePillFillsRow(preset == DateFilter.Anytime, wide)
+        val fills = TopBarLayout.datePillFillsRow(preset, if (wide) BarLayout.Wide else BarLayout.Narrow)
         DatePill(
             label = preset.labelText(),
             selected = highlighted == preset,

@@ -75,7 +75,7 @@ fun shareFilm(context: Context, origin: String, citySlug: String, title: String,
  *  stay quiet there to avoid double feedback; on ≤ 12 there's no system
  *  confirmation, so a short toast fills the gap. */
 fun copyFilmLink(context: Context, origin: String, citySlug: String, title: String, filmSlug: String? = null) {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
     clipboard.setPrimaryClip(ClipData.newPlainText(title, filmShareUrl(origin, citySlug, title, filmSlug)))
     if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
         Toast.makeText(context, context.getString(R.string.link_copied), Toast.LENGTH_SHORT).show()

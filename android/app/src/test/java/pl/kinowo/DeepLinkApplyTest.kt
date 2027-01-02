@@ -9,6 +9,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import pl.kinowo.deeplink.DeepLink
 import pl.kinowo.filter.DateFilter
+import pl.kinowo.filter.ImaxFilter
 import pl.kinowo.filter.SortOption
 import pl.kinowo.model.Film
 import pl.kinowo.ui.KinowoViewModel
@@ -42,7 +43,7 @@ class DeepLinkApplyTest {
         assertEquals("duna", vm.search)
         assertEquals("2D", vm.formatFilter.dimension)
         assertEquals("NAP", vm.formatFilter.language)
-        assertEquals(true, vm.formatFilter.imax)
+        assertEquals(ImaxFilter.Only, vm.formatFilter.imax)
         assertEquals(18, vm.formatFilter.fromHour)
         assertEquals(30, vm.formatFilter.fromMinute)
         assertEquals(SortOption.RATING, vm.sortBy)

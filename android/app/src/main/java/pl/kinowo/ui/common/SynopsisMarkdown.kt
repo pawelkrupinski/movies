@@ -22,26 +22,27 @@ object SynopsisMarkdown {
         for (segment in segments(s)) appendSegment(segment)
     }
 
+    private enum class Emphasis { Bold, Italic }
+
     /** A run of text under one emphasis state. */
-    private class Segment(val text: String, val bold: Boolean, val italic: Boolean)
+    private class Segment(val text: String, val emphasis: Set<Emphasis>)
 
     private fun segments(s: String): List<Segment> {
         val out = mutableListOf<Segment>()
-        var bold = false
-        var italic = false
+        var emphasis = emptySet<Emphasis>()
         val buf = StringBuilder()
 
         fun flush() {
             if (buf.isEmpty()) return
-            out += Segment(buf.toString(), bold, italic)
+            out += Segment(buf.toString(), emphasis)
             buf.setLength(0)
         }
 
         var i = 0
         while (i < s.length) {
             when {
-                s.startsWith("**", i) -> { flush(); bold = !bold; i += 2 }
-                s[i] == '*'           -> { flush(); italic = !italic; i += 1 }
+                s.startsWith("**", i) -> { flush(); emphasis = emphasis.toggled(Emphasis.Bold); i += 2 }
+                s[i] == '*'           -> { flush(); emphasis = emphasis.toggled(Emphasis.Italic); i += 1 }
                 else                  -> { buf.append(s[i]); i += 1 }
             }
         }
@@ -49,12 +50,14 @@ object SynopsisMarkdown {
         return out
     }
 
+    private fun Set<Emphasis>.toggled(mark: Emphasis): Set<Emphasis> = if (mark in this) this - mark else this + mark
+
     private fun AnnotatedString.Builder.appendSegment(segment: Segment) {
-        if (segment.bold || segment.italic) {
+        if (segment.emphasis.isNotEmpty()) {
             withStyle(
                 SpanStyle(
-                    fontWeight = if (segment.bold) FontWeight.Bold else null,
-                    fontStyle = if (segment.italic) FontStyle.Italic else null,
+                    fontWeight = if (Emphasis.Bold in segment.emphasis) FontWeight.Bold else null,
+                    fontStyle = if (Emphasis.Italic in segment.emphasis) FontStyle.Italic else null,
                 )
             ) { append(segment.text) }
         } else {

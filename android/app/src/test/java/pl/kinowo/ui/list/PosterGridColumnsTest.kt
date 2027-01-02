@@ -1,5 +1,6 @@
 package pl.kinowo.ui.list
 
+import android.content.res.Configuration
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -17,16 +18,16 @@ class PosterGridColumnsTest {
 
     @Test
     fun portraitIsAlwaysTwoFixedColumns() {
-        assertEquals(GridCells.Fixed(2), posterGridColumns(landscape = false, layoutWidthDp = 360))
-        assertEquals(GridCells.Fixed(2), posterGridColumns(landscape = false, layoutWidthDp = 800))
+        assertEquals(GridCells.Fixed(2), posterGridColumns(Configuration.ORIENTATION_PORTRAIT, layoutWidthDp = 360))
+        assertEquals(GridCells.Fixed(2), posterGridColumns(Configuration.ORIENTATION_PORTRAIT, layoutWidthDp = 800))
     }
 
     @Test
     fun landscapeColumnMinimumIsOnePortraitCardWide() {
         // (360 - 36) / 2 = 162 dp — the width of one portrait card column.
-        assertEquals(GridCells.Adaptive(162.dp), posterGridColumns(landscape = true, layoutWidthDp = 360))
+        assertEquals(GridCells.Adaptive(162.dp), posterGridColumns(Configuration.ORIENTATION_LANDSCAPE, layoutWidthDp = 360))
         // (411 - 36) / 2 = 187 dp.
-        assertEquals(GridCells.Adaptive(187.dp), posterGridColumns(landscape = true, layoutWidthDp = 411))
+        assertEquals(GridCells.Adaptive(187.dp), posterGridColumns(Configuration.ORIENTATION_LANDSCAPE, layoutWidthDp = 411))
     }
 
     @Test

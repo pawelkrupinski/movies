@@ -1,11 +1,20 @@
 package pl.kinowo.model
 
+import java.time.DateTimeException
 import java.time.ZoneId
 
 /** Historical default zone, and the fallback for a country whose catalog entry
  *  carries no timezone (an older seed, or a future country the server hasn't
  *  tagged). */
 private val WARSAW_ZONE: ZoneId = ZoneId.of("Europe/Warsaw")
+
+/** The zone [id] names, or null for an identifier this platform's zone data does not know: the caller's fallback
+ *  then stands in. */
+fun zoneNamed(id: String): ZoneId? = try {
+    ZoneId.of(id)
+} catch (_: DateTimeException) {
+    null
+}
 
 /**
  * A country the app can serve. Each country is its own web deployment
@@ -107,7 +116,7 @@ data class Country(
             ),
         )
 
-        val default: Country = all.first()
+        val default: Country = checkNotNull(all.firstOrNull()) { "the fallback country registry is empty" }
 
         /** The country for [code] in the fallback registry, or [default] when
          *  null / unknown. Bootstrap only; live lookups use the catalog list. */
@@ -180,7 +189,7 @@ data class CountryDto(
         displayName = name,
         baseUrl = baseUrl,
         languageTag = language,
-        zoneId = timezone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: WARSAW_ZONE,
+        zoneId = timezone?.let(::zoneNamed) ?: WARSAW_ZONE,
         versionTokens = versionTokens ?: VersionTokens.POLAND,
     )
 }

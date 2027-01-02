@@ -1,6 +1,7 @@
 package pl.kinowo.data
 
 import android.content.Context
+import android.util.Log
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -38,6 +39,8 @@ class JsonListCache<T>(
     private val metaFile = File(cacheDir, "$name-meta.txt")
 
     companion object {
+        private const val TAG = "JsonListCache"
+
         /** The app's cache: [name] under the app's evictable cache directory. */
         fun <T> inAppCache(context: Context, name: String, elementSerializer: KSerializer<T>): JsonListCache<T> =
             JsonListCache(context.cacheDir, name, elementSerializer)
@@ -45,7 +48,8 @@ class JsonListCache<T>(
 
     fun load(): List<T>? = try {
         if (dataFile.exists()) dataFile.inputStream().buffered().use { LenientJson.decodeFromStream(listSerializer, it) } else null
-    } catch (_: Exception) {
+    } catch (error: Exception) {
+        Log.w(TAG, "unreadable cache ${dataFile.name}, fetching anew", error)
         null
     }
 
@@ -57,8 +61,9 @@ class JsonListCache<T>(
         try {
             dataFile.outputStream().buffered().use { LenientJson.encodeToStream(listSerializer, list, it) }
             metaFile.writeText(city + "\n" + (lastModified ?: ""))
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             // Best-effort; a failed write just means a slower next start.
+            Log.e(TAG, "failed to write cache ${dataFile.name}", error)
         }
     }
 
@@ -79,7 +84,8 @@ class JsonListCache<T>(
             if (city.isEmpty()) null
             else city to lines.getOrNull(1)?.trim()?.ifEmpty { null }
         }
-    } catch (_: Exception) {
+    } catch (error: Exception) {
+        Log.w(TAG, "unreadable cache metadata ${metaFile.name}, fetching anew", error)
         null
     }
 }

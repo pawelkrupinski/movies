@@ -39,6 +39,9 @@ import pl.kinowo.ui.city.CityConfirmScreen
 import pl.kinowo.ui.city.CityGateStart
 import pl.kinowo.ui.city.GateStep
 import pl.kinowo.SystemClocks
+import pl.kinowo.ui.city.LocateButton
+import pl.kinowo.ui.city.LocationAccess
+import pl.kinowo.ui.city.LocationAsk
 import pl.kinowo.ui.common.LocalClock
 import pl.kinowo.ui.common.LocalCitySlug
 import pl.kinowo.ui.common.LocalCountryCode
@@ -150,21 +153,35 @@ private fun CityGate(viewModel: KinowoViewModel) {
         // former is a reason to wait. See its doc on the ViewModel.
         start = viewModel.gateStart.collectAsState().value,
         catalog = viewModel.countryCatalog.collectAsState().value,
-        onPick = { city, nearest -> viewModel.chooseCityAtGate(city.slug, nearest?.slug) },
-        onConfirm = { viewModel.adoptDetectedCity(it) },
-        onCountry = { viewModel.setCountry(it) },
-        resolveNearest = resolver::resolveNearestCity,
-        resolveNearestAnyCountry = resolver::resolveNearestCityAnyCountry,
+        actions = GateActions(
+            onPick = { city, nearest -> viewModel.chooseCityAtGate(city.slug, nearest?.slug) },
+            onConfirm = { viewModel.adoptDetectedCity(it) },
+            onCountry = { viewModel.setCountry(it) },
+        ),
+        locate = NearestCity(inCountry = resolver::resolveNearestCity, anyCountry = resolver::resolveNearestCityAnyCountry),
     )
 }
+
+/** What the gate's screens ask of the app: a picked city (with the detected nearest, if any), a confirmed one, a country. */
+internal class GateActions(
+    val onPick: (City, City?) -> Unit,
+    val onConfirm: (City) -> Unit,
+    val onCountry: (String) -> Unit,
+)
+
+/** The nearest supported city to the device: within one country's cities, or across every country's. */
+internal class NearestCity(
+    val inCountry: suspend (String, List<City>) -> City?,
+    val anyCountry: suspend (List<City>) -> City?,
+)
 
 /**
  * The gate's own state machine, with the ViewModel and CoreLocation lifted out
  * so a test can drive it: [start] says which country to scope to and whether a
  * located city may be offered at all (null while the stored choices are still
- * being read); [resolveNearest] maps a country + the catalog's cities to the
+ * being read); [locate] maps a country + the catalog's cities to the
  * nearest one within 100 km (the first-launch attempt, scoped to the country
- * the user is already in); [resolveNearestAnyCountry] does the same search
+ * the user is already in), or does the same search
  * across every country (the chooser's manual "use my location" button, which
  * must find the right city even when the country tab currently open isn't the
  * one the device is actually in).
@@ -173,11 +190,8 @@ private fun CityGate(viewModel: KinowoViewModel) {
 internal fun CityGate(
     start: CityGateStart?,
     catalog: Catalog,
-    onPick: (City, City?) -> Unit,
-    onConfirm: (City) -> Unit,
-    onCountry: (String) -> Unit,
-    resolveNearest: suspend (String, List<City>) -> City?,
-    resolveNearestAnyCountry: suspend (List<City>) -> City?,
+    actions: GateActions,
+    locate: NearestCity,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -188,19 +202,21 @@ internal fun CityGate(
     // which searches every country so it finds the right city even when the
     // country tab open at the moment isn't the one the device is actually in —
     // `onConfirm` (wired at the ViewModel) switches the app's country to match.
-    fun resolve(manual: Boolean, find: suspend () -> City?) = scope.launch {
+    fun resolve(ask: LocationAsk, find: suspend () -> City?) = scope.launch {
         val city = find()
-        if (city != null) gate.found(city) else gate.missed(manual)
+        if (city != null) gate.found(city) else gate.missed(ask)
     }
 
-    fun resolveIn(country: String) = resolve(manual = false) { resolveNearest(country, catalog.cities) }
-    fun resolveAny() = resolve(manual = true) { resolveNearestAnyCountry(catalog.cities) }
+    fun resolveIn(country: String) = resolve(LocationAsk.FirstLaunch) { locate.inCountry(country, catalog.cities) }
+    fun resolveAny() = resolve(LocationAsk.ChooserButton) { locate.anyCountry(catalog.cities) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         // `locating` is only ever true for the chooser's own button (see GateState).
-        when (val step = GateStep.afterPermission(granted, gate.locating, start?.countryCode)) {
+        val access = if (granted) LocationAccess.Granted else LocationAccess.Missing
+        val ask = if (gate.locating) LocationAsk.ChooserButton else LocationAsk.FirstLaunch
+        when (val step = GateStep.afterPermission(access, ask, start?.countryCode)) {
             GateStep.ResolveAnywhere -> resolveAny()
             is GateStep.ResolveIn -> resolveIn(step.countryCode)
             else -> gate.denied()
@@ -219,7 +235,7 @@ internal fun CityGate(
         // The user reached this gate by naming a country, so the answer they are
         // owed is that country's cities — not a location fix, and not the
         // permission dialog that taking one would raise.
-        when (val step = GateStep.opening(opening, hasCoarseLocation(context))) {
+        when (val step = GateStep.opening(opening, coarseLocationAccess(context))) {
             GateStep.ShowChooser -> gate.showChooser = true
             is GateStep.ResolveIn -> resolveIn(step.countryCode)
             else -> permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -233,13 +249,13 @@ internal fun CityGate(
     fun locateMe() {
         gate.locating = true
         gate.locateFailed = false
-        when (GateStep.locateMe(hasCoarseLocation(context))) {
+        when (GateStep.locateMe(coarseLocationAccess(context))) {
             GateStep.ResolveAnywhere -> resolveAny()
             else -> permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
         }
     }
 
-    GateContent(gate, catalog, start?.countryCode, onPick, onConfirm, onCountry, onLocateMe = ::locateMe)
+    GateContent(gate, catalog, start?.countryCode, actions, onLocateMe = ::locateMe)
 }
 
 @Composable
@@ -247,25 +263,21 @@ private fun GateContent(
     gate: GateState,
     catalog: Catalog,
     countryCode: String?,
-    onPick: (City, City?) -> Unit,
-    onConfirm: (City) -> Unit,
-    onCountry: (String) -> Unit,
+    actions: GateActions,
     onLocateMe: () -> Unit,
 ) {
     val city = gate.detected
     when {
         gate.showChooser -> CityChoiceScreen(
             catalog = catalog,
-            onPick = { onPick(it, gate.nearest) },
+            onPick = { actions.onPick(it, gate.nearest) },
             selectedCountryCode = countryCode,
-            onCountry = onCountry,
-            onLocateMe = onLocateMe,
-            locating = gate.locating,
-            locateFailed = gate.locateFailed,
+            onCountry = actions.onCountry,
+            locate = LocateButton(onClick = onLocateMe, busy = gate.locating, failed = gate.locateFailed),
         )
         city != null -> CityConfirmScreen(
             city = city,
-            onConfirm = { onConfirm(city) },
+            onConfirm = { actions.onConfirm(city) },
             onChooseOther = { gate.detected = null; gate.showChooser = true },
         )
         // else: still resolving (or still waiting for the stored country) — keep
@@ -274,9 +286,10 @@ private fun GateContent(
     }
 }
 
-private fun hasCoarseLocation(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
-        PackageManager.PERMISSION_GRANTED
+private fun coarseLocationAccess(context: Context): LocationAccess {
+    val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+    return if (permission == PackageManager.PERMISSION_GRANTED) LocationAccess.Granted else LocationAccess.Missing
+}
 
 /** What the gate is showing: the location attempt's outcome and the chooser's own flags. */
 private class GateState {
@@ -317,9 +330,9 @@ private class GateState {
 
     /** A miss only reports [locateFailed] for the manual button; a first-launch miss stays
      *  silent and just opens the chooser. */
-    fun missed(manual: Boolean) {
+    fun missed(ask: LocationAsk) {
         showChooser = true
-        if (manual) locateFailed = true
+        if (ask == LocationAsk.ChooserButton) locateFailed = true
         locating = false
     }
 

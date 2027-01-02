@@ -87,7 +87,7 @@ private class ExcludedAxes(
  * Apply the cross-screen filter stack — date / format / search / hidden /
  * excluded cinemas / excluded country|director|cast — to a film list.
  *
- * [disabledCinemas] is the one cinema axis, an EXCLUSION set mirroring the web's
+ * [Suppressions.disabledCinemas] is the one cinema axis, an EXCLUSION set mirroring the web's
  * `disabledCinemas`: any cinema-group whose name is in the set is dropped; empty
  * = every cinema shown. Both city shapes use it — a flat city ticks cinemas off
  * one by one in the Filtry sheet, a split city (e.g. London) by area — and it is
@@ -100,29 +100,23 @@ private class ExcludedAxes(
  */
 fun List<Film>.filteredFor(
     date: DateFilter,
-    format: FormatFilter,
-    query: String,
-    hidden: Set<String>,
-    disabledCinemas: Set<String> = emptySet(),
-    excludedCountries: Set<String> = emptySet(),
-    excludedGenres: Set<String> = emptySet(),
-    excludedDirectors: Set<String> = emptySet(),
-    excludedCast: Set<String> = emptySet(),
-    now: Instant,
-    zone: ZoneId = WARSAW,
-    impliedVersion: String? = null,
+    axes: FilterAxes,
+    suppressions: Suppressions,
+    moment: ListingMoment,
 ): List<Film> {
-    val trimmedQuery = query.trim().lowercase()
-    val excluded = ExcludedAxes(excludedCountries, excludedGenres, excludedDirectors, excludedCast)
+    val trimmedQuery = axes.query.trim().lowercase()
+    val excluded = ExcludedAxes(axes.excludedCountries, axes.excludedGenres, axes.excludedDirectors, axes.excludedCast)
+    val format = axes.format
+    val impliedVersion = FilmTagPills.IMPLIED_VERSIONS[moment.countryCode]
     return mapNotNull { film ->
-        if (film.title in hidden) return@mapNotNull null
+        if (film.title in suppressions.hiddenFilms) return@mapNotNull null
         if (trimmedQuery.isNotEmpty() && !film.matchesSearch(trimmedQuery)) return@mapNotNull null
         if (excluded.rulesOut(film)) return@mapNotNull null
 
         val days = film.showings.mapNotNull { day ->
-            if (!date.matches(day.date, now, zone)) return@mapNotNull null
+            if (!date.matches(day.date, moment.now, moment.zone)) return@mapNotNull null
             val cinemas = day.cinemas.mapNotNull { cg ->
-                if (cg.cinema in disabledCinemas) return@mapNotNull null
+                if (cg.cinema in suppressions.disabledCinemas) return@mapNotNull null
                 cg.keeping { format.isEmpty || format.matches(it, impliedVersion) }
             }
             if (cinemas.isEmpty()) null else day.copy(cinemas = cinemas)

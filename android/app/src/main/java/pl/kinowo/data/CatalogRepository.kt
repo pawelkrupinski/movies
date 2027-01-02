@@ -1,5 +1,7 @@
 package pl.kinowo.data
 
+import android.util.Log
+import pl.kinowo.net.KinowoApi
 import pl.kinowo.runCatchingCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +30,7 @@ class CatalogRepository(
 
     init {
         val start = CatalogStart.of(cache.load(), seedJson)
+        start.undecodable?.let { Log.e("CatalogRepository", "undecodable $it") }
         _catalog = MutableStateFlow(start.catalog)
         etag = start.etag
     }
@@ -36,12 +39,18 @@ class CatalogRepository(
      *  a 200 replaces + persists it. Any failure (offline/transient) is swallowed
      *  so whatever is loaded (persisted, seed, or fallback) stands. */
     suspend fun reload() {
-        runCatchingCancellable {
-            CatalogRefresh.of(api.fetchCatalog(etag))?.let { refresh ->
-                _catalog.value = refresh.catalog
-                etag = refresh.etag
-                cache.save(refresh.body, refresh.etag)
-            }
-        }
+        runCatchingCancellable { apply(api.fetchCatalog(etag)) }
+    }
+
+    private fun apply(answer: KinowoApi.FetchedCatalog) {
+        val refresh = CatalogRefresh.of(answer) ?: return reportUnkept(answer)
+        _catalog.value = refresh.catalog
+        etag = refresh.etag
+        cache.save(refresh.body, refresh.etag)
+    }
+
+    /** An answer nothing was kept from is an error only when it carried a document. */
+    private fun reportUnkept(answer: KinowoApi.FetchedCatalog) {
+        if (CatalogRefresh.hasDocument(answer)) Log.e("CatalogRepository", "undecodable catalog answer")
     }
 }

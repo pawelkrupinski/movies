@@ -1,6 +1,7 @@
 package pl.kinowo.model
 
 import java.time.LocalDate
+import java.time.format.DateTimeParseException
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -34,7 +35,11 @@ object DateLabel {
      *  (defensive only — every `date` this app decodes comes from the API's
      *  own ISO-formatted field). */
     fun format(isoDate: String, locale: Locale = Locale.getDefault(), currentYear: Int): String {
-        val date = runCatching { LocalDate.parse(isoDate) }.getOrNull() ?: return isoDate
+        val date = try {
+            LocalDate.parse(isoDate)
+        } catch (_: DateTimeParseException) {
+            return isoDate
+        }
         val yearSuffix = if (date.year == currentYear) "" else " ${date.year}"
         val dayName = if (locale.language == "pl") {
             polishDays[date.dayOfWeek.value - 1].replaceFirstChar { it.uppercase() }

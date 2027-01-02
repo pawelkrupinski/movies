@@ -66,8 +66,7 @@ class EmptyStateCarouselTest {
                     state = rememberLazyGridState(),
                     bottomInset = 0.dp,
                     showCinemaHeaders = false,
-                    onOpen = {},
-                    onHide = {},
+                    actions = FilmActions(open = {}, hide = {}),
                     modifier = Modifier.width(columnWidth).fillMaxHeight().testTag("centerColumn"),
                 )
                 // Off-screen neighbour column: full of cards (pushes the bug).
@@ -76,8 +75,7 @@ class EmptyStateCarouselTest {
                     state = rememberLazyGridState(),
                     bottomInset = 0.dp,
                     showCinemaHeaders = false,
-                    onOpen = {},
-                    onHide = {},
+                    actions = FilmActions(open = {}, hide = {}),
                     modifier = Modifier.width(columnWidth).fillMaxHeight().background(Color.Gray),
                 )
             }

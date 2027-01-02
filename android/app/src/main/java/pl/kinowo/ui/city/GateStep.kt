@@ -1,5 +1,11 @@
 package pl.kinowo.ui.city
 
+/** Whether the app may read the device's location. */
+internal enum class LocationAccess { Granted, Missing }
+
+/** Which attempt asked for it: the chooser's own "use my location" button, or the gate's first-launch one. */
+internal enum class LocationAsk { ChooserButton, FirstLaunch }
+
 /** What the city gate does next, decided from the answers it holds (a permission answer, whether location is
  *  already granted, which country was named) and carried out by the gate. */
 internal sealed interface GateStep {
@@ -19,21 +25,23 @@ internal sealed interface GateStep {
     data object Denied : GateStep
 
     companion object {
-        /** After the permission dialog answered. [locating] is only ever true for the chooser's own button. */
-        fun afterPermission(granted: Boolean, locating: Boolean, countryCode: String?): GateStep = when {
-            granted && locating -> ResolveAnywhere
-            granted && countryCode != null -> ResolveIn(countryCode)
+        /** After the permission dialog answered. */
+        fun afterPermission(access: LocationAccess, ask: LocationAsk, countryCode: String?): GateStep = when {
+            access == LocationAccess.Missing -> Denied
+            ask == LocationAsk.ChooserButton -> ResolveAnywhere
+            countryCode != null -> ResolveIn(countryCode)
             else -> Denied
         }
 
         /** The gate opened on [start]. */
-        fun opening(start: CityGateStart, hasLocation: Boolean): GateStep = when {
+        fun opening(start: CityGateStart, access: LocationAccess): GateStep = when {
             !start.locate -> ShowChooser
-            hasLocation -> ResolveIn(start.countryCode)
+            access == LocationAccess.Granted -> ResolveIn(start.countryCode)
             else -> AskPermission
         }
 
         /** The chooser's "use my location" button. */
-        fun locateMe(hasLocation: Boolean): GateStep = if (hasLocation) ResolveAnywhere else AskPermission
+        fun locateMe(access: LocationAccess): GateStep =
+            if (access == LocationAccess.Granted) ResolveAnywhere else AskPermission
     }
 }

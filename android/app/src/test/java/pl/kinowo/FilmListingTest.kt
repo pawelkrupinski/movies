@@ -10,8 +10,11 @@ import pl.kinowo.TestData.film
 import pl.kinowo.TestData.slot
 import pl.kinowo.contracts.SharedVectors
 import pl.kinowo.filter.DateFilter
+import pl.kinowo.filter.FilterAxes
 import pl.kinowo.filter.FormatFilter
+import pl.kinowo.filter.ListingMoment
 import pl.kinowo.filter.SortOption
+import pl.kinowo.filter.Suppressions
 import pl.kinowo.filter.filteredFor
 import pl.kinowo.filter.sortedFor
 import pl.kinowo.model.Film
@@ -94,10 +97,13 @@ class FilmListingTest {
             val s = case.filter
             val listing = case.films.map { it.toFilm() }
                 .filteredFor(
-                    date = dateFilter(s.date), format = FormatFilter(fromHour = s.fromHour), query = s.query, hidden = s.hidden,
-                    disabledCinemas = s.disabledCinemas, excludedCountries = s.excludedCountries, excludedGenres = s.excludedGenres,
-                    excludedDirectors = s.excludedDirectors, excludedCast = s.excludedCast,
-                    now = Instant.parse(vectors.now), zone = ZoneId.of(vectors.zone),
+                    dateFilter(s.date),
+                    FilterAxes(
+                        format = FormatFilter(fromHour = s.fromHour), query = s.query, excludedCountries = s.excludedCountries,
+                        excludedGenres = s.excludedGenres, excludedDirectors = s.excludedDirectors, excludedCast = s.excludedCast,
+                    ),
+                    Suppressions(s.hidden, s.disabledCinemas),
+                    ListingMoment(Instant.parse(vectors.now), ZoneId.of(vectors.zone)),
                 )
                 .sortedFor(SortOption.valueOf(s.sort.uppercase()))
             assertEquals(case.name, case.expect.map { it.title }, listing.map { it.title })

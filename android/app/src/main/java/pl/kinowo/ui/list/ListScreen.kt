@@ -51,6 +51,10 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 
+/** How long the newly selected day's label and the swipe hint stay up. */
+private const val DAY_LABEL_MS = 700L
+private const val SWIPE_HINT_MS = 2_500L
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
@@ -81,9 +85,6 @@ fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
     // TopBarLayout and LayoutWidth.
     val wide = TopBarLayout.searchInline(viewportWidthDp())
 
-    // Backdrop captured by `Modifier.hazeSource` (the grid) and sampled by the
-    // floating search pill's `hazeBlur` to blur whatever scrolls under it.
-    val hazeState = remember { HazeState() }
     var showFilters by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -133,8 +134,7 @@ fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
                 wide = wide,
                 highlighted = previewDay,
                 filtersActive = viewModel.filtersActive(cityCinemas),
-                search = viewModel.search,
-                onSearch = { viewModel.search = it },
+                search = SearchText(viewModel.search, onChange = { viewModel.search = it }),
                 onSelect = { day -> selectDayKeepingTopFlat(sharedScroll) { viewModel.dateFilter = day } },
                 onOpenFilters = { showFilters = true },
             )
@@ -152,10 +152,13 @@ fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
             }
 
             // ── content ───────────────────────────────────────────────────────
+            val fetch = if (isLoading) Fetch.Running else Fetch.Settled
             ListBody(
-                viewModel = viewModel, films = films, isLoading = isLoading, error = error, hidden = hidden,
-                disabledCinemas = disabledCinemas, wide = wide, hazeState = hazeState, sharedScroll = sharedScroll,
-                onCommitDay = onCommitDay, onPreviewDay = { previewDay = it }, onRetry = { viewModel.reload() },
+                viewModel = viewModel,
+                content = ListContent.of(fetch, error, filmCount = films.size),
+                listing = Listing(films, hidden, disabledCinemas),
+                carousel = Carousel(sharedScroll, onCommitDay, onPreviewDay = { previewDay = it }),
+                wide = wide,
                 onOpenFilm = onOpenFilm,
             )
         }
@@ -179,7 +182,7 @@ private fun rememberDayLabelFlash(dateFilter: DateFilter, label: String): String
             return@LaunchedEffect
         }
         tabLabel = label
-        delay(700)
+        delay(DAY_LABEL_MS)
         tabLabel = null
     }
     return tabLabel
@@ -199,7 +202,7 @@ private suspend fun flashSwipeHint(viewModel: KinowoViewModel, today: String, on
     if (viewModel.shouldShowSwipeHint(today)) {
         onVisible(true)
         viewModel.markSwipeHintShown(today)
-        delay(2500)
+        delay(SWIPE_HINT_MS)
         onVisible(false)
     }
 }
@@ -215,6 +218,16 @@ private fun PosterPurgeEffect(viewModel: KinowoViewModel, moviesLoaded: Boolean)
     }
 }
 
+/** What the listing shows: the repertoire, and what the person has put away from it. */
+private class Listing(val films: List<Film>, val hidden: Set<String>, val disabledCinemas: Set<String>)
+
+/** The day carousel's scroll, and what a swipe reports: the day it committed to, and the one a release would. */
+private class Carousel(
+    val sharedScroll: LazyGridState,
+    val onCommitDay: (DateFilter) -> Unit,
+    val onPreviewDay: (DateFilter) -> Unit,
+)
+
 /** The grid area under the date bar: the loading, error or films state, and the floating search pill on a narrow screen.
  *
  *  The search field floats over the grid as a bottom capsule (mirrors the iOS `SearchBar`) rather than taking its own
@@ -223,29 +236,21 @@ private fun PosterPurgeEffect(viewModel: KinowoViewModel, moviesLoaded: Boolean)
 @Composable
 private fun ListBody(
     viewModel: KinowoViewModel,
-    films: List<Film>,
-    isLoading: Boolean,
-    error: String?,
-    hidden: Set<String>,
-    disabledCinemas: Set<String>,
+    content: ListContent,
+    listing: Listing,
+    carousel: Carousel,
     wide: Boolean,
-    hazeState: HazeState,
-    sharedScroll: LazyGridState,
-    onCommitDay: (DateFilter) -> Unit,
-    onPreviewDay: (DateFilter) -> Unit,
-    onRetry: () -> Unit,
     onOpenFilm: (String) -> Unit,
 ) {
+    // Backdrop captured by `Modifier.hazeSource` (the grid) and sampled by the
+    // floating search pill's `hazeBlur` to blur whatever scrolls under it.
+    val hazeState = remember { HazeState() }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
-            when (val content = ListContent.of(isLoading, error, hasFilms = films.isNotEmpty())) {
+            when (content) {
                 ListContent.Loading -> LoadingState(stringResource(R.string.loading_repertoire))
-                is ListContent.Failed -> ErrorState(content.message, onRetry)
-                ListContent.Films -> DayPages(
-                    viewModel = viewModel, films = films, hidden = hidden, disabledCinemas = disabledCinemas,
-                    sharedScroll = sharedScroll, onCommitDay = onCommitDay, onPreviewDay = onPreviewDay,
-                    gridBottomInset = gridBottomInset(wide), onOpenFilm = onOpenFilm,
-                )
+                is ListContent.Failed -> ErrorState(content.message) { viewModel.reload() }
+                ListContent.Films -> DayPages(viewModel, listing, carousel, gridBottomInset(wide), onOpenFilm)
             }
         }
 
@@ -297,23 +302,19 @@ private fun FiltersSheetHost(
 @Composable
 private fun DayPages(
     viewModel: KinowoViewModel,
-    films: List<Film>,
-    hidden: Set<String>,
-    disabledCinemas: Set<String>,
-    sharedScroll: LazyGridState,
-    onCommitDay: (DateFilter) -> Unit,
-    onPreviewDay: (DateFilter) -> Unit,
+    listing: Listing,
+    carousel: Carousel,
     gridBottomInset: Dp,
     onOpenFilm: (String) -> Unit,
 ) {
     ReloadOnPull(viewModel) {
         DayCarousel(
             current = viewModel.dateFilter,
-            sharedScroll = sharedScroll,
-            onCommitDay = onCommitDay,
-            onPreviewDay = onPreviewDay,
+            sharedScroll = carousel.sharedScroll,
+            onCommitDay = carousel.onCommitDay,
+            onPreviewDay = carousel.onPreviewDay,
         ) { day, state, columnModifier ->
-            val visible = viewModel.filmsFor(day, films, hidden, disabledCinemas)
+            val visible = viewModel.filmsFor(day, listing.films, listing.hidden, listing.disabledCinemas)
             // The mirror lands the new day at the SAME scroll the user was at; ScrollToTopOnChange
             // then eases that up to the top — so a swipe reads as "land where I was, then roll to
             // the top". An at-top switch is pinned flat by selectDayKeepingTopFlat, so this is a
@@ -329,8 +330,7 @@ private fun DayPages(
                     state = state,
                     bottomInset = gridBottomInset,
                     showCinemaHeaders = true,
-                    onOpen = onOpenFilm,
-                    onHide = { viewModel.hide(it) },
+                    actions = FilmActions(open = onOpenFilm, hide = { viewModel.hide(it) }),
                     modifier = columnModifier,
                 )
             }

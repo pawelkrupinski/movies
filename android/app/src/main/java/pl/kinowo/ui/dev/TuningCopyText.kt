@@ -11,8 +11,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.kinowo.model.Film
 import pl.kinowo.ui.common.CardSpacingStyle
-import pl.kinowo.ui.common.CinemaHeaderStyle
-import pl.kinowo.ui.common.FilmDetailStyle
 import pl.kinowo.ui.common.RatingBadgeMetrics
 import pl.kinowo.ui.common.RatingPillStyle
 import pl.kinowo.ui.common.ShowtimeChipStyle
@@ -24,26 +22,18 @@ internal fun twoDecimal(v: Float): String = String.format(java.util.Locale.US, "
 
 /** Serialises the current page's values to the `key=value`-per-line paste
  *  format shared with iOS. */
-internal fun copyTextFor(
-    page: TuningPage,
-    s: ShowtimeChipStyle,
-    r: RatingPillStyle,
-    c: CardSpacingStyle,
-    h: CinemaHeaderStyle,
-    f: FilmDetailStyle,
-    screenWidthDp: Int,
-): String = when (page) {
-    TuningPage.Card -> copyText(s, r, c, screenWidthDp)
-    TuningPage.Kina -> buildString {
+internal fun copyTextFor(page: TuningPage, styles: TuningStyles, screenWidthDp: Int): String = when (page) {
+    TuningPage.Card -> copyText(styles.chip, styles.rating, styles.spacing, screenWidthDp)
+    TuningPage.Kina -> styles.cinemaHeader.let { h -> buildString {
         append("cinema-header: size=${oneDecimal(h.fontSize.value)} weight=${WeightOption.of(h.fontWeight).key}\n")
         append("cinema-gaps: top=${oneDecimal(h.headerTopGap.value)} headerToGrid=${oneDecimal(h.headerToGrid.value)} section=${oneDecimal(h.sectionSpacing.value)}")
-    }
-    TuningPage.Film -> buildString {
+    } }
+    TuningPage.Film -> styles.film.let { f -> buildString {
         append("film-layout: outer=${oneDecimal(f.outerSpacing.value)} header=${oneDecimal(f.headerSpacing.value)}\n")
         append("film-title: size=${oneDecimal(f.titleFontSize.value)} weight=${WeightOption.of(f.titleWeight).key} original=${oneDecimal(f.originalTitleFontSize.value)}\n")
         append("film-meta: label=${oneDecimal(f.sectionLabelFontSize.value)} body=${oneDecimal(f.sectionBodyFontSize.value)}\n")
         append("film-showings: header=${oneDecimal(f.showingsHeaderFontSize.value)}")
-    }
+    } }
 }
 
 /** The card page's serialisation: showtime + rating + card-gap lines. The

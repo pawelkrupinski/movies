@@ -33,6 +33,12 @@ object Shell {
     }
 }
 
+/** What a launch opens: the app, or its non-prod showtime tuning screen. */
+enum class LaunchScreen { App, Tuning }
+
+/** Whether the launched process waits for a debugger to attach. */
+enum class Debugger { None, Wait }
+
 /** The Android SDK's adb, or a build failure naming the missing SDK once it is used. */
 class Adb(private val exe: String?, private val noSdkMessage: String) {
     private fun exeOrFail(): String = exe ?: throw GradleException(noSdkMessage)
@@ -55,25 +61,32 @@ class Adb(private val exe: String?, private val noSdkMessage: String) {
         emulatorSerials().firstOrNull() ?: throw GradleException("No booted emulator to launch on.")
 
     /** `am start` of [component]; `-D` makes the process wait for a debugger. */
-    fun startApp(serial: String, component: String, tuning: Boolean, waitForDebugger: Boolean = false) {
+    fun startApp(serial: String, component: String, screen: LaunchScreen, debugger: Debugger) {
         val args = mutableListOf("-s", serial, "shell", "am", "start")
-        if (waitForDebugger) args += "-D"
+        if (debugger == Debugger.Wait) args += "-D"
         args += listOf("-n", component)
         // `-Ptuning` launches the non-prod showtime tuning screen via the
         // `kinowo_tuning` intent extra (DEBUG-gated in MainActivity).
-        if (tuning) args += listOf("--ez", "kinowo_tuning", "true")
+        if (screen == LaunchScreen.Tuning) args += listOf("--ez", "kinowo_tuning", "true")
         run(*args.toTypedArray())
     }
 
     /** The app's pid, polled because `am start` returns before the process is necessarily up. */
     fun pidOf(serial: String, appPackage: String): String {
         var pid = ""
-        val deadline = System.currentTimeMillis() + 20_000
+        val deadline = System.currentTimeMillis() + PID_WAIT_MS
         while (pid.isEmpty() && System.currentTimeMillis() < deadline) {
             pid = run("-s", serial, "shell", "pidof", appPackage).split(Regex("\\s+")).firstOrNull().orEmpty()
-            if (pid.isEmpty()) Thread.sleep(500)
+            if (pid.isEmpty()) Thread.sleep(PID_POLL_MS)
         }
         return pid
+    }
+
+    companion object {
+        private const val PID_WAIT_MS = 20_000L
+        private const val PID_POLL_MS = 500L
+        const val BOOT_WAIT_SECONDS = 180L
+        const val BOOT_POLL_MS = 3_000L
     }
 }
 
@@ -88,16 +101,21 @@ class RunningApp(
     private val serial: String,
     private val appPackage: String,
     private val component: String,
-    private val tuning: Boolean,
+    private val screen: LaunchScreen,
     private val log: (String) -> Unit,
 ) {
     private var logcat: Process? = null
 
-    fun launch(forceStop: Boolean) {
-        if (forceStop) adb.run("-s", serial, "shell", "am", "force-stop", appPackage)
+    /** Stops the running app, then launches it afresh. */
+    fun relaunch() {
+        adb.run("-s", serial, "shell", "am", "force-stop", appPackage)
+        launch()
+    }
+
+    fun launch() {
         logcat?.destroy()
         adb.run("-s", serial, "logcat", "-c")
-        adb.startApp(serial, component, tuning)
+        adb.startApp(serial, component, screen, Debugger.None)
         val pid = adb.pidOf(serial, appPackage)
         if (pid.isEmpty()) {
             log("⚠  $appPackage isn't running (crash on launch?) — fix it and save, I'll rebuild.")
@@ -163,6 +181,10 @@ class Redeployer(
     private val rootDir: String,
     private val log: (String) -> Unit,
 ) {
+    private companion object {
+        const val SCAN_EVERY_MS = 200L
+    }
+
     private fun newestSourceMtime(): Long =
         File(watchDir).walkTopDown().filter { it.isFile }.maxOfOrNull { it.lastModified() } ?: 0L
 
@@ -181,7 +203,7 @@ class Redeployer(
     private fun redeploy() {
         log("↻  Change detected — rebuilding & reinstalling…")
         if (rebuild()) {
-            app.launch(forceStop = true)
+            app.relaunch()
             log("✓  Redeployed.\n")
         } else {
             log("✗  Build failed — left the running build in place. Fix & save to retry.\n")
@@ -192,7 +214,7 @@ class Redeployer(
         var lastBuilt = newestSourceMtime()
         val quietMs = 250L // let a burst of saves settle before building
         while (true) {
-            Thread.sleep(200)
+            Thread.sleep(SCAN_EVERY_MS)
             // Cheap local-FS scan first; only pay for the focus check (two
             // lsappinfo spawns) once there's actually a change waiting.
             val newest = newestSourceMtime()
@@ -215,9 +237,9 @@ val adbExe: String? = run {
     sdk?.let { "$it/platform-tools/adb" }
 }
 val emulatorExe: String? = adbExe?.removeSuffix("/platform-tools/adb")?.let { "$it/emulator/emulator" }
-val emulatorAvd: String = (findProperty("avd") as String?) ?: "kinowo"
+val emulatorAvd: String = findProperty("avd")?.toString() ?: "kinowo"
 val emulatorLogFile = layout.buildDirectory.file("emulator.log")
-val debugJdwpPort: String = (findProperty("debugPort") as String?) ?: "5005"
+val debugJdwpPort: String = findProperty("debugPort")?.toString() ?: "5005"
 val appId = "net.pawel.kinowo"
 // Explicit class form: the activity lives in the `pl.kinowo` namespace, which
 // now differs from the applicationId, so the `.MainActivity` shorthand (which
@@ -226,7 +248,7 @@ val mainComponent = "$appId/pl.kinowo.MainActivity"
 val noSdkMessage = "Android SDK not found — set sdk.dir in local.properties or ANDROID_HOME / ANDROID_SDK_ROOT."
 // The physical-device task (device-tasks.gradle.kts) reads the same SDK and app identity.
 extra["adbExe"] = adbExe
-extra["appId"] = appId
+extra["appPackage"] = appId
 extra["mainComponent"] = mainComponent
 extra["noSdkMessage"] = noSdkMessage
 
@@ -260,13 +282,13 @@ tasks.register("bootEmulator") {
             .redirectErrorStream(true)
             .start()
 
-        val deadline = System.currentTimeMillis() + 180_000
+        val deadline = System.currentTimeMillis() + Adb.BOOT_WAIT_SECONDS * 1_000
         var serial: String? = null
         while (serial == null && System.currentTimeMillis() < deadline) {
-            Thread.sleep(3_000)
+            Thread.sleep(Adb.BOOT_POLL_MS)
             serial = adb.bootedEmulator()
         }
-        serial ?: throw GradleException("AVD '$avd' didn't finish booting within 180s (see $log).")
+        serial ?: throw GradleException("AVD '$avd' didn't finish booting within ${Adb.BOOT_WAIT_SECONDS}s (see $log).")
         logger.lifecycle("✓ Emulator booted: $serial")
     }
 }
@@ -286,18 +308,18 @@ tasks.register("runOnEmulator") {
     val gradlew = rootProject.file("gradlew").absolutePath
     val rootDirPath = rootProject.projectDir.absolutePath
     val watchDir = layout.projectDirectory.dir("src/main").asFile.absolutePath
-    val focusOverride = (findProperty("focusApp") as String?)
-    val launchTuning = project.hasProperty("tuning")
+    val focusOverride = findProperty("focusApp")?.toString()
+    val launchScreen = if (project.hasProperty("tuning")) LaunchScreen.Tuning else LaunchScreen.App
     val termProgram: String? = System.getenv("TERM_PROGRAM")
     doLast {
         val log: (String) -> Unit = { logger.lifecycle(it) }
         val adb = Adb(adbPath, noSdk)
         val serial = adb.launchTarget()
-        val app = RunningApp(adb, serial, appPkg, component, launchTuning, log)
+        val app = RunningApp(adb, serial, appPkg, component, launchScreen, log)
         val focus = TerminalFocus(focusOverride, termProgram)
 
         log("Launching $component on $serial…")
-        app.launch(forceStop = false)
+        app.launch()
 
         val startupFront = focus.frontmostApp()
         focus.seedWith(startupFront)
@@ -318,14 +340,14 @@ tasks.register("debugOnEmulator") {
     val port = debugJdwpPort
     val sourcePath = layout.projectDirectory.dir("src/main/java").asFile.absolutePath
     val noSdk = noSdkMessage
-    val launchTuning = project.hasProperty("tuning")
+    val launchScreen = if (project.hasProperty("tuning")) LaunchScreen.Tuning else LaunchScreen.App
     doLast {
         val adb = Adb(adbPath, noSdk)
         val serial = adb.launchTarget()
 
         // `-D` makes the app process spawn and block until a debugger attaches.
         logger.lifecycle("Launching $component on $serial (waiting for debugger)…")
-        adb.startApp(serial, component, launchTuning, waitForDebugger = true)
+        adb.startApp(serial, component, launchScreen, Debugger.Wait)
 
         val pid = adb.pidOf(serial, appPkg)
         if (pid.isEmpty()) throw GradleException("Couldn't find a running $appPkg process to debug (is the launch crashing?).")

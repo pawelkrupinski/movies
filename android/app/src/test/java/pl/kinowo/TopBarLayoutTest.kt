@@ -3,6 +3,8 @@ package pl.kinowo
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.kinowo.filter.DateFilter
+import pl.kinowo.ui.BarLayout
 import pl.kinowo.ui.TopBarLayout
 
 class TopBarLayoutTest {
@@ -31,15 +33,15 @@ class TopBarLayoutTest {
     fun wideRowFillsEveryPillIncludingWszystkie() {
         // Landscape phones / tablets: all four pills share the row equally, so
         // "Wszystkie" (Anytime) stretches to the same width as the others.
-        assertTrue(TopBarLayout.datePillFillsRow(isAnytime = true, wide = true))
-        assertTrue(TopBarLayout.datePillFillsRow(isAnytime = false, wide = true))
+        assertTrue(TopBarLayout.datePillFillsRow(DateFilter.Anytime, BarLayout.Wide))
+        assertTrue(TopBarLayout.datePillFillsRow(DateFilter.Today, BarLayout.Wide))
     }
 
     @Test
     fun narrowRowFillsDatedPillsKeepsWszystkieIntrinsic() {
         // Portrait phones: the three dated pills get weight and so fill the width
         // left between 🎬 and Filtry, while "Wszystkie" keeps its intrinsic width.
-        assertTrue(TopBarLayout.datePillFillsRow(isAnytime = false, wide = false))
-        assertFalse(TopBarLayout.datePillFillsRow(isAnytime = true, wide = false))
+        assertTrue(TopBarLayout.datePillFillsRow(DateFilter.Today, BarLayout.Narrow))
+        assertFalse(TopBarLayout.datePillFillsRow(DateFilter.Anytime, BarLayout.Narrow))
     }
 }

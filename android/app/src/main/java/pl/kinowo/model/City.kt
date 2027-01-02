@@ -125,7 +125,7 @@ fun List<City>.city(slug: String, countryCode: String): City? =
 fun List<City>.zoneFor(slug: String?, countryCode: String, fallback: java.time.ZoneId): java.time.ZoneId {
     val city = slug?.let { city(it, countryCode) } ?: return fallback
     val id = city.timezone ?: return fallback
-    return runCatching { java.time.ZoneId.of(id) }.getOrDefault(fallback)
+    return zoneNamed(id) ?: fallback
 }
 
 /**
@@ -615,7 +615,7 @@ object Cities {
     /** Ultimate fallback city — the first bundled city overall (Poznań). Only the
      *  compile-time default before the gate sets a real city; live flows pick a
      *  country-scoped default from the catalog. */
-    val DEFAULT: City = all.first()
+    val DEFAULT: City = checkNotNull(all.firstOrNull()) { "the bundled city list is empty" }
 
     fun defaultCityIn(countryCode: String): City = all.defaultCity(countryCode) ?: DEFAULT
 
