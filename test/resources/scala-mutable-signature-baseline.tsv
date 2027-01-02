@@ -7,7 +7,6 @@ limit	mutable-signature	0
 mutable-signature	common/src/main/scala/services/UptimeMonitor.scala	5
 mutable-signature	common/src/main/scala/services/UptimeSync.scala	1
 mutable-signature	common/src/main/scala/services/readmodel/FilmCities.scala	2
-mutable-signature	common/src/main/scala/services/titles/TitleNormalizer.scala	1
 mutable-signature	common/src/main/scala/tools/ChangeStreamLiveness.scala	1
 mutable-signature	common/src/main/scala/tools/StampedRows.scala	1
 mutable-signature	identity/src/main/scala/services/identity/BatchAnswers.scala	2
