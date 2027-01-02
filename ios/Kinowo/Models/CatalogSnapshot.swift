@@ -37,7 +37,9 @@ struct CatalogSnapshot {
     /// only then: it is a file read) if they decode, else `fallback`.
     static func launch(persisted: (body: String, etag: String?)?, seed: @autoclosure () -> Data?) -> CatalogSnapshot {
         if let persisted, let parsed = CatalogBody.decode(persisted.body) { return CatalogSnapshot(parsed, etag: persisted.etag) }
-        guard let data = seed(), let envelope = try? JSONDecoder().decode(CatalogEnvelope.self, from: data) else { return fallback }
+        guard let data = seed(),
+              let envelope = AppLog.attempt("catalog seed", { try JSONDecoder().decode(CatalogEnvelope.self, from: data) })
+        else { return fallback }
         return CatalogSnapshot(envelope.catalog.resolved(), etag: envelope.etag)
     }
 
@@ -88,7 +90,7 @@ struct CatalogBody: Decodable {
 
     static func decode(_ json: String) -> Resolved? {
         guard let data = json.data(using: .utf8),
-              let body = try? JSONDecoder().decode(CatalogBody.self, from: data) else { return nil }
+              let body = AppLog.attempt("catalog body", { try JSONDecoder().decode(CatalogBody.self, from: data) }) else { return nil }
         return body.resolved()
     }
 }

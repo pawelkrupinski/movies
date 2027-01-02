@@ -325,12 +325,18 @@ private struct SignedOutSection: View {
     @Environment(AuthService.self) private var authService
 
     var body: some View {
+        @Bindable var authService = authService
         Section("filtersheet.sign_in") {
             Button { Task { await authService.signInWithGoogle() } } label: {
                 Label("filtersheet.sign_in_google", systemImage: "g.circle.fill")
             }
             Button { Task { await authService.signInWithFacebook() } } label: {
                 Label("filtersheet.sign_in_facebook", systemImage: "f.circle.fill")
+            }
+            .alert("filtersheet.sign_in", isPresented: $authService.signInFailed) {
+                Button("filtersheet.done", role: .cancel) {}
+            } message: {
+                Text("filtersheet.sign_in_failed")
             }
         }
     }

@@ -2192,6 +2192,36 @@
         }
       }
     },
+    "filtersheet.sign_in_failed": {
+      "comment": "Alert message when a sign-in failed (not when the user cancelled it).",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anmeldung fehlgeschlagen. Versuche es erneut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't sign you in. Try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo iniciar sesión. Inténtalo de nuevo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się zalogować. Spróbuj ponownie."
+          }
+        }
+      }
+    },
     "filtersheet.sign_in_facebook": {
       "comment": "Sign-in button for the Facebook provider.",
       "extractionState": "manual",

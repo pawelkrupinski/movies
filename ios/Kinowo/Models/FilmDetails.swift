@@ -70,12 +70,14 @@ extension Array where Element == FilmDetails {
 enum SynopsisMarkdown {
     static func attributed(_ s: String) -> AttributedString {
         #if canImport(Darwin)
-        return (try? AttributedString(
-            markdown: s,
-            options: AttributedString.MarkdownParsingOptions(
-                interpretedSyntax: .inlineOnlyPreservingWhitespace
+        return AppLog.attempt("synopsis markdown") {
+            try AttributedString(
+                markdown: s,
+                options: AttributedString.MarkdownParsingOptions(
+                    interpretedSyntax: .inlineOnlyPreservingWhitespace
+                )
             )
-        )) ?? AttributedString(s)
+        } ?? AttributedString(s)
         #else
         return AttributedString(s)
         #endif

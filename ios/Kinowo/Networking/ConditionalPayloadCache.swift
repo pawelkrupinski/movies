@@ -90,21 +90,21 @@ struct ConditionalPayloadCache<Payload: Codable & Sendable> {
 
     /// Forget the entry.
     func remove() {
-        queue.sync { try? FileManager.default.removeItem(at: url) }
+        queue.sync { AppLog.remove(url) }
     }
 
     /// The one-file entry: header line, newline, encoded payload.
     private static func entry(body: Data, deployment: URL, city: String, lastModified: String?) -> Data? {
         let header = Header(deployment: deployment.absoluteString, city: city, lastModified: lastModified)
-        guard let headerData = try? JSONEncoder().encode(header) else { return nil }
+        guard let headerData = AppLog.attempt("cache header", { try JSONEncoder().encode(header) }) else { return nil }
         return headerData + Data("\n".utf8) + body
     }
 
     /// Only ever on `queue`.
     private func write(_ entry: Data) {
-        try? entry.write(to: url, options: .atomic)
+        AppLog.save(entry, to: url)
         for legacy in legacyFiles {
-            try? FileManager.default.removeItem(at: directory.appendingPathComponent(legacy))
+            AppLog.remove(directory.appendingPathComponent(legacy))
         }
     }
 
@@ -113,7 +113,7 @@ struct ConditionalPayloadCache<Payload: Codable & Sendable> {
     /// (or another city's) films while the real fetch is in flight.
     func load(deployment: URL, city: String) -> [Payload]? {
         guard let (header, body) = entry(), header.matches(deployment: deployment, city: city) else { return nil }
-        return try? JSONDecoder().decode([Payload].self, from: body)
+        return AppLog.attempt("cached \(file)") { try JSONDecoder().decode([Payload].self, from: body) }
     }
 
     /// The body to adopt when the server answers **304 Not Modified**, or nil
@@ -149,26 +149,32 @@ struct ConditionalPayloadCache<Payload: Codable & Sendable> {
     /// The header and the (still encoded) payload: the whole file is read, but
     /// only the header line is decoded here, the payload left to the caller.
     private func entry() -> (Header, Data)? {
-        guard let data = queue.sync(execute: { try? Data(contentsOf: url) }),
+        guard let data = queue.sync(execute: { AppLog.contents(of: url) }),
               let newline = data.firstIndex(of: UInt8(ascii: "\n")),
-              let header = try? JSONDecoder().decode(Header.self, from: data[..<newline]) else { return nil }
+              let header = decodedHeader(data[..<newline]) else { return nil }
         return (header, data[data.index(after: newline)...])
     }
 
     /// Just the header line, read a chunk at a time up to its newline — never
     /// the listing behind it. Only ever on `queue`.
     private func readHeader() -> Header? {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
-        defer { try? handle.close() }
+        guard FileManager.default.fileExists(atPath: url.path),
+              let handle = AppLog.attempt("opening \(file)", { try FileHandle(forReadingFrom: url) }) else { return nil }
+        defer { AppLog.attempt("closing \(file)") { try handle.close() } }
         var line = Data()
-        while line.count < Self.maxHeaderBytes, let chunk = try? handle.read(upToCount: 4096), !chunk.isEmpty {
+        while line.count < Self.maxHeaderBytes,
+              let chunk = AppLog.attempt("reading \(file)", { try handle.read(upToCount: 4096) }) ?? nil, !chunk.isEmpty {
             if let newline = chunk.firstIndex(of: UInt8(ascii: "\n")) {
                 line.append(chunk[..<newline])
-                return try? JSONDecoder().decode(Header.self, from: line)
+                return decodedHeader(line)
             }
             line.append(chunk)
         }
         return nil
+    }
+
+    private func decodedHeader(_ line: Data) -> Header? {
+        AppLog.attempt("header of \(file)") { try JSONDecoder().decode(Header.self, from: line) }
     }
 
     /// A header is a deployment URL, a city slug and a date — far under this.

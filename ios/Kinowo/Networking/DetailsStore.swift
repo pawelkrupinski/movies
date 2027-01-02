@@ -76,7 +76,9 @@ final class DetailsStore {
     func reload(now: Date) async {
         // Details are non-essential — the listing still renders the film without synopsis/trailers.
         // A failed fetch leaves the map as it is: a stale or empty one is acceptable.
-        let outcome = try? await endpoint.fetch(now: now, callerIsEmpty: { byTitle.isEmpty })
+        let outcome = await AppLog.attempt("details fetch") {
+            try await endpoint.fetch(now: now, callerIsEmpty: { byTitle.isEmpty })
+        }
         if case .replaced(let rows)? = outcome?.adoption { byTitle = rows.keyedByTitle() }
     }
 

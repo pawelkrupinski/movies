@@ -61,9 +61,9 @@ final class PosterStore: Sendable {
         self.directory = directory
         self.fetch = fetch
         self.isImage = isImage
-        try? FileManager.default.createDirectory(
-            at: directory, withIntermediateDirectories: true
-        )
+        AppLog.attempt("creating the poster cache") {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
     }
 
     /// Bytes for `url`, disk-first. On a miss we download via `fetch`,
@@ -79,12 +79,12 @@ final class PosterStore: Sendable {
     /// the same bad bytes off disk and never reaches the network again.
     func data(for url: URL) async -> Data? {
         let file = fileURL(for: url)
-        if let cached = try? Data(contentsOf: file) {
+        if let cached = AppLog.contents(of: file) {
             if isImage(cached) { return cached }
-            try? FileManager.default.removeItem(at: file)
+            AppLog.remove(file)
         }
         guard let downloaded = await fetch(url), isImage(downloaded) else { return nil }
-        try? downloaded.write(to: file, options: .atomic)
+        AppLog.save(downloaded, to: file)
         return downloaded
     }
 
@@ -96,7 +96,7 @@ final class PosterStore: Sendable {
     /// all. `data(for:)` reads the same file, so a seeded poster is
     /// indistinguishable from a downloaded one.
     func seed(_ data: Data, for url: URL) {
-        try? data.write(to: fileURL(for: url), options: .atomic)
+        AppLog.save(data, to: fileURL(for: url))
     }
 
     /// The daily purge. `keepURLs` is every poster + fallback URL across
@@ -110,12 +110,11 @@ final class PosterStore: Sendable {
     /// main actor run the directory walk off the main thread.
     func reconcile(keepURLs: [URL]) async {
         let keepNames = Set(keepURLs.map { Self.fileName(for: $0) })
-        let fm = FileManager.default
-        guard let entries = try? fm.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: nil
-        ) else { return }
+        guard let entries = AppLog.attempt("listing the poster cache", {
+            try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        }) else { return }
         for entry in entries where !keepNames.contains(entry.lastPathComponent) {
-            try? fm.removeItem(at: entry)
+            AppLog.remove(entry)
         }
     }
 

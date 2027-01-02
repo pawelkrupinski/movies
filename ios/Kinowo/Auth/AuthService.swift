@@ -7,6 +7,8 @@ import Observation
 final class AuthService: NSObject {
     var user: UserProfile?
     var isLoading = false
+    /// The last sign-in failed (see `SignInAttempt`); the sign-in screen says so and clears it.
+    var signInFailed = false
 
     /// Armed when a sign-in starts so the post-OAuth foreground doesn't re-fire
     /// the nearer-city prompt the user already answered. Read by `ContentView`.
@@ -44,12 +46,10 @@ final class AuthService: NSObject {
         // leaves the app now; the verifier itself goes to `/auth/exchange`, and
         // lives exactly as long as this sign-in.
         let verifier = PkceVerifier.newVerifier()
-        do {
+        signInFailed = await SignInAttempt.failed(provider: provider) {
             let url = try NativeSignIn.requireStartURL(base: kinowoBaseURL, provider: provider, verifier: verifier)
             let callback = try await webCallback(from: url)
             try await exchangeCode(try NativeSignIn.code(in: callback), verifier: verifier)
-        } catch {
-            // User cancelled, or the callback carried no code: nothing to adopt.
         }
     }
 
@@ -77,7 +77,7 @@ final class AuthService: NSObject {
         citySwitchSuppressor.suppressNextCheck()
         isLoading = true
         defer { isLoading = false }
-        do {
+        signInFailed = await SignInAttempt.failed(provider: "apple") {
             let authorization = try await withCheckedThrowingContinuation { (cont: CheckedContinuation<ASAuthorization, Error>) in
                 appleSignInContinuation = cont
                 let request = ASAuthorizationAppleIDProvider().createRequest()
@@ -91,7 +91,7 @@ final class AuthService: NSObject {
             let apple = try AppleSignIn.from(identityToken: credential?.identityToken,
                                              givenName: name?.givenName, familyName: name?.familyName)
             try await sendToken(provider: "apple", token: apple.token, fullName: apple.fullName)
-        } catch {}
+        }
     }
 
     // MARK: - Server communication

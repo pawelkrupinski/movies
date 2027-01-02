@@ -39,7 +39,7 @@ struct CinemaCatalog: Codable, Hashable {
     static func reply(_ attempt: Result<(Data, URLResponse), Error>, sentURL: URL, currentURL: URL) -> CinemaCatalog? {
         guard sentURL == currentURL, case .success((let data, let response)) = attempt,
               let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
-        return try? JSONDecoder().decode(CinemaCatalog.self, from: data)
+        return AppLog.attempt("/api/cinemas") { try JSONDecoder().decode(CinemaCatalog.self, from: data) }
     }
 
     /// Whether the city is split into areas (vs. a flat cinema list).

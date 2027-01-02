@@ -64,7 +64,7 @@ struct ClientSupport: Decodable, Equatable {
     }
 
     static func decode(_ data: Data) -> ClientSupport? {
-        try? JSONDecoder().decode(ClientSupport.self, from: data)
+        AppLog.attempt("/api/client-support") { try JSONDecoder().decode(ClientSupport.self, from: data) }
     }
 
     /// Where to send a build on `appVersion`, from what the server answered: only a 2xx whose body decodes

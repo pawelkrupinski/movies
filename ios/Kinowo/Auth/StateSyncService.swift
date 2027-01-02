@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(KinowoCore)
+@testable import KinowoCore
+#endif
 
 /// Keeps hiddenFilms — and the account's language pick — in step with the
 /// server while signed in.
@@ -176,9 +179,9 @@ final class StateSyncService: PreferencesEditListener {
                 : try await unionFirst(country: country, startedIn: startedIn, localBeforeFetch: localBeforeFetch)
             if proceed { prefs.setHiddenFilmsMigrated(country: country) }
         } catch {
-            // Network error — local state is authoritative; leave prefs + flags
-            // alone, a later reconcile (resume, country switch, next login)
-            // retries.
+            // Local state is authoritative; leave prefs + flags alone, a later
+            // reconcile (resume, country switch, next login) retries.
+            AppLog.failure("hidden films reconcile", error)
         }
     }
 
@@ -259,7 +262,7 @@ final class StateSyncService: PreferencesEditListener {
     /// the push debounce), while the fetch was in flight, or its push failed.
     /// A network error leaves local state authoritative: prefs untouched.
     private func reconcileLanguage() async {
-        if pendingLanguage == nil { try? await fetchLanguage() }
+        if pendingLanguage == nil { await AppLog.attempt("language fetch") { try await fetchLanguage() } }
         await sendPendingLanguage()
     }
 
@@ -352,7 +355,9 @@ final class StateSyncService: PreferencesEditListener {
     private func dropRefusedLanguage() async {
         accountLanguage = nil
         pendingLanguage = nil
-        if let account = try? await languageClient.fetch() { settleLanguage(account, adoptOnly: true) }
+        await AppLog.attempt("language fetch") {
+            if let account = try await languageClient.fetch() { settleLanguage(account, adoptOnly: true) }
+        }
     }
 
     /// Take the account's pick as this device's.
@@ -395,7 +400,10 @@ final class StateSyncService: PreferencesEditListener {
             while let change = self.prefs.pendingHiddenFilmsChanges(country: country).first {
                 guard !self.sessionEnded(startedIn) else { return false }
                 let result: HiddenFilmsResult?
-                do { result = try await self.send(change, country: country) } catch { return false }
+                do { result = try await self.send(change, country: country) } catch {
+                    AppLog.failure("hidden films write", error)
+                    return false
+                }
                 // A logout while it was on the wire forgot the queue it came from.
                 guard !self.sessionEnded(startedIn) else { return false }
                 let remaining = Array(self.prefs.pendingHiddenFilmsChanges(country: country).dropFirst())
