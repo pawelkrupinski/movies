@@ -206,7 +206,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/pull_pinned_image.py` | Pull one of .github/pinned-images.tsv's images BY DIGEST, from the first source that serves it, and refuse any other. | `scripts/ci/pull_pinned_image.py` | 2 tools | pull_pinned_image_test.py | Python |
 | `scripts/ci/python_floor_lint.py` | Every Python tool in the repository runs on the Python floor, scripts/run-script-tests' `PythonFloor` (3.9: macOS's | `python3 scripts/ci/python_floor_lint.py` | wf tool-self-tests; 1 tool | python_floor_lint_test.py | Python |
 | `scripts/ci/quality_metrics.py` | THE CODE-QUALITY SERIES (the "Code quality" Grafana board, infra/nix/files/monitoring/grafana/dashboards/apps/ | `scripts/ci/quality_metrics.py` | 1 tool | quality_metrics_test.py | Python |
-| `scripts/ci/quality_ratchet.py` | The code-quality ratchets (the pre-push sbt check's quality step) | `scripts/ci/quality_ratchet.py` | hook pre-push; 12 tools | quality_ratchet_test.py | Python |
+| `scripts/ci/quality_ratchet.py` | The code-quality ratchets (the pre-push sbt check's quality step) | `scripts/ci/quality_ratchet.py` | hook pre-push; 13 tools | quality_ratchet_test.py | Python |
 | `scripts/ci/ratchet_diff.py` | The ratchet diff: every frozen row that changed between two refs, before and after | `scripts/ci/ratchet_diff.py` | 2 tools | ratchet_diff_test.py | Python |
 | `scripts/ci/ratchet_report_cli.py` | WHAT THE FILE-LEVEL QUALITY REPORTS SHARE (scripts/ci/nosync_report.py, scripts/design-rules/library_parity.py): the | `imported` | 4 tools | - | Python |
 | `scripts/ci/ratchet_specs.py` | THE REGISTRY OF THE RATCHETS (docs/design/ratchet-unification.md, "How to add a ratchet"): every baseline the ratchet | `imported` | hook pre-push; 4 tools | ratchet_specs_test.py | Python |
@@ -257,7 +257,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/stress_races.py` | Run the race / concurrency harnesses many times over, to surface the interleavings a single CI run almost never meets. | `scripts/ci/stress_races.py` | 1 tool | stress_races_test.py | Python |
 | `scripts/ci/suite_ceiling.py` | A SUITE STOPPED AT ITS CEILING, and what the runner says of it: a pure judgement over /proc's own text, reported by | `imported` | wf verify-scrape-recording; 2 tools | suite_ceiling_test.py | Python |
 | `scripts/ci/timings_poller.py` | Report every completed GitHub Actions run's timings to Prometheus from outside Actions (monitoring-1's timer) | `scripts/ci/timings_poller.py` | wf identity-drift-explorer; 3 tools | timings_poller_test.py | Python |
-| `scripts/ci/trailers.py` | The commit-trailer readings every ratchet shares (THE ATTRIBUTION RULE), over the shared library's ratchets.trailers | `python3 scripts/ci/trailers.py` | wf ci; hook commit-msg, post-commit, pre-push; skill CLAUDE.md; 39 tools | - | Python |
+| `scripts/ci/trailers.py` | The commit-trailer readings every ratchet shares (THE ATTRIBUTION RULE), over the shared library's ratchets.trailers | `python3 scripts/ci/trailers.py` | wf ci; hook commit-msg, post-commit, pre-push; skill CLAUDE.md; 40 tools | - | Python |
 | `scripts/ci/tree-unchanged.sh` | A test run must leave every checked-in file exactly as it found it | `scripts/ci/tree-unchanged.sh` | wf ci | - | KEEP |
 | `scripts/ci/trend_events.py` | A run as flat JSON events for VictoriaLogs and back (scripts/ci/ci_trends.py's `export`; the schema is in | `imported` | 3 tools | - | Python |
 | `scripts/ci/trend_export.py` | The collector (scripts/ci/ci_trends.py `export`, run on ci-runner every few minutes): every completed run of the | `imported` | 1 tool | - | Python |
@@ -355,7 +355,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/stall_watch.py` | A no-progress bound: a step is ended once it has made no progress for N seconds | `scripts/stall_watch.py` | 8 tools | stall_watch_test.py | Python |
 | `scripts/wait-for` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt suite, a capture) | `scripts/wait-for` | skill CLAUDE.md, agent-ops; 7 tools | wait_for_test.py | KEEP |
 
-## Identity (284)
+## Identity (285)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -423,6 +423,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/family-explorer-publish.sh` | The nightly family explorer's publish step (.github/workflows/identity-family-explorer.yml) | `scripts/ci/family-explorer-publish.sh` | wf identity-family-explorer | family-explorer-publish-test.sh | KEEP |
 | `scripts/ci/family_flips_report.py` | THE FAMILY EXPLORER'S BOOKKEEPING (the owner, 2026-11-06, option A: the per-family convergence check is a NIGHTLY | `scripts/ci/family_flips_report.py` | wf identity-family-explorer; 1 tool | family_flips_report_test.py | Python |
 | `scripts/ci/family_reach.py` | THE FAMILY CHECK'S REACH (the owner, 2026-11-06, option 1): which families a change must walk again. The rest are | `scripts/ci/family_reach.py` | wf identity-family-explorer; 2 tools | family_reach_test.py | Python |
+| `scripts/ci/family_renames.py` | Where git says a code family's renamed root went, for quality_ratchet.py's family ratchet | `imported` | 1 tool | - | Python |
 | `scripts/ci/family_shards.py` | THE FAMILY EXPLORER'S ROWS (.github/workflows/identity-family-explorer.yml): how many shards each country's families | `scripts/ci/family_shards.py` | wf identity-family-explorer | family_shards_test.py | Python |
 | `scripts/ci/generated-artefacts-drift.sh` | Regenerate every checked-in generated artefact from its source, and fail if that changes anything | `scripts/ci/generated-artefacts-drift.sh` | wf ci; hook pre-push; 3 tools | generated-artefacts-drift-test.sh | KEEP |
 | `scripts/ci/identity-capture-report.sh` | The identity capture's report (.github/workflows/identity-capture.yml, "Write the report"), as Markdown on stdout | `scripts/ci/identity-capture-report.sh` | wf identity-capture; 1 tool | identity-capture-report-test.sh | KEEP |
