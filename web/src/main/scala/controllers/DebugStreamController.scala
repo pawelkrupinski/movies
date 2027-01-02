@@ -27,7 +27,7 @@ class DebugStreamController(
   environment:      Mode,
   // What each frame reads the latest title year off ([[DebugRowFeed]]).
   clock:            java.time.Clock
-)(using mat: Materializer) extends AbstractController(cc) {
+)(using mat: Materializer, urls: SiteUrls) extends AbstractController(cc) {
 
   def stream: Action[AnyContent] = Action { request =>
     DevMode.gate(environment)(Ok.chunked(eventSource(request)).as("text/event-stream"))

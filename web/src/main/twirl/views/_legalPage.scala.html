@@ -1,4 +1,4 @@
-@(country: models.Country, lang: String, heading: String, contactLabel: String, updated: Option[String] = None, languages: Seq[String] = Nil)(content: Html)
+@(country: models.Country, lang: String, heading: String, contactLabel: String, updated: Option[String] = None, languages: Seq[String] = Nil)(content: Html)(implicit urls: controllers.SiteUrls)
 @*
   Shared chrome for the standalone document pages — the privacy policy and the
   support page in each language, and the Facebook data-deletion status pages.

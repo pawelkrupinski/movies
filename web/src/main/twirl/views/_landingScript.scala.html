@@ -1,10 +1,10 @@
 @*
   The picker page script (opening pane, city search, geolocation, hand-off), split out of `landing` by concept.
 *@
-@(deployment: models.Country, isApex: Boolean, picker: controllers.PickerFragments, opening: models.Country, handsOff: models.Country => Boolean)
-  <script src="@routes.Assets.versioned("js/shared/network.js")"></script>
-  <script src="@routes.Assets.versioned("js/shared/local-store.js")"></script>
-  <script src="@routes.Assets.versioned("js/pickerModel.js")"></script>
+@(deployment: models.Country, isApex: Boolean, picker: controllers.PickerFragments, opening: models.Country, handsOff: models.Country => Boolean)(implicit urls: controllers.SiteUrls)
+  <script src="@urls.Assets.versioned("js/shared/network.js")"></script>
+  <script src="@urls.Assets.versioned("js/shared/local-store.js")"></script>
+  <script src="@urls.Assets.versioned("js/pickerModel.js")"></script>
   <script>
     // The country this PROCESS actually serves — decides whether a picked
     // city is a local navigation or a hand-off to another deployment. Unlike

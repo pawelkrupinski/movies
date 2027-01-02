@@ -11,6 +11,7 @@ import services.auth.FacebookSignedRequestFixture
 import services.users.{AccountDeletion, InMemoryUserRepository, InMemoryUserStateRepository}
 
 import java.time.Instant
+import testsupport.RootUrls.given
 
 class FacebookDataDeletionControllerSpec extends AnyFlatSpec with Matchers {
 

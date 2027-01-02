@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout}
 import play.api.test.{FakeRequest, Helpers}
 import tools.{CdpPage, ServedPageSuite, TestHttpServer}
+import testsupport.RootUrls.given
 
 /**
  * The language picker on `/privacy-policy`, driven in real Chrome: choosing a

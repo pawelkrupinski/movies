@@ -24,7 +24,7 @@ final class ListingHtml(
   // Rendered film cards kept across renders of a listing (see
   // `FilmCardFragments`); the templates find it as their implicit.
   filmCards: FilmCardFragments,
-) {
+)(using urls: SiteUrls) {
   private given fragments: FilmCardFragments = filmCards
 
   private val cityStructuredData = new CityStructuredData

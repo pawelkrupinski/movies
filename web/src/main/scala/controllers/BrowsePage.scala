@@ -14,7 +14,7 @@ final class BrowsePage(
   minifier: tools.Minifier,
   pageTags: () => PageTags,
   filmCards: FilmCardFragments,
-) {
+)(using urls: SiteUrls) {
   import cityRequests.{cityCookie, deploymentMessages}
 
   private given fragments: FilmCardFragments = filmCards

@@ -5,6 +5,7 @@ import tools.SpecClock.given
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import testsupport.RootUrls.given
 
 /**
  * Every debug view is implicitly scoped to the ONE country this deployment

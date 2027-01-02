@@ -8,6 +8,7 @@ import play.api.Mode
 import play.api.test.Helpers
 import services.movies.InMemoryMovieRepository
 import services.readmodel.{TestReadModel, WebReadModel}
+import testsupport.RootUrls.given
 
 /** Shared builders for the /debug pages' controllers: the fully-wired corpus pages ([[DebugController]] and its siblings)
  *  over an in-memory corpus behind a single-country [[DebugStack]], the

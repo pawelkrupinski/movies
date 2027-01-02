@@ -4,6 +4,7 @@ import models.{Poznan, Wroclaw}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import testsupport.TestMessages.given
+import testsupport.RootUrls.given
 
 // The `/{city}/` index is the URL people share for a city. Its preview card is
 // a per-city, server-generated `og-{slug}.jpg` ("Repertuar kin w {locative}",

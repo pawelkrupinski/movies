@@ -7,6 +7,7 @@ import models.Poznan
 import java.nio.file.{Files, Path, Paths, StandardOpenOption}
 import java.time.LocalDateTime
 import java.util.Base64
+import testsupport.RootUrls.given
 
 /**
  * Screenshot generator for the mobile-scale refactor. Loads each

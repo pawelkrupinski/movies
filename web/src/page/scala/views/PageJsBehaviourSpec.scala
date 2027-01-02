@@ -20,6 +20,7 @@ import tools.contracts.RetryClassificationTable
 import java.net.URLDecoder
 import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
+import testsupport.RootUrls.given
 
 /**
  * JavaScript-behaviour regression for the rendered pages. Spins up a

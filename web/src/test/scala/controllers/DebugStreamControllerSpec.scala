@@ -23,6 +23,7 @@ import services.movies.InMemoryMovieRepository
 
 import scala.concurrent.Await
 import tools.SpecClock.given
+import testsupport.RootUrls.given
 
 /**
  * The dev-only /debug live SSE feed. It must (a) 404 in prod so the worker's

@@ -6,6 +6,7 @@ import models.Country
 import play.api.test.Helpers
 import services.auth.{AuthExchangeCodes, InMemoryAuthExchangeCodeStore}
 import services.users.InMemoryUserRepository
+import testsupport.RootUrls.given
 
 /** A deployment's `/auth/sso` legs, over a user store and a code store of its own. */
 object SsoDeployment {

@@ -1,5 +1,5 @@
 @import controllers.{ReadModelDump, ScreeningCounts}
-@(dump: ReadModelDump, current: models.Country, source: String, sameOrigin: Boolean = false, mirror: Option[controllers.MirrorFreshness.Age] = None)(implicit city: models.City)
+@(dump: ReadModelDump, current: models.Country, source: String, sameOrigin: Boolean = false, mirror: Option[controllers.MirrorFreshness.Age] = None)(implicit city: models.City, urls: controllers.SiteUrls)
 @*
  * Dev-only dump of one country's read model — `web_movies` (ResolvedMovie) and
  * per-film `web_screenings` (CityScreening) counts — read from `source` (the
@@ -99,7 +99,7 @@
 
 <input type="search" id="q" placeholder="Filter by title, original, id…" oninput="filterRows(this.value)">
 
-<script src="@routes.Assets.versioned("js/debugTable.js")"></script>
+<script src="@urls.Assets.versioned("js/debugTable.js")"></script>
 
 <table id="t">
   <thead>
@@ -180,7 +180,7 @@
   </tbody>
 </table>
 
-<script src="@routes.Assets.versioned("js/shared/network.js")"></script>
+<script src="@urls.Assets.versioned("js/shared/network.js")"></script>
 <script>
   // "Expanding a row" here means unhiding its `tr.details` DOM SIBLING (found
   // by a `[data-row-id]` attribute selector) and filling its screenings slot.
@@ -201,7 +201,7 @@
   function loadScreenings(slot) {
     slot.dataset.loaded = '1';
     slot.textContent = 'loading screenings…';
-    sendRequest('@routes.DebugReadModelController.debugReadModelScreenings("")' + encodeURIComponent(slot.dataset.filmId) + '&country=@current.code')
+    sendRequest('@urls.DebugReadModelController.debugReadModelScreenings("")' + encodeURIComponent(slot.dataset.filmId) + '&country=@current.code')
       .then(r => r.ok ? r.text() : r.text().then(t => { throw new Error(t || r.status); }))
       .then(html => { slot.innerHTML = html; })
       .catch(e => { slot.textContent = 'could not load screenings: ' + e.message; delete slot.dataset.loaded; });

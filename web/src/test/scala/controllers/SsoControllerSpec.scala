@@ -13,6 +13,7 @@ import services.users.InMemoryUserRepository
 import java.time.{Clock, Instant, ZoneOffset}
 
 import SignedInVisitors.signedIn
+import testsupport.RootUrls.given
 
 class SsoControllerSpec extends AnyFlatSpec with Matchers {
 

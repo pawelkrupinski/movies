@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
 import services.UptimeMonitor
 import tools.{CdpPage, ServedPageSuite, TestHttpServer}
+import testsupport.RootUrls.given
 
 /**
  * JS-behaviour regression for the /uptime page's live SSE bar-append path

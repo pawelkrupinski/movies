@@ -10,6 +10,7 @@ import services.readmodel.TestReadModel
 import settings.ShareCardDirectoryTemplate
 
 import java.nio.file.Files
+import testsupport.RootUrls.given
 
 /**
  * The dev-only share-card galleries (`/debug/share-cards/cities`, `/debug/share-cards/movies`) and the route serving

@@ -13,7 +13,7 @@ import play.api.mvc.*
 class ShareCardGalleryController(cc: ControllerComponents, environment: Mode,
                                  // The films each country is showing: its read model, from the local mirror in Dev.
                                  readModels: DebugReadModels,
-                                 files: ShareCardFiles) extends AbstractController(cc) {
+                                 files: ShareCardFiles)(using urls: SiteUrls) extends AbstractController(cc) {
 
   def cities(): Action[AnyContent] = Action { request =>
     DevMode.gate(environment) {

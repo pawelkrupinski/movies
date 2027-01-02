@@ -1,4 +1,4 @@
-@(country: models.Country)
+@(country: models.Country)(implicit urls: controllers.SiteUrls)
 @*
   Polish variant of the data-deletion instructions page. See the English one for
   why this lives on the same path as the POST callback.
@@ -33,6 +33,6 @@
 
   <p class="muted">
     Jakie dane przechowujemy i dlaczego, opisuje nasza
-    <a href="@routes.LegalController.privacy(Some("pl"))">polityka prywatności</a>.
+    <a href="@urls.LegalController.privacy(Some("pl"))">polityka prywatności</a>.
   </p>
 }

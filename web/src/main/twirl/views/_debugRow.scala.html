@@ -14,7 +14,7 @@
  * expand. Rendering every row's breakdown up front built one giant HTML string
  * that OOM'd the view on the full corpus.
  *@
-@(row: StoredMovieRecord, normalizer: services.titles.TitleNormalizer, latestYear: services.evidence.LatestTitleYear)(implicit city: models.City)
+@(row: StoredMovieRecord, normalizer: services.titles.TitleNormalizer, latestYear: services.evidence.LatestTitleYear)(implicit city: models.City, urls: controllers.SiteUrls)
 @import services.evidence.CinemaSlotReadings.*
 @defining(row.id.value) { id =>
 @defining(row.title) { title =>
@@ -93,7 +93,7 @@
    can be dropped whole. *@
 <tr class="details hidden" data-id="@id" data-row-id="@id"
     data-digest="@ShowtimesDigest.recordDigest(e)"
-    data-details-url="@routes.DebugController.debugDetails(id)">
+    data-details-url="@urls.DebugController.debugDetails(id)">
   <td colspan="9"></td>
 </tr>
 }

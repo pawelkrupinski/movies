@@ -83,19 +83,14 @@ class AppMountPointSpec extends AnyFlatSpec with Matchers {
     httpConfigFor(Country.Poland).flash.path        shouldBe "/"
   }
 
-  // Every `@routes.…` in a template and every `controllers.routes.…` in a
-  // controller goes through one of these, reading the prefix `Routes.withPrefix`
-  // published. Instantiated directly with the prefix so the assertion doesn't
-  // have to mutate the process-wide `router.RoutesPrefix` other suites render
-  // against.
-  "reverse routes" should "carry the mount point on every kind of URL" in {
-    new controllers.ReverseLandingController("/uk/").index().url shouldBe "/uk/"
-    new controllers.ReverseMovieController("/uk/").index("canterbury").url shouldBe "/uk/canterbury/"
-    new controllers.ReverseFilmPageController("/uk/").filmBySlug("canterbury", "dune").url shouldBe
-      "/uk/canterbury/movie/dune"
-    new controllers.ReverseCrawlerController("/uk/").sitemap.url shouldBe "/uk/sitemap.xml"
-    new controllers.ReverseAssets("/uk/").versioned(controllers.Assets.Asset("js/shared.js")).url shouldBe
-      "/uk/assets/js/shared.js"
+  // Every `@urls.…` in a template and every `urls.…` in a controller goes through one of these, built on the
+  // application's mount point.
+  "the application's URLs" should "carry the mount point on every kind of URL" in {
+    val urls = new controllers.SiteUrls("/uk/")
+    urls.LandingController.index().url shouldBe "/uk/"
+    urls.MovieController.index("canterbury").url shouldBe "/uk/canterbury/"
+    urls.SsoController.ssoLogout().url shouldBe "/uk/auth/sso/logout"
+    urls.Assets.versioned(controllers.Assets.Asset("js/shared.js")).url shouldBe "/uk/assets/js/shared.js"
   }
 
   // `/health` is hit by the kubelet on the POD's own address and `/metrics` by a
@@ -119,11 +114,9 @@ class AppMountPointSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be unchanged at the root, so Poland's URLs cannot move" in {
-    new controllers.ReverseLandingController("/").index().url shouldBe "/"
-    new controllers.ReverseMovieController("/").index("poznan").url shouldBe "/poznan/"
-    new controllers.ReverseFilmPageController("/").filmBySlug("poznan", "diuna").url shouldBe
-      "/poznan/movie/diuna"
-    new controllers.ReverseAssets("/").versioned(controllers.Assets.Asset("js/shared.js")).url shouldBe
-      "/assets/js/shared.js"
+    val urls = new controllers.SiteUrls("/")
+    urls.LandingController.index().url shouldBe "/"
+    urls.MovieController.index("poznan").url shouldBe "/poznan/"
+    urls.Assets.versioned(controllers.Assets.Asset("js/shared.js")).url shouldBe "/assets/js/shared.js"
   }
 }

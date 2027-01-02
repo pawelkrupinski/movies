@@ -18,7 +18,7 @@ class FilmPageController(cc: ControllerComponents,
                          // (`CityPath.filmUrl`) — for the record of the pages Facebook's crawler
                          // fetched (`FacebookFetchRecorder`); nowhere unless the composition root says.
                          filmPageServed: (Option[String], String) => Unit = (_, _) => (),
-                        ) extends AbstractController(cc) {
+                        )(using urls: SiteUrls) extends AbstractController(cc) {
 
   import cityRequests.{cityCookie, deploymentMessages, withCity}
 

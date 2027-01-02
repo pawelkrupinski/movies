@@ -26,6 +26,7 @@ import services.auth.{AuthExchangeCodes, InMemoryAuthExchangeCodeStore}
 import java.util.concurrent.atomic.AtomicBoolean
 import scala.concurrent.Await
 import scala.util.Try
+import testsupport.RootUrls.given
 
 /**
  * Every route the application's router serves, and how each one that can change

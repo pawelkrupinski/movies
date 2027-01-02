@@ -9,6 +9,7 @@ import java.nio.file.{Files, Paths}
 import java.time.LocalDateTime
 import java.util.concurrent.CountDownLatch
 import scala.util.control.NonFatal
+import testsupport.RootUrls.given
 
 /**
  * Boots the same fixture corpus + Twirl-rendered routes that

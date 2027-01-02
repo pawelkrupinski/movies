@@ -15,6 +15,7 @@ import services.fallback.{FallbackEvent, FallbackState, InMemoryFallbackStore}
 
 import java.time.Instant
 import scala.concurrent.Await
+import testsupport.RootUrls.given
 
 /**
  * The /uptime page groups a cinema's deferred-detail enrichment health

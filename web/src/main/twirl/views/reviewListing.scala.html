@@ -1,5 +1,5 @@
 @import services.review.*
-@(view: controllers.ListingExplainView)
+@(view: controllers.ListingExplainView)(implicit urls: controllers.SiteUrls)
 @* One production listing explained (/debug/review/listing): its take, where its take history is, the latest decision
    trace, the judgements filed on it and its cluster on the review pages. *@
 @pct(p: Double) = @{ f"${p * 100}%.1f%%" }

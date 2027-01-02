@@ -1,4 +1,4 @@
-@()
+@()(implicit urls: controllers.SiteUrls)
 @*
   Shared slider-panel scaffolding for the dev-only `/debug/tune*` pages. The
   three tuning pages (`tune`, `tuneKina`, `tuneFilm`) all drive CSS custom
@@ -25,7 +25,7 @@
   <textarea id="dump" readonly></textarea>
 </div>
 
-<script src="@routes.Assets.versioned("js/viewportInfo.js")"></script>
+<script src="@urls.Assets.versioned("js/viewportInfo.js")"></script>
 <script>
   // Keep the display-geometry readout live — it changes as the window is
   // resized to dial in different viewports.

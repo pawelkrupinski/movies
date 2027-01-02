@@ -47,7 +47,7 @@ import play.api.mvc.{Filter, RequestHeader, Result, Results}
  * where the leg was headed — the validated `next`, else the landing. The worst a
  * forged one achieves is a question or a redirect.
  */
-class CrossSiteWriteFilter()(using override val mat: Materializer) extends Filter {
+class CrossSiteWriteFilter()(using override val mat: Materializer, urls: controllers.SiteUrls) extends Filter {
 
   override def apply(next: RequestHeader => Future[Result])(request: RequestHeader): Future[Result] =
     if CrossSiteWriteFilter.UnsafeMethods(request.method) && CrossSiteWriteFilter.crossSite(request) then
@@ -86,10 +86,10 @@ object CrossSiteWriteFilter {
    *  the visitor: to the question "sign out here too?" when they are signed in
    *  here, since sent straight on they would believe themselves signed out on
    *  both domains; else on to where the leg was headed. */
-  private def refusedOnward(request: RequestHeader): String = {
+  private def refusedOnward(request: RequestHeader)(using urls: controllers.SiteUrls): String = {
     val next = request.getQueryString("next")
     if request.session.get(controllers.SignedInUser.UserIdKey).isDefined then
-      controllers.routes.SsoController.ssoLogoutConfirm(controllers.SsoController.ssoLogoutNext(next)).url
+      urls.SsoController.ssoLogoutConfirm(controllers.SsoController.ssoLogoutNext(next)).url
     else controllers.SsoController.ssoLogoutOnward(next)
   }
 

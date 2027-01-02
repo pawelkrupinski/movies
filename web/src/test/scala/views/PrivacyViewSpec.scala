@@ -2,6 +2,7 @@ package views
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import testsupport.RootUrls.given
 
 class PrivacyViewSpec extends AnyFlatSpec with Matchers {
 

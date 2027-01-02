@@ -4,6 +4,7 @@ import models.ImdbId
 import play.api.Mode
 import play.api.test.Helpers
 import services.readmodel.{TestReadModel, WebReadModel}
+import testsupport.RootUrls.given
 
 /** The city-route controllers one deployment wires — the HTML pages ([[movie]])
  *  the JSON API ([[api]]), robots.txt + the sitemaps ([[crawler]]) and

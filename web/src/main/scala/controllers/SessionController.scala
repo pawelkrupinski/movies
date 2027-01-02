@@ -14,7 +14,7 @@ import services.users.UserRepository
 class SessionController(
   cc:             ControllerComponents,
   userRepository: UserRepository
-) extends AbstractController(cc) with Logging {
+)(using urls: SiteUrls) extends AbstractController(cc) with Logging {
 
   /** Who is looking — the ONLY place this application names a visitor now.
    *
@@ -47,7 +47,7 @@ class SessionController(
    *  is gone, not merely dead. Same one hop, in the other direction. */
   def logout(): Action[AnyContent] = Action { request =>
     revokeEverySession(request)
-    val target = SignInFlow.viaSibling(SsoController.SsoLogoutPath, routes.LandingController.index().url, request)
+    val target = SignInFlow.viaSibling(SsoController.SsoLogoutPath, urls.LandingController.index().url, request)
     // `withNewSession` DISCARDS the cookie rather than re-signing a smaller one.
     // Removing the keys would leave a valid session cookie behind holding
     // nothing, which is the same thing to this application and not the same

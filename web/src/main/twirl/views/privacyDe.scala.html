@@ -1,4 +1,4 @@
-@(country: models.Country, languages: Seq[String])
+@(country: models.Country, languages: Seq[String])(implicit urls: controllers.SiteUrls)
 @*
   German privacy policy — a full translation of `privacyPl`, added so the German
   deployment and the de-DE store listings have a policy in their own language

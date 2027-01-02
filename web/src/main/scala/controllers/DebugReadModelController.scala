@@ -13,7 +13,7 @@ class DebugReadModelController(cc: ControllerComponents, environment: Mode,
                                // What `/debug/readmodel` lists, per country.
                                readModels: DebugReadModels,
                                // What "now" is for the mirror badge's age reading.
-                               clock: java.time.Clock) extends AbstractController(cc) {
+                               clock: java.time.Clock)(using urls: SiteUrls) extends AbstractController(cc) {
 
   /** The dump. A row's screenings come from [[debugReadModelScreenings]] on expand:
    *  inlining every showtime of the US read model (~100k screening docs) OOM'd the dev server. */

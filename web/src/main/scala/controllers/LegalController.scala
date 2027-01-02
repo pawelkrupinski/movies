@@ -6,7 +6,7 @@ import play.api.mvc.*
 // deletion instructions. No dependencies beyond the rendered Twirl views, so
 // the content lives entirely in the templates and this controller just picks
 // one.
-class LegalController(cc: ControllerComponents, country: models.Country) extends AbstractController(cc) {
+class LegalController(cc: ControllerComponents, country: models.Country)(using urls: SiteUrls) extends AbstractController(cc) {
 
   /** `/privacy-policy?lang=pl|en|de|es` — the language comes from the LINK, not
    *  from the deployment; see [[PublishedLanguages]] for why, and for how an

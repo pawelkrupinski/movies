@@ -12,7 +12,7 @@ import services.review.ReviewPage
  * Answers are the other pages' ([[ReviewAnswerController]]). Production 404s every route here.
  */
 class AgentJudgedController(cc: ControllerComponents, environment: Mode, takes: AgentJudgedTakes, reads: ReviewReads,
-                            cards: AgentJudgedCards, pages: ReviewCardsPage) extends AbstractController(cc) {
+                            cards: AgentJudgedCards, pages: ReviewCardsPage)(using urls: SiteUrls) extends AbstractController(cc) {
 
   private def devOnly(result: => Result): Result = DevMode.gate(environment)(result)
 
@@ -32,6 +32,6 @@ class AgentJudgedController(cc: ControllerComponents, environment: Mode, takes: 
 
   /** The Agent-judged tab's old address. */
   def digestMoved(country: Option[String]): Action[AnyContent] = Action {
-    devOnly(Redirect(routes.AgentJudgedController.agentJudged(country, None, ReviewView.DefaultLimit, AnsweredCards.Hidden)))
+    devOnly(Redirect(urls.AgentJudgedController.agentJudged(country, None, ReviewView.DefaultLimit, AnsweredCards.Hidden)))
   }
 }

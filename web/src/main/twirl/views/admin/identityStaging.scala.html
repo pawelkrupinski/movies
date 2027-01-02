@@ -1,4 +1,4 @@
-@(current: models.Country, pollMillis: Int)
+@(current: models.Country, pollMillis: Int)(implicit urls: controllers.SiteUrls)
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -421,7 +421,7 @@
 
     function poll(page) {
       var q = since(page);
-      sendRequest("@routes.IdentityStagingController.data(None)" + (q ? "?since=" + encodeURIComponent(q) : ""), { credentials: "same-origin" })
+      sendRequest("@urls.IdentityStagingController.data(None)" + (q ? "?since=" + encodeURIComponent(q) : ""), { credentials: "same-origin" })
         .then(function (r) { return jsonOrThrow(r, decodeStaging); })
         .then(function (data) {
           var clientNow = wallClockNow();

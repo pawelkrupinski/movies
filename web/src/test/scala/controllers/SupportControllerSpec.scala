@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
+import testsupport.RootUrls.given
 
 /** `/support?lang=…` is the App Store's required support URL — one per listing
  *  locale, all resolving against whichever deployment serves that country. It

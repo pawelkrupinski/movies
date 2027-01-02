@@ -1,4 +1,4 @@
-@(country: models.Country, confirmationCode: String)
+@(country: models.Country, confirmationCode: String)(implicit urls: controllers.SiteUrls)
 @*
   English variant of the Facebook data-deletion status page for non-Polish
   deployments (Meta requires a human-readable status page echoing the code).
@@ -21,6 +21,6 @@
     If you have any question about how your data is handled, email
     <a href="mailto:@controllers.LegalContact.Email">@controllers.LegalContact.Email</a>.
     Details are in our
-    <a href="@routes.LegalController.privacy(Some("en"))">privacy policy</a>.
+    <a href="@urls.LegalController.privacy(Some("en"))">privacy policy</a>.
   </p>
 }

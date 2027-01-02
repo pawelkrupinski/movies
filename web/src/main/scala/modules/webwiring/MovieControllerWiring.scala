@@ -11,7 +11,7 @@ import play.api.mvc.ControllerComponents
 object MovieControllerWiring {
   def movieController(cc: ControllerComponents, cityRequests: CityRequests, movieControllerService: MovieControllerService,
                       oauthProviders: Set[String], environment: Mode, minifier: tools.Minifier, pageTags: () => PageTags,
-                      filmCards: FilmCardFragments, recordRender: (String, Long) => Unit): MovieController = {
+                      filmCards: FilmCardFragments, recordRender: (String, Long) => Unit)(using controllers.SiteUrls): MovieController = {
     val html = new ListingHtml(oauthProviders, environment, minifier, pageTags, filmCards)
     new MovieController(cc, cityRequests,
       new ListingResponse(cityRequests, movieControllerService, html, new ListingRenders(recordRender)),

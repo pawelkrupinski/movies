@@ -9,6 +9,7 @@ import play.api.test.{FakeRequest, Helpers}
 import play.api.test.Helpers.*
 import services.config.{EnvConfigAdmin, EnvOverrideStore, InMemoryEnvOverrideStore, InMemoryEnvRegistryStore, MongoEnvOverrideStore, RegisteredKnob}
 import tools.Env
+import testsupport.RootUrls.given
 
 /**
  * The /admin/config page serves a static shell and exposes the knobs via

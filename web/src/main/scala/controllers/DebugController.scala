@@ -35,7 +35,7 @@ class DebugController(cc: ControllerComponents,
                       cinemaSourceUrls: () => Map[String, String] = () => Map.empty,
                       // What "now" is for the pages' own age readings (the mirror badge).
                       clock: java.time.Clock,
-                     ) extends AbstractController(cc) {
+                     )(using urls: SiteUrls) extends AbstractController(cc) {
 
   private def devOnly(result: => Result): Result = DevMode.gate(environment)(result)
 

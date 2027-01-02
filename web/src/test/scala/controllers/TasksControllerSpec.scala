@@ -13,6 +13,7 @@ import models.TaskType
 
 import java.time.Instant
 import scala.concurrent.duration.*
+import testsupport.RootUrls.given
 
 /**
  * The /tasks monitor page serves a static shell and exposes the live queue via

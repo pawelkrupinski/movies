@@ -32,6 +32,10 @@ trait Wiring
   // in `AppComponents`. Loads `conf/messages` (Polish default) + `messages.en`.
   def messagesApi: play.api.i18n.MessagesApi
 
+  // Where this application is mounted (`play.http.context`), and the URLs built on it.
+  def mountPath: String
+  given siteUrls: controllers.SiteUrls = new controllers.SiteUrls(mountPath)
+
   // The process's config (env vars + admin overrides), built once by `AppLoader`.
   // Every knob in the web wiring is read through it; EnvConfigService installs the
   // override source into it.

@@ -1,4 +1,4 @@
-@()
+@()(implicit urls: controllers.SiteUrls)
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -46,7 +46,7 @@
     <tbody id="rows"></tbody>
   </table>
 
-  <script src="@routes.Assets.versioned("js/shared/network.js")"></script>
+  <script src="@urls.Assets.versioned("js/shared/network.js")"></script>
   <script>
     // A row being edited — its editor input is in the table — pauses auto-refresh.
     function isEditing() { return document.querySelector("#rows input.val") !== null; }
@@ -71,7 +71,7 @@
     }
 
     async function refresh() {
-      const r = await sendRequest("@routes.EnvConfigController.data()", { headers: { "Accept": "application/json" } });
+      const r = await sendRequest("@urls.EnvConfigController.data()", { headers: { "Accept": "application/json" } });
       if (!r.ok) { setStatus("load failed (" + r.status + ")", "err"); return; }
       const rows = decodeKnobs(await r.json());
       render(rows);

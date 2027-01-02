@@ -1,4 +1,4 @@
-@()(implicit city: models.City, messages: play.api.i18n.Messages)
+@()(implicit city: models.City, messages: play.api.i18n.Messages, urls: controllers.SiteUrls)
 @* App-promo top banner — its markup AND the whole show/hide decision, which
    runs in the inline script right after the markup: synchronously, while the
    parser is still above the navbar, so the banner is up (and the page pushed
@@ -36,7 +36,7 @@
    per-country: `city.country.brandName` is "Kinowo" only in Poland,
    "Showtimes" everywhere else. *@
 <div id="app-banner" data-zone="@city.zoneId.getId" role="banner" aria-label="@messages("appBanner.aria", city.country.brandName)" data-i18n-attr="aria-label:appBanner.aria" data-i18n-arg0="@city.country.brandName">
-  <img class="app-banner-icon" src="@routes.Assets.versioned("img/app-icon.png")" alt="@city.country.brandName" width="42" height="42">
+  <img class="app-banner-icon" src="@urls.Assets.versioned("img/app-icon.png")" alt="@city.country.brandName" width="42" height="42">
   <div class="app-banner-text">
     <div class="app-banner-headline" data-i18n="appBanner.headline" data-i18n-arg0="@city.country.brandName">@messages("appBanner.headline", city.country.brandName)</div>
     <div class="app-banner-subtitle" data-i18n="appBanner.subtitle">@messages("appBanner.subtitle")</div>

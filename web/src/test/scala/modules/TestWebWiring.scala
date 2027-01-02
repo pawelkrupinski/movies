@@ -52,6 +52,8 @@ open class TestWebWiring(
   // off these components, and the stub default has none (every key renders as itself).
   val controllerComponents = stubControllerComponents(messagesApi = testsupport.TestMessages.messagesApi)
   def environmentMode       = play.api.Mode.Test
+  // Unmounted, as the specs' routes are.
+  def mountPath             = "/"
   def messagesApi           = testsupport.TestMessages.messagesApi
   given materializer: org.apache.pekko.stream.Materializer = null
 

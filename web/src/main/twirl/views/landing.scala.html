@@ -1,4 +1,4 @@
-@(deployment: models.Country, isApex: Boolean, picker: controllers.PickerFragments)(implicit messages: play.api.i18n.Messages)
+@(deployment: models.Country, isApex: Boolean, picker: controllers.PickerFragments)(implicit messages: play.api.i18n.Messages, urls: controllers.SiteUrls)
 @*
    The unified country + city picker. Two doors lead here (see
    `LandingController`):
@@ -125,8 +125,8 @@
     @if(isApex) { window.KINOWO_NO_AUTO_LANG = true; }
   </script>
   <script id="i18n-packs" type="application/json">@controllers.I18nPacks.scriptJson</script>
-  <script src="@routes.Assets.versioned("js/language-store.js")"></script>
-  <script src="@routes.Assets.versioned("js/i18n.js")"></script>
+  <script src="@urls.Assets.versioned("js/language-store.js")"></script>
+  <script src="@urls.Assets.versioned("js/i18n.js")"></script>
 </head>
 <body>
   <main>

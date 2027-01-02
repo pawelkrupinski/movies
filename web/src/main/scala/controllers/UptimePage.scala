@@ -9,7 +9,7 @@ import services.fallback.FallbackStore
  *  the Filmweb fallback and the venues every source dropped, rendered below the triage, for ONE
  *  deployment's country. */
 final class UptimePage(filmwebFallback: FallbackStore, closures: services.closure.ClosureLedgerReader,
-                       country: models.Country) {
+                       country: models.Country)(using urls: SiteUrls) {
 
   /** The page over `sections`, its times labelled by `stamp`. */
   def render(sections: UptimeSections, stamp: Instant => String): Html =

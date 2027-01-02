@@ -1,11 +1,11 @@
-@(active: String, country: models.Country, directory: java.nio.file.Path, summary: String, cards: Seq[controllers.GalleryCard])
+@(active: String, country: models.Country, directory: java.nio.file.Path, summary: String, cards: Seq[controllers.GalleryCard])(implicit urls: controllers.SiteUrls)
 @*
   The page both dev-only share-card galleries share (ShareCardGalleryController): a nav between the city and film
   pages, a country switch, where this server looks for the cards and how to get them there, and the card grid.
   A card whose file is not on this machine is a "not drawn yet" placeholder linking to production's copy.
 *@
-@citiesUrl(c: models.Country) = @{ controllers.routes.ShareCardGalleryController.cities().url + "?country=" + c.code }
-@moviesUrl(c: models.Country) = @{ controllers.routes.ShareCardGalleryController.movies(None).url + "?country=" + c.code }
+@citiesUrl(c: models.Country) = @{ urls.ShareCardGalleryController.cities().url + "?country=" + c.code }
+@moviesUrl(c: models.Country) = @{ urls.ShareCardGalleryController.movies(None).url + "?country=" + c.code }
 @pageUrl(c: models.Country) = @{ if (active == "movies") moviesUrl(c) else citiesUrl(c) }
 <!DOCTYPE html>
 <html lang="en">

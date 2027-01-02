@@ -8,6 +8,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.Files
 import java.time.{Instant, LocalDateTime}
+import testsupport.RootUrls.given
 
 /** The /debug snapshots survive a restart on disk — every kind the pages keep must
  *  round-trip, and a file that doesn't decode must read as "nothing stored", never

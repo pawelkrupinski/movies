@@ -10,7 +10,7 @@ import play.api.mvc.*
  *  when left out) bills as `title` exactly, else those whose title contains it to pick from. Production 404s it. */
 class ReviewListingController(cc: ControllerComponents, environment: Mode, reads: ReviewListingReads, labels: ReviewLabels,
                               // Why the page may be empty (no mirror, no labels file), for its banner.
-                              notices: Seq[String]) extends AbstractController(cc) {
+                              notices: Seq[String])(using urls: SiteUrls) extends AbstractController(cc) {
 
   def listing(country: String, venue: Option[String], title: String): Action[AnyContent] = Action {
     DevMode.gate(environment) {

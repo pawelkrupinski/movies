@@ -1,6 +1,6 @@
 @import controllers.{DroppedRow, FallbackRow, FlaggedRow, ServiceRow}
 @import services.{ServiceTags, UptimeMonitor}
-@(failing: Seq[FlaggedRow], gone: Seq[FlaggedRow], zero: Seq[FlaggedRow], onFallback: Seq[FallbackRow], cinemasByCity: Seq[(String, Seq[ServiceRow])], services: Seq[ServiceRow], other: Seq[ServiceRow], hiddenHealthyCinemas: Int = 0, thin: Seq[FlaggedRow] = Seq.empty, hiddenThin: Int = 0, dropped: Seq[DroppedRow] = Seq.empty, current: models.Country)
+@(failing: Seq[FlaggedRow], gone: Seq[FlaggedRow], zero: Seq[FlaggedRow], onFallback: Seq[FallbackRow], cinemasByCity: Seq[(String, Seq[ServiceRow])], services: Seq[ServiceRow], other: Seq[ServiceRow], hiddenHealthyCinemas: Int = 0, thin: Seq[FlaggedRow] = Seq.empty, hiddenThin: Int = 0, dropped: Seq[DroppedRow] = Seq.empty, current: models.Country)(implicit urls: controllers.SiteUrls)
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -147,8 +147,8 @@
   <script type="application/json" id="uptime-bars">@controllers.ScriptJson.embedSerialized(controllers.UptimeBarPayload(
     failing.map(_.row) ++ gone.map(_.row) ++ zero.map(_.row) ++ thin.map(_.row) ++ cinemasByCity.flatMap(_._2) ++ services ++ other))</script>
 
-  <script src="@routes.Assets.versioned("js/adminText.js")"></script>
-  <script src="@routes.Assets.versioned("js/shared/network.js")"></script>
+  <script src="@urls.Assets.versioned("js/adminText.js")"></script>
+  <script src="@urls.Assets.versioned("js/shared/network.js")"></script>
   <script>
     var statusLabels = {green:'All OK',yellow:'Degraded',red:'Unavailable',zero:'No screenings',empty:'No data'};
 
@@ -369,7 +369,7 @@
       document.addEventListener('mouseout', function(ev) {
         if (ev.target.classList && ev.target.classList.contains('bar')) page.overlay.classList.remove('visible');
       });
-      var es = openEventStream('@routes.UptimeStreamController.stream()');
+      var es = openEventStream('@urls.UptimeStreamController.stream()');
       es.onmessage = function(ev) {
         decodeBatch(JSON.parse(ev.data)).forEach(function(d) { applyLiveUpdate(page, d); });
       };

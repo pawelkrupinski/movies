@@ -10,6 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.{LocalDate, LocalDateTime}
+import testsupport.RootUrls.given
 
 /**
  * The Filtry panel's "Tylko IMAX" checkbox filters on a literal `IMAX` format

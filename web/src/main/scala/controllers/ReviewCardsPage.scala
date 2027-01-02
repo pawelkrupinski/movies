@@ -12,7 +12,7 @@ import services.review.{ReviewAnswers, ReviewCluster, ReviewPage}
  * `limit` of them as cards, with the answers' progress and every notice -- the failed reads, the labels file's and
  * `notices`, why the pages may be empty or answers not kept (no mirror, answers in memory).
  */
-final class ReviewCardsPage(answers: ReviewAnswers, reads: ReviewReads, notices: Seq[String]) {
+final class ReviewCardsPage(answers: ReviewAnswers, reads: ReviewReads, notices: Seq[String])(using urls: SiteUrls) {
 
   /** The page, once its cards' reads have answered; `ec` renders it. */
   def render(page: ReviewPage, country: Option[String], selected: ReviewQueues.Selected, limit: Int, showAnswered: AnsweredCards)

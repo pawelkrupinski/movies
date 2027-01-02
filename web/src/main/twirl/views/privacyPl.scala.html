@@ -1,4 +1,4 @@
-@(country: models.Country, languages: Seq[String])
+@(country: models.Country, languages: Seq[String])(implicit urls: controllers.SiteUrls)
 @*
   Polish privacy policy — the original text, now rendered inside `_legalPage`.
   The English, German and Spanish versions (`privacyEn` / `privacyDe` /

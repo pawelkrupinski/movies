@@ -12,6 +12,7 @@ import services.users.FailingReadUserRepository
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
+import testsupport.RootUrls.given
 
 /**
  * A session whose user row could not be READ is neither signed in nor signed out: every

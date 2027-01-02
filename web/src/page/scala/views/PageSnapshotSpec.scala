@@ -10,6 +10,7 @@ import tools.FixtureTestWiring
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 import java.time.LocalDateTime
+import testsupport.RootUrls.given
 
 /**
  * Whole-page HTML snapshot regression. Renders the user-facing pages

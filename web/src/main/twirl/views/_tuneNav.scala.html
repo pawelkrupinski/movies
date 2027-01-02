@@ -1,4 +1,4 @@
-@(active: String)(implicit city: models.City)
+@(active: String)(implicit city: models.City, urls: controllers.SiteUrls)
 @*
   Dev-only sub-nav linking the /debug/tune pages. NOT part of the main app
   navbar (`_navbar.scala.html`) — it lives only inside the tuning pages so the
@@ -16,6 +16,6 @@
   .tune-nav a.active { background: #aad4ff; color: #0d0d0d; border-color: #aad4ff; font-weight: 600; }
 </style>
 <nav class="tune-nav">
-  <a href="@routes.TuneController.tune(city.slug.value)"@if(active == "card"){ class="active"}>Karta</a>
-  <a href="@routes.TuneController.tuneFilm(city.slug.value)"@if(active == "film"){ class="active"}>Film</a>
+  <a href="@urls.TuneController.tune(city.slug.value)"@if(active == "card"){ class="active"}>Karta</a>
+  <a href="@urls.TuneController.tuneFilm(city.slug.value)"@if(active == "film"){ class="active"}>Film</a>
 </nav>

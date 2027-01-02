@@ -9,6 +9,7 @@ import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout}
 import play.api.test.Helpers
 import services.config.{EnvConfigAdmin, InMemoryEnvOverrideStore, InMemoryEnvRegistryStore, RegisteredKnob}
 import tools.{CdpPage, Env, ServedPageSuite, TestHttpServer}
+import testsupport.RootUrls.given
 
 /**
  * `/admin/config` in real Chrome: the knobs listed from the page's own load, an override set through the editor and

@@ -5,6 +5,7 @@ import testsupport.TestMessages.given
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import testsupport.RootUrls.given
 
 class LandingViewSpec extends AnyFlatSpec with Matchers {
 

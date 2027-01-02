@@ -8,6 +8,7 @@ import models.{CinemaCityWroclavia, Multikino, MovieRecord, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import testsupport.RootUrls.given
 
 /**
  * Each /debug row shows how many distinct cinemas currently screen the title —

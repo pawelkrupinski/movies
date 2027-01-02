@@ -43,7 +43,7 @@ class SsoController(
   // handoff lands, and the language of the logout question.
   country:        models.Country,
   clock:          Clock
-) extends AbstractController(cc) with Logging {
+)(using urls: SiteUrls) extends AbstractController(cc) with Logging {
 
   /** Hand this visitor's signed-in session to another country's deployment.
    *
@@ -162,7 +162,7 @@ class SsoController(
     Redirect(
       citySlug.map(s => s"${country.pathPrefix}/$s/").getOrElse(
         SsoController.switchTarget(request.getQueryString("next")).map(_ + "/")
-          .getOrElse(routes.LandingController.index().url) + pick))
+          .getOrElse(urls.LandingController.index().url) + pick))
   }
 
   /** The far half of [[SessionController.logout]]: drop the session on this domain and send the
@@ -187,7 +187,7 @@ class SsoController(
     PerUserResponse(request.session.get(SignedInUser.UserIdKey) match {
       case None    => Redirect(onward)
       case Some(_) =>
-        val signOut = routes.SsoController.ssoLogout().url + SignInFlow.query(validNext.map("next" -> _).toSeq)
+        val signOut = urls.SsoController.ssoLogout().url + SignInFlow.query(validNext.map("next" -> _).toSeq)
         Ok(views.html.ssoLogoutConfirm(signOut, onward)(using deploymentMessages))
     })
   }
@@ -226,8 +226,8 @@ object SsoController {
    *  of the deployed countries' base URLs, else this deployment's landing.
    *  Shared with `CrossSiteWriteFilter`, which sends a REFUSED far half to the
    *  same place, just without the sign-out. */
-  def ssoLogoutOnward(next: Option[String]): String =
-    ssoLogoutNext(next).map(_ + "/").getOrElse(routes.LandingController.index().url)
+  def ssoLogoutOnward(next: Option[String])(using urls: SiteUrls): String =
+    ssoLogoutNext(next).map(_ + "/").getOrElse(urls.LandingController.index().url)
 
   /** A logout leg's `next`, when it is one of the deployed countries' base URLs —
    *  the only `next` a leg, or the question a refused leg asks, carries on. */

@@ -103,8 +103,7 @@ object SignInFlow extends Logging {
    *  allowlist refuses it and the visitor is handed to the wrong site entirely.
    *  That shipped, as a logout on any Showtimes country landing on kinowo.net.
    *
-   *  Pure, because the reverse routes a spec sees are mounted at `/` however the
-   *  deployment is configured, so the doubling is unreachable through a request. */
+   *  Pure, so a mounted landing is pinned without booting a mounted application. */
   private[controllers] def absoluteLanding(origin: String, landing: String): String =
     if landing.startsWith("http") then landing else origin + landing
 

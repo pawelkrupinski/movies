@@ -1,5 +1,5 @@
 @import services.titles.TitleNormalizer
-@(table: controllers.DebugCorpusTable, normalizer: services.titles.TitleNormalizer, current: models.Country, sameOrigin: Boolean = false, mirror: Option[controllers.MirrorFreshness.Age] = None)(implicit city: models.City)
+@(table: controllers.DebugCorpusTable, normalizer: services.titles.TitleNormalizer, current: models.Country, sameOrigin: Boolean = false, mirror: Option[controllers.MirrorFreshness.Age] = None)(implicit city: models.City, urls: controllers.SiteUrls)
 <!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -107,7 +107,7 @@
 
 <input type="search" id="q" placeholder="Filter by title, original, IMDb id…" oninput="filterRows(this.value)">
 
-<script src="@routes.Assets.versioned("js/debugTable.js")"></script>
+<script src="@urls.Assets.versioned("js/debugTable.js")"></script>
 
 <table id="t">
   <thead>
@@ -127,7 +127,7 @@
   </tbody>
 </table>
 
-<script src="@routes.Assets.versioned("js/shared/network.js")"></script>
+<script src="@urls.Assets.versioned("js/shared/network.js")"></script>
 <script>
   // `showDetails`/`hideDetails` (below) are what "expanding a row" means on
   // THIS page — an off-DOM Map + lazy fetch (see their own comments).
@@ -337,7 +337,7 @@
     document.getElementById('q').focus();
 
     try {
-      const es = openEventStream("@routes.DebugStreamController.stream()");
+      const es = openEventStream("@urls.DebugStreamController.stream()");
       es.onmessage = function (ev) { bufferSseFrame(page, ev.data); };
       // EventSource auto-reconnects on a dropped connection; nothing to do on error.
     } catch (e) { console.warn('kinowo: no live updates, the static table still works', e); }

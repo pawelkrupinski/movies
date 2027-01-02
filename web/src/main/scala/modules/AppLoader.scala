@@ -108,9 +108,8 @@ object AppLoader {
    *  root. One process still serves exactly one country against one database;
    *  only the address moved. `play.http.context` is Play's own name for that
    *  address, and setting it does BOTH halves of the job: the router matches
-   *  incoming paths under the prefix, and every reverse route emits it (the
-   *  generated `withPrefix` publishes it to `router.RoutesPrefix`, which every
-   *  `controllers.routes.*` reverse controller reads).
+   *  incoming paths under the prefix, and every URL the application builds
+   *  carries it (`controllers.SiteUrls`).
    *
    *  It is written into the configuration here, from the country, rather than
    *  spelled out per Kubernetes overlay: `KINOWO_COUNTRY` already selects the
@@ -165,6 +164,8 @@ class AppComponents(applicationContext: Context, val env: Env, val country: Coun
     with GzipFilterComponents
     with AssetsComponents with Wiring {
   def environmentMode: Mode = environment.mode
+  // The mount point the router below is built on (`mountedAt`).
+  def mountPath: String = httpConfiguration.context
   // The one web process: its stores count into this wiring's registry.
   protected def adoptMongoWriteErrors(series: tools.MongoWriteErrors.Series): Unit = tools.MongoWriteErrors.bind(series)
 
@@ -174,7 +175,7 @@ class AppComponents(applicationContext: Context, val env: Env, val country: Coun
     new RenamedCityRedirectFilter(country, legacyAddressMetrics)(using materializer)
   lazy val frontDoorRedirectFilter: FrontDoorRedirectFilter = new FrontDoorRedirectFilter(country, legacyAddressMetrics, _root_.controllers.FrontDoorMessages(messagesApi))(using materializer)
   lazy val httpMetricsFilter: HttpMetricsFilter = new HttpMetricsFilter(webHttpMetrics, webRouteUsageMetrics, stopwatch)(using executionContext)
-  lazy val crossSiteWriteFilter: CrossSiteWriteFilter = new CrossSiteWriteFilter()(using materializer)
+  lazy val crossSiteWriteFilter: CrossSiteWriteFilter = new CrossSiteWriteFilter()(using materializer, siteUrls)
   // Metrics FIRST (outermost) so the latency it records is the whole chain —
   // including gzip of a multi-MB body — and so a request rejected by Play's own
   // allowed-hosts/CSRF filters still lands on the error-rate panel. Any inner
@@ -207,10 +208,7 @@ class AppComponents(applicationContext: Context, val env: Env, val country: Coun
   // `.withPrefix` rather than the plain constructor: compile-time DI skips
   // Play's `RoutesProvider`, which is what applies `play.http.context` under
   // runtime DI. Calling it here is also what publishes the prefix to
-  // `router.RoutesPrefix`, so every reverse route (`controllers.routes.*`, the
-  // asset URLs in every template) emits the deployment's mount point too. That global
-  // is written once per deployment, by this line; a test booting a mounted application
-  // runs in a JVM of its own (build.sbt's `GlobalRoutesPrefixSuites`).
+  // `router.RoutesPrefix`, which nothing of ours reads: URLs are built from `siteUrls`, on the same context.
   // `ConstructByType` hands each controller to the generated constructor by its type: that constructor's parameter
   // order is the order controllers first appear in the routes file, so moving a route must not touch this line. Each
   // area's wiring hands over its own group of controllers (`siteRouted`, `cityPagesRouted`, ...), so a controller added

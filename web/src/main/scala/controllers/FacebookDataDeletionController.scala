@@ -38,7 +38,7 @@ class FacebookDataDeletionController(
   appSecret:       Option[settings.FacebookAppSecret],
   userLookup:            UserLookup,
   accountDeletion: AccountDeletion
-) extends AbstractController(cc) with Logging {
+)(using urls: SiteUrls) extends AbstractController(cc) with Logging {
 
   def callback(): Action[AnyContent] = Action { request =>
     (for
@@ -79,7 +79,7 @@ class FacebookDataDeletionController(
   }
 
   private def receipt(request: RequestHeader, facebookUserId: FacebookUserId): Result = {
-    val statusUrl = ForwardedUrl.base(request) + routes.FacebookDataDeletionController.status(facebookUserId.value).url
+    val statusUrl = ForwardedUrl.base(request) + urls.FacebookDataDeletionController.status(facebookUserId.value).url
     Ok(Json.obj("url" -> statusUrl, "confirmation_code" -> facebookUserId.value))
   }
 

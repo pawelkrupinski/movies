@@ -2,6 +2,7 @@ package views
 
 import controllers.{DroppedRow, FallbackRow, FlaggedRow, ServiceRow}
 import models.Country
+import testsupport.RootUrls.given
 
 /** The /uptime page as rendered, every section empty but those a spec fills. */
 object UptimePage {

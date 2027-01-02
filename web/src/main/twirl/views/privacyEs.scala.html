@@ -1,4 +1,4 @@
-@(country: models.Country, languages: Seq[String])
+@(country: models.Country, languages: Seq[String])(implicit urls: controllers.SiteUrls)
 @*
   Spanish privacy policy — a full translation of `privacyPl`, so the Spanish
   deployment and the es-ES store listings have a policy in their own language

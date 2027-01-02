@@ -1,4 +1,4 @@
-@(deferred: Boolean)
+@(deferred: Boolean)(implicit urls: controllers.SiteUrls)
 @*
    The scripts every city page (the listing, a film, a facet listing) loads after
    `_sharedJsConfig`'s constants: `language-store.js` and `i18n.js`, then the shared modules under
@@ -10,6 +10,6 @@
    `deferred` for the listing, whose inline view script must run first; the
    film and facet pages load them in place. Each URL is digested and cached for a
    year (`play.assets.defaultCache`), so a second page costs no request.
-*@@defining(if (deferred) " defer" else "") { attribute =><script@attribute src="@routes.Assets.versioned("js/language-store.js")"></script>
-<script@attribute src="@routes.Assets.versioned("js/i18n.js")"></script>
-<script@attribute src="@routes.Assets.versioned("js/shared.bundle.js")"></script>}
+*@@defining(if (deferred) " defer" else "") { attribute =><script@attribute src="@urls.Assets.versioned("js/language-store.js")"></script>
+<script@attribute src="@urls.Assets.versioned("js/i18n.js")"></script>
+<script@attribute src="@urls.Assets.versioned("js/shared.bundle.js")"></script>}

@@ -5,6 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
+import testsupport.RootUrls.given
 
 /** `/privacy-policy?lang=…` serves the policy in the language the LINK asks for,
  *  not the one the deployment happens to run in. The App Store and Play listings

@@ -2,6 +2,7 @@ package views
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import testsupport.RootUrls.given
 
 /** The canonical link is built from the request's forwarded host (and, for the
  *  listing's `pageUrl`, its raw query), so it is request input and has to be

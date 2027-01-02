@@ -9,6 +9,7 @@ import tools.{CdpPage, ServedPageSuite, TestHttpServer}
 
 import java.time.Instant
 import scala.concurrent.duration.*
+import testsupport.RootUrls.given
 
 /**
  * JS-behaviour regression for the /debug/cadence title filter (the inline

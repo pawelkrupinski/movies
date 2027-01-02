@@ -13,6 +13,7 @@ import tools.FixtureTestWiring
 import tools.costs.{AllocationMeter, PerformanceBudget, PerformanceBudgets}
 
 import java.time.{Clock, LocalDateTime, ZoneOffset}
+import testsupport.RootUrls.given
 
 /**
  * What each page and payload of the fixture corpus allocates to render, held to [[PerformanceBudgets]].

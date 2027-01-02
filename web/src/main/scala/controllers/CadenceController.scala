@@ -7,7 +7,7 @@ import play.api.mvc.*
 /** The dev-only rating cadence page (`/debug/cadence`) of the country `debugCountries` selects. */
 class CadenceController(cc: ControllerComponents, debugCountries: DebugCountries, environment: Mode,
                         // What "now" is for the page's own age readings (the mirror badge, the cadence).
-                        clock: java.time.Clock) extends AbstractController(cc) {
+                        clock: java.time.Clock)(using urls: SiteUrls) extends AbstractController(cc) {
 
   /** Dev-only: the per-(rating source, film) adaptive refresh cadence. Films are
    *  grouped by their current refresh interval, slowest (most backed-off / stable)

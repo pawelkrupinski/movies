@@ -17,7 +17,7 @@ import tools.WireReads
  * title-rules editor. Secrets never reach here — the service excludes them at
  * publish, merge, and write — so there's nothing sensitive to render.
  */
-class EnvConfigController(cc: ControllerComponents, adminAction: AdminAction, config: EnvConfigAdmin)
+class EnvConfigController(cc: ControllerComponents, adminAction: AdminAction, config: EnvConfigAdmin)(using urls: SiteUrls)
     extends AbstractController(cc) {
 
   def index: Action[AnyContent] = adminAction { Ok(views.html.admin.envConfig()) }

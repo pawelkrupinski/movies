@@ -4,6 +4,7 @@ import testsupport.TestMessages.given
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import testsupport.RootUrls.given
 
 /**
  * Locks in the contract that the Debug nav link is dev-only AND

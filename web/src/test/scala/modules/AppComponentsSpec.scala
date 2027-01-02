@@ -16,8 +16,7 @@ import tools.Env
  *  resolves, serves its operational endpoints at the host root and releases every pool it created on shutdown. */
 class AppComponentsSpec extends AnyFlatSpec with Matchers {
 
-  // The application is built at the root: mounting a country under a prefix (`AppLoader.mountedAt`) publishes it to the process-wide
-  // `router.RoutesPrefix`, which every other spec's reverse routes read. The mounted boot is MountedAppComponentsSpec, in a JVM of its own.
+  // Built at the root; the mounted boot is MountedAppComponentsSpec.
   private def components(): AppComponents =
     new AppComponents(
       ApplicationLoader.Context.create(Environment.simple(mode = Mode.Test)),
