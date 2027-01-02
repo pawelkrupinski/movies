@@ -20,3 +20,4 @@ id-name	cinemaSlugs	a cinema's slugs are venue ids: a bare String collection of 
 opt-in	hand-release	owner, 2027-01-02: resources opened in a method are released by a closure
 opt-in	implicit-use	owner, 2027-01-02: Scala implicits are explicit by default, ratcheted to zero
 opt-in	mutable-sink	owner, 2027-01-02: a callee returns what it finds, never writes into a sink handed down
+opt-in	pass-through	owner, 2027-01-02: a value is passed to what reads it, not through functions that only forward it

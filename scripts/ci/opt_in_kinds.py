@@ -49,6 +49,13 @@ OPT_INS: Tuple[OptIn, ...] = (
                   "# library's v0.78.0; the owner, 2027-01-02), only falling:",
                   "#   limit mutable-sink 0; mutable-sink <path>, its such parameters"),
           "Return what the callee finds (failures beside the result) and let the caller commit it"),
+    OptIn("pass-through", ("pass-through-type", "pass-through-context", "pass-through-chain"),
+          _header("PASS-THROUGH",
+                  "# The values production methods only hand on to the next (ratchets.quality.PassThroughs, the library's v0.79.0; the\n"
+                  "# owner, 2027-01-02), only falling:",
+                  "#   pass-through-type <type>, its forwarding frames (a type passed on far more than read)\n"
+                  "#   pass-through-context <path>, its `using` / clock chains of 2+ frames; pass-through-chain <path>, its other chains of 4+"),
+          "Compute what the deep method needs where the value is read, near the root, and pass that, or hold it where it is read"),
 )
 
 KINDS: Tuple[str, ...] = tuple(kind for entry in OPT_INS for kind in entry.kinds)
