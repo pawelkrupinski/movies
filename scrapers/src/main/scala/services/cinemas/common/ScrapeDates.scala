@@ -175,6 +175,13 @@ private[cinemas] object ScrapeDates {
   private val LeftoverRow: Period = Period.ofDays(31)
   private val DefaultGrace: Period = Period.ofDays(60)
 
+  /** The year's `dayMonth` closest to `reference` -- for an announcement that is only ever about the days around it, left
+    * on its page long after: "7 listopada" read in January is last November, where [[upcomingDate]], for a programme that
+    * may reach months ahead, says the next one. `None` when that day is in neither year around. */
+  def nearestDate(dayMonth: MonthDay, reference: LocalDate): Option[LocalDate] =
+    (-1 to 1).map(reference.getYear + _).filter(dayMonth.isValidYear).map(dayMonth.atYear)
+      .minByOption(date => math.abs(date.toEpochDay - reference.toEpochDay))
+
   /** [[upcomingDate]] at month granularity: this year for the current month
     * and any later one, next year for an earlier month — for a calendar that
     * only ever lists the current month onwards, where "5 sierpnia" seen in

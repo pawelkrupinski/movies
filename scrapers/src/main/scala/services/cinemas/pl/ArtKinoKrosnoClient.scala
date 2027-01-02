@@ -21,7 +21,7 @@ import tools.{HttpFetch, TimeValue}
  * day:
  *   - a leading `<span style="font-size: x-large;">DD month (weekday)</span>`
  *     date header ("26 czerwca (piątek)") — day + Polish genitive month, NO
- *     year, so `today` anchors year inference (roll a past month forward).
+ *     year, so `today` anchors year inference.
  *   - then `<br/>`-separated screening lines, each `HH:MM - <a href="/wydarzenie-…">TITLE</a>`.
  *
  * Everything is on the one page (title, dates, times, detail link) — no
@@ -60,7 +60,7 @@ object ArtKinoKrosnoClient {
   private def parseDay(p: Element, today: LocalDate): Seq[ScrapedSlot] =
     dateOf(p, today) match {
       case None       => Seq.empty
-      case Some(date) => slotsIn(p, date)
+      case Some(date) => slotsIn(p, date, today)
     }
 
   /** The day's screenings, read by walking the `<p>` in document order and
@@ -75,13 +75,16 @@ object ArtKinoKrosnoClient {
   // The "/2D dubbing/" or "/napisy/" note after a title.
   private val versionNote = """^\s*/([^/]+)/\s*$""".r
 
-  private def slotsIn(p: Element, date: LocalDate): Seq[ScrapedSlot] = {
+  private def slotsIn(p: Element, firstDay: LocalDate, today: LocalDate): Seq[ScrapedSlot] = {
+    var date             = firstDay // a second day header in the same `<p>` moves it on ("6 stycznia" and "7 stycznia", 2027-01)
     val slots            = scala.collection.mutable.ListBuffer.empty[ScrapedSlot]
     var pending: Option[LocalTime] = None
     var versionOpen      = false   // the "/2D dubbing/" note follows its title link
 
     p.traverse(new NodeVisitor {
       def head(node: Node, depth: Int): Unit = node match {
+        case header: TextNode if header.parent.is("span[style*=x-large]") && dayIn(header.text, today).isDefined =>
+          dayIn(header.text, today).foreach(day => { date = day; pending = None; versionOpen = false })
         case text: TextNode =>
           ScrapeClock.parseHHmm(text.text).foreach(time => { pending = Some(time); versionOpen = false })
           if versionOpen then versionNote.findFirstMatchIn(text.text).foreach { note =>
@@ -107,14 +110,16 @@ object ArtKinoKrosnoClient {
   }
 
   /** The screening date from the `<p>`'s `font-size: x-large` header span,
-   *  inferring the year from `today` (a month earlier than today's rolls to
-   *  next year). */
+   *  inferring the year from `today`. The article runs across New Year ("28
+   *  grudnia" to "7 stycznia"), so a day just gone stays in the past. */
   private def dateOf(p: Element, today: LocalDate): Option[LocalDate] =
+    Option(p.selectFirst("span[style*=x-large]")).flatMap(header => dayIn(header.text, today))
+
+  private def dayIn(header: String, today: LocalDate): Option[LocalDate] =
     for
-      header <- Option(p.selectFirst("span[style*=x-large]")).map(_.text)
       m      <- DatePat.findFirstMatchIn(header)
       month  <- monthOf(m.group(2).nn) // `.nn`: the group is mandatory
-      date   <- ScrapeDates.monthDay(m.group(1).nn.toInt, month).flatMap(ScrapeDates.upcomingMonthDate(_, today)) // `.nn`: the group is mandatory
+      date   <- ScrapeDates.monthDay(m.group(1).nn.toInt, month).flatMap(ScrapeDates.upcomingDate(_, today)) // `.nn`: the group is mandatory
     yield date
 
   /** The month number for a header's month word, falling back to its first

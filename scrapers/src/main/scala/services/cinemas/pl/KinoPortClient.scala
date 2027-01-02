@@ -64,7 +64,8 @@ import tools.RegexText.rx
  *       `<div class="gcsw-screening__title">500 mil</div>`
  *       `<div class="gcsw-screening__meta">102’ · 2026 · Morgan Matthews · dramat</div>`
  *
- * The post prints no year, so a card's day takes the shared upcoming-date rule.
+ * The post prints no year, so a day's year is read from the day the post was published, not from today: a
+ * programme stays the newest post for months (November's, still read in January, was 51 screenings of next November).
  * The posts are hand-authored and the layout has changed three times in two
  * months, so a post with cards is read as cards and any other post still walks
  * the heading/paragraph run below.
@@ -84,11 +85,12 @@ class KinoPortClient(
   protected def siteUrl: String = ProgrammePageUrl
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
-    val slots = Json.parse(HttpRead.page(http, ProgrammeApiUrl)).as[Seq[KinoPortWire.Post]](using KinoPortWire.postsReads).flatMap { post =>
+    val readOn = today
+    val slots  = Json.parse(HttpRead.page(http, ProgrammeApiUrl)).as[Seq[KinoPortWire.Post]](using KinoPortWire.postsReads).flatMap { post =>
       for
         rendered <- post.rendered.toSeq
         link     <- post.link.toSeq
-        slot     <- parseProgramme(rendered, link, today)
+        slot     <- parseProgramme(rendered, link, published = post.date.flatMap(ScrapeDates.parseDate).getOrElse(readOn))
       yield slot
     }
 
@@ -180,18 +182,18 @@ object KinoPortClient {
    *  `day` to `None` just by virtue of being an `<h4>` that didn't match
    *  `DayPat` — harmless while month headers only ever opened a post, but
    *  wrong in general. */
-  private def parseProgramme(renderedHtml: String, postUrl: String, today: LocalDate): Seq[RawSlot] = {
+  private def parseProgramme(renderedHtml: String, postUrl: String, published: LocalDate): Seq[RawSlot] = {
     val body = Jsoup.parseBodyFragment(renderedHtml).body()
     dropArchive(body)
     val days = body.select("div.gcsw-day").asScala.toSeq
-    if days.nonEmpty then days.flatMap(parseCardDay(_, postUrl, today))
-    else parseHeadingRun(body, postUrl, today)
+    if days.nonEmpty then days.flatMap(parseCardDay(_, postUrl, published))
+    else parseHeadingRun(body, postUrl, published)
   }
 
   /** One `div.gcsw-day` card → its screenings; none when its date header isn't a `D.MM` day. */
-  private def parseCardDay(day: Element, postUrl: String, today: LocalDate): Seq[RawSlot] = {
+  private def parseCardDay(day: Element, postUrl: String, published: LocalDate): Seq[RawSlot] = {
     val date = Option(day.selectFirst(".gcsw-day__date")).map(_.text.trim).collect {
-      case DayPat(d, m) => ScrapeDates.monthDay(d.nn.toInt, m.nn.toInt).flatMap(ScrapeDates.upcomingDate(_, today)) // `.nn`: the pattern's groups bound here are mandatory
+      case DayPat(d, m) => ScrapeDates.monthDay(d.nn.toInt, m.nn.toInt).flatMap(ScrapeDates.upcomingDate(_, published)) // `.nn`: the pattern's groups bound here are mandatory
     }.flatten
     for
       date      <- date.toSeq
@@ -225,8 +227,8 @@ object KinoPortClient {
       .filter(g => !g.contains('+') && g.split("\\s+").length <= 5).toSeq
       .flatMap(_.split("/").toSeq).map(_.trim).filter(_.nonEmpty))
 
-  private def parseHeadingRun(body: Element, postUrl: String, today: LocalDate): Seq[RawSlot] = {
-    var year: Int                 = today.getYear
+  private def parseHeadingRun(body: Element, postUrl: String, published: LocalDate): Seq[RawSlot] = {
+    var year: Int                 = published.getYear
     var previousMonth: Option[Int] = None
     var day: Option[LocalDate]     = None
     val slots = Seq.newBuilder[RawSlot]

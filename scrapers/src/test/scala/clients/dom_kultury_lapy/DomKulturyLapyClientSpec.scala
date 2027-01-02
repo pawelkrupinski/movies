@@ -28,6 +28,13 @@ class LapyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 10, 1, 18, 45))
   }
 
+  it should "date the posts still on the page at New Year to the autumn they announced" in {
+    // Captured 2027-01-02: "Premiery kinowe 12 grudnia" above "Premiery kinowe 7 listopada", no year on a screening.
+    val days = new DomKulturyLapyClient(new FakeHttpFetch("dom-kultury-lapy-new-year-2027"), today = LocalDate.of(2027, 1, 2)).fetch()
+      .flatMap(_.showtimes).map(_.dateTime.toLocalDate)
+    days.toSet shouldBe Set(LocalDate.of(2026, 12, 12), LocalDate.of(2026, 11, 7))
+  }
+
   it should "parse the runtime, production country/year and genres off the meta line" in {
     val film = movies.find(_.movie.title == "100 Dni: Misja Zeus").value
     film.movie.runtimeMinutes.value shouldBe 112 // "1g. 52m."

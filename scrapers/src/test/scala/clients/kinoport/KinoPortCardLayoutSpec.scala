@@ -33,6 +33,15 @@ class KinoPortCardLayoutSpec extends AnyFlatSpec with Matchers with _root_.clien
       LocalDateTime.of(2026, 10, 3, 20, 0))
   }
 
+  it should "date a card from the day its post was published, however long ago that is" in {
+    // Captured 2027-01-02: the newest programme is the post of 2026-11-04, its days "5.11" to "29.11" with no year.
+    val days = new KinoPortClient(new FakeHttpFetch("kinoport-past-programme-2027-01"), KinoPort, LocalDate.of(2027, 1, 2)).fetch()
+      .flatMap(_.showtimes).map(_.dateTime.toLocalDate)
+    days should have size 51
+    days.min shouldBe LocalDate.of(2026, 11, 5)
+    days.max shouldBe LocalDate.of(2026, 11, 29)
+  }
+
   it should "read runtime, year and director off the meta line" in {
     val m = byTitle("Człowiek z marmuru")
     m.movie.runtimeMinutes shouldBe Some(152)

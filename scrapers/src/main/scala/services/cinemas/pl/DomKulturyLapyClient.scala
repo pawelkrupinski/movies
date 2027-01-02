@@ -18,7 +18,8 @@ import tools.HttpFetch
  * Each screening is one `div.wp-block-columns` whose first
  * `div.wp-block-column` carries the title (`h2.wp-block-heading`) and the
  * date/time (`h5.wp-block-heading`, "D miesiąca godzina HH:MM" — no year,
- * the venue only ever posts about the upcoming week or two), and whose
+ * the venue only ever posts about the upcoming week or two, and leaves the
+ * post up for months, so a day is the one nearest today), and whose
  * second column carries two plain `<p>`s (the homepage embed strips the
  * `wp-block-paragraph` class the post carries on its own permalink page): a
  * "Xg. Ym.; Kraj Rok; gatunek, gatunek" metadata line, then the synopsis.
@@ -78,7 +79,7 @@ object DomKulturyLapyClient {
       dateElement  <- Option(first.selectFirst("h5.wp-block-heading"))
       dayMonth     <- ScrapeDates.parseDayMonth(dateElement.text)
       time         <- ScrapeClock.parseHHmm(dateElement.text)
-      date         <- ScrapeDates.upcomingDate(dayMonth, today)
+      date         <- ScrapeDates.nearestDate(dayMonth, today)
       // The homepage embeds a post's body WITHOUT the `wp-block-paragraph`
       // class WordPress adds when the post renders on its own permalink page
       // (verified against both: the standalone post page has it, the

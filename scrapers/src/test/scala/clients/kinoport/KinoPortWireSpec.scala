@@ -18,12 +18,12 @@ class KinoPortWireSpec extends AnyFlatSpec with Matchers {
 
   it should "decode an empty array and a post with every field missing" in {
     decode("[]") shouldBe empty
-    decode("[{}]") shouldBe Seq(KinoPortWire.Post(None, None))
+    decode("[{}]") shouldBe Seq(KinoPortWire.Post(None, None, None))
   }
 
   it should "tolerate mistyped fields and fail on a body that is no array" in {
     decode("""[{"link":"l","content":{"rendered":7}},{"content":{"rendered":"<p/>"}}]""") shouldBe
-      Seq(KinoPortWire.Post(Some("l"), None), KinoPortWire.Post(None, Some("<p/>")))
+      Seq(KinoPortWire.Post(Some("l"), None, None), KinoPortWire.Post(None, Some("<p/>"), None))
     a[JsResultException] should be thrownBy decode("""{"code":"x"}""")
   }
 }

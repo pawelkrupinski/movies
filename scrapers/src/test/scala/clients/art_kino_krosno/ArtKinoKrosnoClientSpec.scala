@@ -39,6 +39,17 @@ class ArtKinoKrosnoClientSpec extends AnyFlatSpec with Matchers with OptionValue
     movies.flatMap(_.showtimes) should have size 34
   }
 
+  it should "date the December days of a page read at New Year to the December just gone" in {
+    // Captured 2027-01-02: one article from "28 grudnia" to "7 stycznia".
+    val days = new ArtKinoKrosnoClient(new FakeHttpFetch("art-kino-krosno-new-year-2027"), today = LocalDate.of(2027, 1, 2)).fetch()
+      .flatMap(_.showtimes).map(_.dateTime.toLocalDate)
+    days.min shouldBe LocalDate.of(2026, 12, 28)
+    days.max shouldBe LocalDate.of(2027, 1, 7)
+    // "6 stycznia" and "7 stycznia" share one paragraph: four screenings, then three.
+    days.count(_ == LocalDate.of(2027, 1, 6)) shouldBe 4
+    days.count(_ == LocalDate.of(2027, 1, 7)) shouldBe 3
+  }
+
   it should "sentence-case the ALL-CAPS titles off the repertoire" in {
     movies.map(_.movie.title) should contain allOf ("Zaproszenie", "Kronika wypadków miłosnych")
   }

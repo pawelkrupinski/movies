@@ -222,6 +222,14 @@ class ScraperParseSpec extends AnyFlatSpec with Matchers {
     ScrapeDates.upcomingDate(MonthDay.of(1, 25), today, grace = Period.ofMonths(6)) shouldBe Some(LocalDate.of(2027, 1, 25))
   }
 
+  "nearestDate" should "choose the year that brings the day closest, either way" in {
+    val today = LocalDate.of(2027, 1, 2)
+    ScrapeDates.nearestDate(MonthDay.of(11, 7), today) shouldBe Some(LocalDate.of(2026, 11, 7))
+    ScrapeDates.nearestDate(MonthDay.of(1, 9), today)  shouldBe Some(LocalDate.of(2027, 1, 9))
+    ScrapeDates.nearestDate(MonthDay.of(1, 9), LocalDate.of(2026, 12, 28)) shouldBe Some(LocalDate.of(2027, 1, 9))
+    ScrapeDates.nearestDate(MonthDay.of(2, 29), LocalDate.of(2026, 3, 1)) shouldBe None
+  }
+
   "upcomingMonthDate" should "keep the current month this year and roll any earlier month forward" in {
     val today = LocalDate.of(2026, 9, 20)
     ScrapeDates.upcomingMonthDate(MonthDay.of(9, 1), today)  shouldBe Some(LocalDate.of(2026, 9, 1))
