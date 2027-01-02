@@ -23,6 +23,6 @@ class AnsweredCardsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "reverse-route a review link with the same query string" in {
-    routes.ReviewQueueController.queue(Some("pl"), 20, AnsweredCards.Shown).url shouldBe "/debug/review?country=pl&answered=true"
+    testsupport.RootUrls.siteUrls.ReviewQueueController.queue(Some("pl"), 20, AnsweredCards.Shown).url shouldBe "/debug/review?country=pl&answered=true"
   }
 }

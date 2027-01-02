@@ -280,7 +280,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
 
     val result = ctl.ssoFinish()(boundFinish(codes, userId, "&city=warszawa"))
 
-    redirectLocation(result).value shouldBe routes.LandingController.index().url
+    redirectLocation(result).value shouldBe "/"
   }
 
   // THE WHOLE POINT, end to end: two controllers standing in for the two pods

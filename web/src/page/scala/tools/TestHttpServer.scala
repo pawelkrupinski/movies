@@ -55,7 +55,7 @@ class TestHttpServer(
   // that reaches for configuration by the context loader finds an empty config.
   //
   // What that looks like is worth spelling out, because it is unrecognisable:
-  // the first render to touch `routes.Assets.versioned` (every page does, via
+  // the first render to touch `urls.Assets.versioned` (every page does, via
   // `_favicon`) initialises Play's global `StaticAssetsMetadata`, which reads
   // `Configuration` and throws `No configuration setting found for key 'play'`
   // with the origin "system properties" — the tell that `ConfigFactory.load()`
