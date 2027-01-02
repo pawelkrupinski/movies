@@ -98,7 +98,8 @@ class LinuxTest(ScriptTestsCase):
                              set(self.snapshot()))
 
     def tree_bytes(self, base: str) -> int:
-        return sum(os.path.getsize(os.path.join(d, n)) for d, _, names in os.walk(base) for n in names)
+        """The slot copies' bytes: not the lock files, which hold the last holder's pid (a byte longer or shorter each run)."""
+        return sum(os.path.getsize(os.path.join(d, n)) for d, _, names in os.walk(base) for n in names if not n.endswith(".lock"))
 
     def test_the_slots_do_not_grow_across_runs_and_an_idle_one_is_removed(self) -> None:
         self.linux("scripts/ci/b_test.py")
