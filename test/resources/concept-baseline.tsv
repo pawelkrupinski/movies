@@ -9,6 +9,12 @@
 
 limit	concepts-total	0
 concepts-total	js	0
+concepts-total	kotlin	2
 concepts-total	py	0
 concepts-total	scala	0
+concepts-total	swift	4
 # where the members are (never judged: re-recorded by every update the total allows)
+concepts	android/app/src/main/java/pl/kinowo/auth/LanguageClient.kt	1
+concepts	android/app/src/main/java/pl/kinowo/net/KinowoApi.kt	1
+concepts	ios/Kinowo/Views/FilmDetailView.swift	2
+concepts	ios/Kinowo/Views/RatingBadgesView.swift	2

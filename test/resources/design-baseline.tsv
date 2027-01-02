@@ -23,3 +23,7 @@ limit	unplaced	0
 limit	dircycle	0
 limit	databag	9
 limit	datafanout	15
+effect	android/baselineprofile/src/main/java/pl/kinowo/baselineprofile/FixtureBackend.kt	1
+effect	ios/Kinowo/Models/DateLabel.swift	1
+effect	ios/Kinowo/Networking/KinowoUserAgent.swift	1
+fanout	ios/Kinowo/ContentView.swift	11

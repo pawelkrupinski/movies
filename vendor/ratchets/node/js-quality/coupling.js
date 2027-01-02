@@ -20,6 +20,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { object, list, text } = require('./decode');
 
 // Strongly connected components of size > 1 (or a self-loop), by Tarjan's algorithm.
 function cycles(nodes, edges) {
@@ -125,6 +126,17 @@ function cruise(root, files, texts, depcruise) {
   }
 }
 
+// dependency-cruiser's JSON: its modules, what recordDependency reads of each checked.
+function decodeCruise(value) {
+  return list(object(value, 'dependency-cruiser output').modules, 'dependency-cruiser modules').map((entry, n) => {
+    const what = `dependency-cruiser modules[${n}]`;
+    const module = object(entry, what);
+    text(module.source, `${what}.source`);
+    list(module.dependencies, `${what}.dependencies`).forEach((dependency, m) => text(object(dependency, `${what}.dependencies[${m}]`).module, `${what}.dependencies[${m}].module`));
+    return module;
+  });
+}
+
 // Every measured file's edges to the measured files it imports, and the imports nothing explains (`file: specifier`; only when
 // `scoped.packages` names the npm packages the repository depends on). `scoped` ({ texts, aliases, packages }) is the scoped areas
 // file's way: the .svelte files compile (styles blanked), a workspace import resolved only through node_modules is mapped by the
@@ -135,7 +147,7 @@ function importEdges(root, files, depcruise, scoped) {
   if (files.length === 0) return { edges, unexplained };
   const output = cruise(root, files, scoped && scoped.texts, depcruise);
   const context = { edges, unexplained, aliases: aliasesOf(scoped), wanted: new Set(files), scoped };
-  for (const module of JSON.parse(output).modules.filter((entry) => context.wanted.has(entry.source))) {
+  for (const module of decodeCruise(JSON.parse(output)).filter((entry) => context.wanted.has(entry.source))) {
     for (const dependency of module.dependencies) recordDependency(module.source, dependency, context);
   }
   return { edges, unexplained };
@@ -255,4 +267,4 @@ function measureCoupling(edges, texts, templateNames = new Map()) {
   };
 }
 
-module.exports = { cycles, importEdges, globalEdges, measureCoupling };
+module.exports = { cycles, importEdges, globalEdges, measureCoupling, decodeCruise };

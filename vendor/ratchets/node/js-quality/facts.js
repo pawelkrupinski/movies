@@ -7,7 +7,8 @@
 
 const path = require('node:path');
 const {
-  children, nodesIn, walk, dotted, effectOf, effectAt, isFunction, declarationOf, loadStatements,
+  children, nodesIn, walk, dotted, effectOf, effectOfModule, memberRoot, moduleSource, effectAt, isFunction, declarationOf, loadStatements,
+  patternNames,
 } = require('./facts_syntax');
 const { importBindings, classicGlobals, globalCallsAtLoad, functionFacts, moduleReferences } = require('./facts_functions');
 const { scriptProgram } = require('./svelte_parse');
@@ -16,10 +17,10 @@ const AtImport = new Set(['clock', 'process', 'env', 'network', 'storage', 'rand
 const Mutators = new Set(['push', 'pop', 'shift', 'unshift', 'splice', 'set', 'add', 'delete', 'clear', 'sort', 'reverse', 'fill']);
 const Containers = new Set(['ObjectExpression', 'ArrayExpression', 'NewExpression']);
 
-function countEffects(root, { intoFunctions }) {
+function countEffects(root, { intoFunctions, effectIn = effectAt }) {
   const counts = {};
   const visit = (node, parent) => {
-    const kind = effectAt(node, parent);
+    const kind = effectIn(node, parent);
     if (kind) counts[kind] = (counts[kind] || 0) + 1;
     const isIife = parent && parent.type === 'CallExpression' && parent.callee === node;
     if (isFunction(node) && !intoFunctions && !isIife) return;
@@ -29,9 +30,30 @@ function countEffects(root, { intoFunctions }) {
   return counts;
 }
 
+// local name -> the effect a call through it runs: a binding of an effectful node module, or of a member of a required one
+// (`const fsp = require('fs').promises`)
+function effectNames(program, bindings) {
+  const found = new Map([...bindings].filter(([, bound]) => bound.effect).map(([name, bound]) => [name, bound.effect]));
+  for (const d of program.body.filter((s) => s.type === 'VariableDeclaration').flatMap((s) => s.declarations)) {
+    const effect = d.init && effectOfModule(moduleSource(memberRoot(d.init)));
+    if (effect) patternNames(d.id).forEach((name) => found.set(name, effect));
+  }
+  return found;
+}
+
+// The effect a node runs as its module loads: loading a module is none (`require(..)` as `import`); calling one is.
+function effectAtLoad(node, parent, names) {
+  if (typeof moduleSource(node) === 'string') return null;
+  if (node.type !== 'CallExpression') return effectAt(node, parent);
+  const root = memberRoot(node.callee);
+  return root.type === 'Identifier' ? names.get(root.name) || null : effectOfModule(moduleSource(root));
+}
+
 // How often each effect kind a module's load runs (outside its definitions) is touched, those of `AtImport` summed.
-function importIo(program) {
-  const counts = loadStatements(program).flatMap((statement) => Object.entries(countEffects(statement, { intoFunctions: false })));
+function importIo(program, bindings) {
+  const names = effectNames(program, bindings);
+  const effectIn = (node, parent) => effectAtLoad(node, parent, names);
+  const counts = loadStatements(program).flatMap((statement) => Object.entries(countEffects(statement, { intoFunctions: false, effectIn })));
   return counts.filter(([kind]) => AtImport.has(kind)).reduce((sum, [, n]) => sum + n, 0);
 }
 
@@ -144,14 +166,15 @@ function optionalBooleans(program) {
 // A file's facts, the shape model.Module reads.
 function factsOf(file, program, known = new Set()) {
   const { names: found, classes } = names(file, program);
+  const bindings = importBindings(file, program, known);
   return {
     path: file,
     names: found,
     effects: countEffects(program, { intoFunctions: true }),
-    importIo: importIo(program),
+    importIo: importIo(program, bindings),
     // a Svelte script is a module: it declares no page global
     globals: file.endsWith('.svelte') ? [] : classicGlobals(program),
-    globalCallsAtLoad: globalCallsAtLoad(program, importBindings(file, program, known)),
+    globalCallsAtLoad: globalCallsAtLoad(program, bindings),
     optionalBooleans: optionalBooleans(program),
     state: moduleState(program),
     statefulTypes: classes.filter((c) => c.stateful).map((c) => c.name),
@@ -167,8 +190,14 @@ function parse(file, text, parsers, extra = {}) {
   const options = { ecmaVersion: 'latest', loc: true, ecmaFeatures: { jsx: file.endsWith('x') }, ...extra };
   try {
     return parsers.espree.parse(text, { ...options, sourceType: 'module' });
-  } catch {
-    return parsers.espree.parse(text, { ...options, sourceType: 'script' });
+  } catch (asModule) {
+    try {
+      return parsers.espree.parse(text, { ...options, sourceType: 'script' });
+    } catch (asScript) {
+      // neither reading holds: a module's own error is lost in the script's ("'import' may appear only ..."), so both are said
+      if (asScript.message === asModule.message) throw asScript;
+      throw new Error(`${asModule.message} (read as a script: ${asScript.message})`, { cause: asModule });
+    }
   }
 }
 

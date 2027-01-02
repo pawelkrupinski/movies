@@ -211,7 +211,7 @@ before them (2026-11-17, "B1"). The checks:
                 estimate lines ("expect", "~N MB", "saves", "N% faster") with no `probe:` within 3 lines, frozen in
                 test/resources/estimate-baseline.tsv: a new one is refused, a fall must be recorded -- CHECKABLE ESTIMATES
                 (the owner, 2026-12-03, refused 2026-12-06; CLAUDE.md, "Design rules": the probe command, its measured base)
-  `concepts`    scripts/concept-gate check (seconds), on a change to a held Python tool, the production JS/TS, its baseline or
+  `concepts`    scripts/concept-gate check (seconds), on a change to a held Python tool, the production JS/TS, Swift or Kotlin, its baseline or
                 table, ratchets.tsv or the library: one concept written twice under other names or literals; its one total
                 (test/resources/concept-baseline.tsv) only holds or falls, NO trailer admits a rise (a kept file: concept-exceptions.tsv)
   `docrefs`     scripts/ci/doc_refs.py (about 0.3 s), on a change to CLAUDE.md, a skill, docs/, or any path under scripts/, .github/,

@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { object, list, text, number } = require('./decode');
 
 const MinTokens = 50;
 
@@ -48,13 +49,32 @@ function jscpdInputs(root, files, texts, scratch) {
   });
 }
 
+// One side of a duplicate in jscpd's report, what copyOf reads of it checked.
+function decodeSide(value, what) {
+  const side = object(value, what);
+  text(side.name, `${what}.name`);
+  number(object(side.startLoc, `${what}.startLoc`).line, `${what}.startLoc.line`);
+  number(object(side.endLoc, `${what}.endLoc`).line, `${what}.endLoc.line`);
+  return side;
+}
+
+// The duplicates of jscpd's JSON report (a report naming none holds no such key).
+function decodeReport(value) {
+  const { duplicates = [] } = object(value, 'jscpd report');
+  return list(duplicates, 'jscpd report.duplicates').map((entry, n) => {
+    const what = `jscpd report.duplicates[${n}]`;
+    const { tokens, firstFile, secondFile } = object(entry, what);
+    return { tokens: number(tokens, `${what}.tokens`), firstFile: decodeSide(firstFile, `${what}.firstFile`), secondFile: decodeSide(secondFile, `${what}.secondFile`) };
+  });
+}
+
 function runJscpd(root, inputs, jscpd, report, minTokens = MinTokens) {
   execFileSync(jscpd, [
     '--min-tokens', String(minTokens), '--min-lines', '1', '--mode', 'mild', '--absolute', '--silent',
     '--format', 'javascript,typescript', '--ignore-pattern', ImportPatterns.join(','),
     '--reporters', 'json', '--output', report, ...inputs,
   ], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'], maxBuffer: 256 * 1024 * 1024 });
-  return JSON.parse(fs.readFileSync(path.join(report, 'jscpd-report.json'), 'utf8')).duplicates || [];
+  return decodeReport(JSON.parse(fs.readFileSync(path.join(report, 'jscpd-report.json'), 'utf8')));
 }
 
 // A copy side as a measured file: a .svelte file's script copy maps back to the .svelte file.
@@ -146,4 +166,4 @@ function findTextClones(named, jscpd, minTokens) {
   }
 }
 
-module.exports = { findClones, findTextClones, groupPairs, scriptsOf, MinTokens };
+module.exports = { findClones, findTextClones, groupPairs, scriptsOf, decodeReport, MinTokens };

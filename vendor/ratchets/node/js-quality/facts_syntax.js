@@ -67,6 +67,9 @@ const moduleSource = (node) => {
 
 const effectOfModule = (source) => (typeof source === 'string' ? EffectModules.get(source.replace(/^node:/, '')) || null : null);
 
+// what a member chain starts at: `a` of `a.b.c`, the `require(..)` of `require('fs').promises`
+const memberRoot = (node) => (node.type === 'MemberExpression' ? memberRoot(node.object) : node);
+
 const isNewDate = (node) => node.type === 'NewExpression' && node.callee.type === 'Identifier' && node.callee.name === 'Date' && node.arguments.length === 0;
 const isMemberPart = (node, parent) => Boolean(parent) && parent.type === 'MemberExpression' && (parent.object === node || parent.property === node);
 const isKeyOf = (node, parent) => Boolean(parent) && /Property|MethodDefinition/.test(parent.type) && parent.key === node;
@@ -136,6 +139,6 @@ function patternNames(id, out = new Set()) {
 }
 
 module.exports = {
-  children, nodesIn, walk, dotted, isFunction, effectOf, effectOfModule, moduleSource, effectAt, decisionsAt, declarationOf, loadStatements,
+  children, nodesIn, walk, dotted, isFunction, effectOf, effectOfModule, memberRoot, moduleSource, effectAt, decisionsAt, declarationOf, loadStatements,
   isReference, isBareCall, boundAt, importedCall, patternNames,
 };

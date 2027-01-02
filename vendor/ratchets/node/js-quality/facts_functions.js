@@ -241,14 +241,14 @@ function referenceOf(node, parent, bindings) {
 // the split credit's evidence (splits.py).
 function moduleReferences(file, program, known) {
   const bindings = importBindings(file, program, known);
-  const found = new Set();
+  const found = new Map();
   const visit = (node, parent) => {
     const reference = referenceOf(node, parent, bindings);
-    if (reference) found.add(JSON.stringify(reference));
+    if (reference) found.set(JSON.stringify(reference), reference);
     for (const child of children(node)) visit(child, node);
   };
   visit(program, null);
-  return [...found].sort().map((pair) => JSON.parse(pair));
+  return [...found.keys()].sort().map((key) => found.get(key));
 }
 
 module.exports = { importBindings, classicGlobals, globalCallsAtLoad, functionFacts, moduleReferences };

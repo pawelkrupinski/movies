@@ -110,7 +110,7 @@ class PlanTest(PlanCase):
         self.assertNotIn("nosync", self.plan("--plan", ["docs/README.md"]))
 
     def test_the_generated_rosters_and_the_snapshot(self):
-        self.assertPlans(["mobilequality", "nosync", "drift"], ["android/app/src/main/java/pl/kinowo/model/City.kt"])
+        self.assertPlans(["mobilequality", "nosync", "concepts", "drift"], ["android/app/src/main/java/pl/kinowo/model/City.kt"])
         self.assertPlans(["drift", "scripttests"], ["data/x.tsv"])
         self.assertPlans(["snapshot"], ["test/resources/fixtures/08-06-2026/a.json"])
 
@@ -130,7 +130,7 @@ class PlanTest(PlanCase):
             self.assertNotIn("catalogue", self.plan("--plan", [path]), path)
 
     def test_ios(self):
-        self.assertPlans(["mobilequality", "ios"], ["ios/Kinowo/A.swift"])
+        self.assertPlans(["mobilequality", "concepts", "ios"], ["ios/Kinowo/A.swift"])
 
     def test_the_allow_lists(self):
         self.assertPlans(["allowlists", "sbt"], [".github/allow-lists.txt"])
@@ -189,7 +189,7 @@ class AfterLandingTest(PlanCase):
         self.assertNotIn("snapshot", self.plan("--plan", ["test/resources/fixtures/08-06-2026/a.json"], self.DEFAULT))
         self.assertNotIn("actionlint", self.plan("--plan", [".github/workflows/x.yml"], self.DEFAULT))
         self.assertNotIn("driftguards", self.plan("--plan", ["worker/src/main/scala/A.scala"], self.DEFAULT))
-        self.assertEqual(["mobilequality", "nosync"],
+        self.assertEqual(["mobilequality", "nosync", "concepts"],
                          self.plan("--plan", ["android/app/src/main/java/pl/kinowo/model/City.kt"], self.DEFAULT))
 
     def test_an_identity_fixture_brings_the_area_and_sbt(self):

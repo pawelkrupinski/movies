@@ -116,11 +116,11 @@ BY_PATTERN = (
     ("newchecks", (".github/workflows/*", ".github/gating-checks.tsv", "scripts/ci/gating_checks*",
                    "scripts/hooks/pre-push")),
     ("stampcarry", ("test/resources/identity-stamp-carry.tsv",)),
-    # THE CONCEPT DUPLICATION GATE (scripts/concept-gate): the production JS/TS of ratchets.tsv's concept-js-roots, its
+    # THE CONCEPT DUPLICATION GATE (scripts/concept-gate): the production JS/TS of ratchets.tsv's concept-js-roots, Swift, Kotlin, its
     # baseline and table, the registry and the library measuring it; the Python it holds is a rule (RULES)
     ("concepts", (*(f"{root}/*.{ext}" for root in ("web/src/main/assets/js", "infra/version-dashboard/src") for ext in ("js", "ts", "svelte")),
                   "test/resources/concept-baseline.tsv", "test/resources/concept-exceptions.tsv", "ratchets.tsv",
-                  "*/src/main/scala/*.scala", "scripts/concept-gate", "vendor/ratchets/*")),
+                  "*/src/main/scala/*.scala", "ios/Kinowo/*.swift", "android/*.kt", "scripts/concept-gate", "vendor/ratchets/*")),
     ("estimates", ("docs/design/*.md", "scripts/ci/estimate_lint*.py", "test/resources/estimate-baseline.tsv")),
     # a living doc names no missing path: a doc itself, or a path a living doc names renamed or deleted (RULES; scripts/ci/doc_refs.py)
     ("docrefs", ("CLAUDE.md", ".claude/skills/*.md", "docs/*.md", "test/resources/doc-refs-allow.tsv",

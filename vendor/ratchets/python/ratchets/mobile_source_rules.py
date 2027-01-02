@@ -171,7 +171,8 @@ def partial_calls(language: str, text: Text) -> Iterator[Tuple[int, str]]:
     for what, rx in PARTIAL[language]:
         for m in rx.finditer(text.code):
             start = text.code.rfind("\n", 0, m.start()) + 1
-            if not (what == "x!" and DECLARED_TYPE.search(text.code[start:m.start()])):
+            # `code` blanks strings, so `query.first("id")` reads there as `first()`: it must match with its strings in place too
+            if rx.match(text.said, m.start()) and not (what == "x!" and DECLARED_TYPE.search(text.code[start:m.start()])):
                 yield m.start(), what
 
 

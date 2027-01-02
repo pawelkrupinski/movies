@@ -1,5 +1,5 @@
 #!/bin/sh
-# Purpose: The concept duplication gate: one concept written twice under other names or literals, Python, JS/TS and Scala (entry; the gate is the shared library's ratchets.concept_gate)
+# Purpose: The concept duplication gate: one concept written twice under other names or literals, Python, JS/TS, Scala, Swift and Kotlin (entry; the gate is the shared library's ratchets.concept_gate)
 # THE CONCEPT DUPLICATION GATE's entry (CLAUDE.md, "Design rules"; the pre-push `concepts` check):
 #   scripts/concept-gate check|update [--range A..B]   the ratchet over test/resources/concept-baseline.tsv (exit 0 holds, 1 refused, 2 could not measure)
 #   scripts/concept-gate groups                         every concept group ranked by tokens x members, both places and why: the work list

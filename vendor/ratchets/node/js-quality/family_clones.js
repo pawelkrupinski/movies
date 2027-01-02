@@ -11,6 +11,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { argumentsOf } = require('./arguments');
+const { object, list, text, number } = require('./decode');
 const { findTextClones, scriptsOf } = require('./clones');
 
 const CloneTokens = 30;
@@ -32,12 +33,18 @@ function groupsOf(root, spans) {
   }));
 }
 
+// The `--spans` file's list, each span checked.
+const decodeSpans = (value) => list(value, '--spans').map((span, n) => {
+  const { file, start, end } = object(span, `--spans[${n}]`);
+  return { file: text(file, `--spans[${n}].file`), start: number(start, `--spans[${n}].start`), end: number(end, `--spans[${n}].end`) };
+});
+
 function main(argv) {
   const { at } = argumentsOf(argv, []);
-  const spans = JSON.parse(fs.readFileSync(at('--spans'), 'utf8'));
+  const spans = decodeSpans(JSON.parse(fs.readFileSync(at('--spans'), 'utf8')));
   fs.writeFileSync(at('--out'), JSON.stringify(groupsOf(at('--root'), spans)));
 }
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { groupsOf };
+module.exports = { groupsOf, decodeSpans };

@@ -122,13 +122,16 @@ quality-language	twirl	baseline=test/resources/twirl-quality-baseline.tsv;source
 # family of implementations, the Twirl templates' inline scripts) from scripts/js-quality-report --extra-rows.
 quality-language	js	baseline=test/resources/js-quality-baseline.tsv;areas=scripts/js-quality/ratchet-areas.tsv;extra-rows=scripts/js-quality-report --extra-rows
 # THE CONCEPT DUPLICATION GATE (ratchets.concept_gate; scripts/concept-gate is its entry): one concept written twice under other names or
-# literals, in the held Python, the production JS/TS and the production Scala (self-tests, fixtures and vendored code skipped by concept-skip's default).
+# literals, in the held Python, the production JS/TS, Scala, Swift and Kotlin (self-tests, fixtures and vendored code skipped by concept-skip's default).
 setting	concept-baseline	test/resources/concept-baseline.tsv
 setting	concept-exceptions	test/resources/concept-exceptions.tsv
-setting	concept-languages	py js scala
+setting	concept-languages	py js scala swift kotlin
 setting	concept-js-roots	web/src/main/assets/js infra/version-dashboard/src
 # the gate read 723 files when it was turned on (652 Python, 71 JS/TS, 2026-12-23): fewer than 600 is a measure looking in the wrong place
 floor	test/resources/concept-baseline.tsv:concept-files	600
+# Swift and Kotlin joined 2027-01-02 with 114 shipped files each: fewer than 90 is a reader looking in the wrong place
+floor	test/resources/concept-baseline.tsv:concept-files-swift	90
+floor	test/resources/concept-baseline.tsv:concept-files-kotlin	90
 # the per-source Scala rules (ratchets.quality.SourceRules) read 1943 production sources when frozen (2026-12-25): fewer than 1500 is a measure looking elsewhere
 floor	test/resources/scala-source-rules-baseline.tsv:source-rule-sources	1500
 # THE SCALA WARNINGS GATE (ratchets.scala_warnings): the lint compile's warnings (project/LintCompile.scala, `Lint/ratchetsWarnings`), per kind and
@@ -146,8 +149,8 @@ table-language	test/resources/scala-warnings-introductions.tsv	Scala
 # the lint compile read 2145 sources when frozen (2026-12-25, 101 of them generated): fewer than 1800 is a module not linted
 floor	test/resources/scala-warnings-baseline.tsv:scala-sources	1800
 table	test/resources/concept-exceptions.tsv	trailers=Duplication:concepts;limited=yes;standing=Files whose concept duplicates are kept on purpose
-table-language	test/resources/concept-baseline.tsv	Python,JavaScript,Scala
-table-language	test/resources/concept-exceptions.tsv	Python,JavaScript,Scala
+table-language	test/resources/concept-baseline.tsv	Python,JavaScript,Scala,Swift,Kotlin
+table-language	test/resources/concept-exceptions.tsv	Python,JavaScript,Scala,Swift,Kotlin
 # THE REPORT GATES (ratchets.uncovered_gate, ratchets.mutants_gate; library v0.46.0) over the weekly code-reports workflow's whole-module reports
 # (scripts/coverage-report, scripts/mutation-report), run by that workflow after them, never on a push. The owner (2026-12-25): COVERAGE is a
 # falling-only ratchet with no zero target; SURVIVING MUTANTS (Survived + NoCoverage) are cut to ZERO module by module, a mutant
