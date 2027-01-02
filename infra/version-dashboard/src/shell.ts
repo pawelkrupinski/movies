@@ -1,11 +1,11 @@
 import { escapeHtml } from "./shared/html.js";
-import type { Page } from "./shared/page.js";
+import type { ServedPage } from "./shared/page.js";
 
 /**
  * One page's document. A NAV ACROSS EVERY PAGE, so this stays discoverable as one dashboard rather
  * than unrelated pages that happen to share a port.
  */
-export function shell(page: Page<unknown>, pages: readonly Page<unknown>[]): string {
+export function shell(page: ServedPage, pages: readonly ServedPage[]): string {
   const snapshot = page.store.get();
   const nav = pages
     .map((other) => `<a href="${other.path}"${other === page ? " class=current" : ""}>${escapeHtml(other.title)}</a>`)

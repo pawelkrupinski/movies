@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Page } from "../src/shared/page.js";
+import type { ServedPage } from "../src/shared/page.js";
 import { shell } from "../src/shell.js";
 import { Store } from "../src/shared/store.js";
 
-const pageOf = (name: string, path: string, state: unknown): Page<unknown> => ({
+const pageOf = (name: string, path: string, state: unknown): ServedPage => ({
   name, path, title: name.toUpperCase(), store: new Store(state, () => 0),
   start: () => {}, stop: () => {}, renderBody: () => "<p>body</p>",
 });

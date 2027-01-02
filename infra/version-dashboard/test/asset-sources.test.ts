@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { assetSources } from "../src/asset-sources.js";
-import type { Page } from "../src/shared/page.js";
+import type { ServedPage } from "../src/shared/page.js";
 
-const page = (name: string, stylesheet?: string) => ({ name, ...(stylesheet ? { stylesheet } : {}) }) as unknown as Page<unknown>;
+const page = (name: string, stylesheet?: string) => ({ name, ...(stylesheet ? { stylesheet } : {}) }) as unknown as ServedPage;
 
 describe("assetSources", () => {
   it("lists the shared stylesheet, then each page's script and its own stylesheet when it has one", () => {

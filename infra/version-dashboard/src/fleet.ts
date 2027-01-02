@@ -11,6 +11,9 @@ import { GitHub } from "fleetkit/sources/github";
 import { CACHE_DIR, INFRA_DIR } from "./shared/config.js";
 import { systemEnvironment } from "./host/system.js";
 
+const ROSTER_EVAL_TIMEOUT_MS = 900_000;
+const ROSTER_RETRY_MS = 300_000;
+
 export const STAGING_WORKFLOW = "nix-stage-closures.yml";
 /** The workflow's push `paths`, relative to the repository. */
 export const STAGED_PATHS = ["infra", `.github/workflows/${STAGING_WORKFLOW}`] as const;
@@ -43,8 +46,8 @@ export function kinowoFleet(github: FleetGitHub, env: NodeJS.ProcessEnv = system
       inputs: ["flake.nix", "flake.lock", "nix"],
       nixArgs: ["--extra-experimental-features", "nix-command flakes"],
       // Generous: paid rarely, off the critical path, and this laptop's load routinely kills 240s.
-      timeoutMs: 900_000,
-      retryMs: 300_000,
+      timeoutMs: ROSTER_EVAL_TIMEOUT_MS,
+      retryMs: ROSTER_RETRY_MS,
       hive: false,
       // Outside the repository: a state file inside it would be an uncommitted change.
       cacheFile: join(CACHE_DIR, "fleet-roster.json"),

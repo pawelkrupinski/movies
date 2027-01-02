@@ -11,7 +11,7 @@ import { nodeFiles } from "./host/files.js";
 import { drain, isDraining, runningWork } from "./lifecycle.js";
 import { autodeployFor, type Autodeploy } from "fleetkit/server/autodeploy";
 import { guardLocalRequests } from "fleetkit/server/local-requests";
-import type { Page } from "./shared/page.js";
+import type { ServedPage } from "./shared/page.js";
 import { assetSources, type AssetSource } from "./asset-sources.js";
 import { createPages } from "./pages.js";
 import { shell } from "./shell.js";
@@ -19,7 +19,7 @@ import { shell } from "./shell.js";
 const HEARTBEAT_MS = 15_000;
 
 /** A page's script is its own (fleetkit's fleet page names one) or `web/<name>.ts`. */
-async function bundle(page: Page<unknown>): Promise<string> {
+async function bundle(page: ServedPage): Promise<string> {
   const result = await build({
     entryPoints: [page.script ?? join(ROOT, "web", `${page.name}.ts`)],
     bundle: true,
@@ -32,7 +32,7 @@ async function bundle(page: Page<unknown>): Promise<string> {
 }
 
 /** One page's event stream; `now` stamps each heartbeat (the root's clock, passed down). */
-function streamSnapshots(page: Page<unknown>, request: FastifyRequest, reply: FastifyReply, now: () => number): void {
+function streamSnapshots(page: ServedPage, request: FastifyRequest, reply: FastifyReply, now: () => number): void {
   reply.hijack();
   const out = reply.raw;
   out.writeHead(200, {
@@ -80,7 +80,7 @@ function routeAssets(app: FastifyInstance, assets: ReadonlyMap<string, { type: s
 }
 
 /** Each page's HTML, event stream and own routes; `/` redirects to the first. */
-function routePages(app: FastifyInstance, pages: readonly Page<unknown>[], now: () => number): void {
+function routePages(app: FastifyInstance, pages: readonly ServedPage[], now: () => number): void {
   const [home] = pages;
   if (home) app.get("/", async (_request, reply) => reply.redirect(home.path));
   for (const page of pages) {
@@ -96,7 +96,7 @@ function routePages(app: FastifyInstance, pages: readonly Page<unknown>[], now: 
  * What the watchdog probes. HTTP rather than a bare TCP connect, so a wedged event loop -- which
  * still accepts connections at the kernel -- reads as down.
  */
-function serveHealth(app: FastifyInstance, pages: readonly Page<unknown>[]): void {
+function serveHealth(app: FastifyInstance, pages: readonly ServedPage[]): void {
   app.get("/healthz", async () => ({
     ok: true,
     draining: isDraining(),
