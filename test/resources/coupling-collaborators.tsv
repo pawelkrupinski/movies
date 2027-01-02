@@ -153,6 +153,7 @@ controllers.ShareCardUrl	data
 controllers.ShowingsMarkup	collaborator
 controllers.SignInFlow	collaborator
 controllers.SignedInUser	collaborator
+controllers.SiteUrls	data
 controllers.SitemapBuilder	data
 controllers.SnapshotStore	collaborator
 controllers.SourceAttemptStatus	data
