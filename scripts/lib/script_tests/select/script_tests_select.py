@@ -11,7 +11,7 @@ from processes import machine
 from seams.tool_files import Files
 from script_tests.select import script_tests_changed as changes
 from script_tests.select import script_tests_floor as floor
-from script_tests.select.script_tests_found import Found, concurrency_heavy, discover, matches_filter
+from script_tests.select.script_tests_found import Found, concurrency_heavy, declared_reads, discover, matches_filter
 
 
 class Refused(Exception):
@@ -54,6 +54,8 @@ class Selection:
     """What a run selected, and the floor's findings (FLOOR) when it was asked for them."""
     tests: List[Found]
     findings: List[str] = field(default_factory=lambda: [])
+    every: List[str] = field(default_factory=lambda: [])  # every self-test found, selected or not
+    derived: Optional[changes.Derived] = None  # a --changed selection's derived reads (none in the floor's scope)
 
 
 def direct_changes(o: Options, git: changes.Git) -> List[str]:
@@ -93,7 +95,7 @@ def select(o: Options, bash: str, findings_by: str = "") -> Selection:
     shown = floor_findings(o, git, findings_by, floor.bash_sources(o.files, o.root, direct)) if findings_by else []
     selector = selector_for(o, git, floor.bash_sources(o.files, o.root, direct) if bash else direct, [t.path for t in every],
                             bool(bash))
-    return Selection(selector.selected(found), shown)
+    return Selection(selector.selected(found), shown, [t.path for t in every], selector.derived)
 
 
 def selector_for(o: Options, git: changes.Git, direct: Sequence[str], tests: Sequence[str],
@@ -103,6 +105,18 @@ def selector_for(o: Options, git: changes.Git, direct: Sequence[str], tests: Seq
     reach = changes.reached(direct, changes.source_users(o.files, o.root, index))
     derived = None if floor_scope else changes.Derived(o.files, o.root, index, tests)
     return changes.Selector(o.files, o.root, tests, reach, floor_scope=floor_scope, readers=o.readers, derived=derived)
+
+
+def print_reads(files: Files, root: str, roots: Sequence[str]) -> int:
+    """--reads: every glob a test declares it reads, one a line."""
+    globs = declared_reads(files, root, [t.path for t in discover(files, root, roots)])
+    print("".join(g + "\n" for g in sorted({g for gs in globs.values() for g in gs}, key=lambda g: g.encode())), end="")
+    return 0
+
+
+def derived_reads(o: Options, tests: Sequence[str]) -> changes.Derived:
+    """The derived reads over the checkout's scripts, for a selection that made none (the floor's scope)."""
+    return changes.Derived(o.files, o.root, changes.Index(changes.script_index(git_in(o.root), o.roots)), tests)
 
 
 def heavy_only(o: Options, chosen: Selection) -> Optional[int]:

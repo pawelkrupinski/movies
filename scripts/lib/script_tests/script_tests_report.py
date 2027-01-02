@@ -56,6 +56,7 @@ class Report:
     def pollute(self, path: str, lines: Sequence[str]) -> None:
         """A test that left paths in the checkout: its row says so, and a block names each path."""
         self.failed += 1
+        self.failed_paths.append(path)
         for i, row in enumerate(self.rows):
             fields = row.split()
             if len(fields) >= 3 and fields[2] == path:
@@ -64,6 +65,10 @@ class Report:
         self.failures += ["    " + line for line in lines]
         self.failures.append("    (a test writes only under its own mktemp scratch, and installs its tools outside the "
                              "tree: ~/.cache/kinowo/<tool>/<lock hash>)")
+
+    def passed(self) -> List[str]:
+        """The tests whose every run passed (none under STRESS)."""
+        return [p for p in self.seconds if p not in self.failed_paths]
 
     def table(self) -> List[str]:
         """The rows sorted from their third field on (`sort -k3`), then whole."""

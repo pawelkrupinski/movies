@@ -136,6 +136,7 @@
 # Python (scripts/lib/script_tests_*.py, tool_bounded.py, jvm_gate.py; this file is main(), the composition root).
 # The pre-push hook greps this file for the flags it passes:
 # --floor) --stress) --readers --linux --bash.
+# A --changed run skips a test that already PASSED on the same inputs and tools (script_tests_passed.py).
 from __future__ import annotations
 
 import os
@@ -154,11 +155,13 @@ sys.path.insert(0, LIB)
 
 from processes import machine  # noqa: E402
 from governor.jvm_gate import JvmGate, compose_gate  # noqa: E402
-from script_tests.select.script_tests_found import Found, concurrency_heavy, declared_reads, discover  # noqa: E402
-from script_tests.select.script_tests_select import Options, Refused, Selection, git_in, heavy_only, select  # noqa: E402
+from script_tests.select.script_tests_found import Found, concurrency_heavy  # noqa: E402
+from script_tests.select.script_tests_select import Options, Refused, Selection, git_in, heavy_only, print_reads, select  # noqa: E402
 from script_tests import script_tests_linux as linux  # noqa: E402
 from script_tests.script_tests_pool import Pool  # noqa: E402
 from script_tests.script_tests_run import Plan, Run, Settings, Width, govern, plan_run, provision, tools, widening  # noqa: E402
+from script_tests.script_tests_passed import Ledger  # noqa: E402
+from script_tests.script_tests_remember import ledger_for, unpassed  # noqa: E402
 from cli.tool_cli import header_usage  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
@@ -316,13 +319,17 @@ def settings(o: Options, env: MutableMapping[str, str], tree_check: bool) -> Set
                     tree_check, o.bash or o.floor)
 
 
-def run_on_linux(o: Options, s: Settings, env: MutableMapping[str, str], scratch: str, tests: List[str]) -> int:
+def run_on_linux(o: Options, s: Settings, env: MutableMapping[str, str], scratch: str, tests: List[str],
+                 ledger: Optional[Ledger]) -> int:
     if not tests:
         print(f"run-script-tests: no script tests selected{' by the changes since ' + o.changed if o.changed else ''}")
         return 0
     gate = compose_gate(env, lambda: o.root, say)
     try:
-        return run_in_container(o, s, env, scratch, tests, govern(o.files, gate, env, o.root, s.jobs, tests))
+        code = run_in_container(o, s, env, scratch, tests, govern(o.files, gate, env, o.root, s.jobs, tests))
+        if ledger and code == 0:
+            ledger.record(tests, machine.wall())
+        return code
     finally:
         gate.release()
 
@@ -338,9 +345,11 @@ def run_in_container(o: Options, s: Settings, env: MutableMapping[str, str], scr
     return linux.run(c, tests, say, time.sleep, o.files)
 
 
-def nothing_selected(o: Options, findings: Sequence[str]) -> int:
+def nothing_selected(o: Options, findings: Sequence[str], quiet: bool = False) -> int:
+    """Nothing to run: said (`quiet`: its reason already was), with the floor's findings, which fail the run."""
     if o.changed:
-        print(f"run-script-tests: no script tests selected by the changes since {o.changed}")
+        if not quiet:
+            print(f"run-script-tests: no script tests selected by the changes since {o.changed}")
         if findings:
             print("\n" + "\n".join(findings))
             print(f"run-script-tests: {len(findings)} thing(s) the floor bash {o.bash or o.floor} cannot run (FLOOR)")
@@ -406,10 +415,13 @@ def run(o: Options, env: MutableMapping[str, str], scratch: str, tree_check: boo
     chosen, stop = chosen_for(o)
     if stop is not None:
         return stop
+    ledger = ledger_for(o, env, chosen, scope.tests, scope.bin, LINUX_IMAGE_RECIPE)
+    if ledger and unpassed(ledger, chosen):
+        return nothing_selected(o, chosen.findings, quiet=True)
     routes: Dict[Route, Callable[[], int]] = {
-        Route.LINUX: lambda: run_on_linux(o, s, env, scratch, paths_of(chosen)),
+        Route.LINUX: lambda: run_on_linux(o, s, env, scratch, paths_of(chosen), ledger),
         Route.NOTHING: lambda: nothing_selected(o, chosen.findings),
-        Route.HERE: lambda: run_here(o, s, env, scratch, scope, chosen)}
+        Route.HERE: lambda: run_here(o, s, env, scratch, scope, chosen, ledger)}
     return routes[route_of(o, chosen)]()
 
 
@@ -418,7 +430,8 @@ def refused_toolchain(o: Options, env: MutableMapping[str, str], chosen: Selecti
     return too_old_python(chosen.tests) or unprovided(o, env, paths_of(chosen), bins)
 
 
-def run_here(o: Options, s: Settings, env: MutableMapping[str, str], scratch: str, scope: Floor, chosen: Selection) -> int:
+def run_here(o: Options, s: Settings, env: MutableMapping[str, str], scratch: str, scope: Floor, chosen: Selection,
+             ledger: Optional[Ledger]) -> int:
     bins: Dict[str, str] = {}
     if refused_toolchain(o, env, chosen, bins):
         return 1
@@ -428,18 +441,22 @@ def run_here(o: Options, s: Settings, env: MutableMapping[str, str], scratch: st
         width = govern(o.files, gate, env, o.root, s.jobs, tests)
         planned = plan_run(o.files, o.root, scratch, tests, s, width)
         planned[0].python_bins = bins
-        return run_planned(o, s, env, scratch, scope, chosen, planned, gate)
+        return run_planned(o, s, env, scratch, scope, chosen, planned, gate, ledger)
     finally:
         gate.release()
 
 
 def run_planned(o: Options, s: Settings, env: MutableMapping[str, str], scratch: str, scope: Floor,
-                chosen: Selection, planned: Tuple[Plan, int], gate: JvmGate) -> int:
+                chosen: Selection, planned: Tuple[Plan, int], gate: JvmGate, ledger: Optional[Ledger]) -> int:
     plan, count = planned
     plan.floor_tests, plan.floor_bin = scope.tests, scope.bin
     pool = Pool(plan, dict(env), tools(LIB, HERE), time.sleep, o.files, widening=widening(gate, plan))
     heavy = [p for p in plan.paths[:count] if concurrency_heavy(o.files, os.path.join(o.root, p))]
-    return Run(s, pool, git_in(o.root), time.sleep).run(count, bool(o.changed), heavy, chosen.findings)
+    done = Run(s, pool, git_in(o.root), time.sleep)
+    code = done.run(count, bool(o.changed), heavy, chosen.findings)
+    if ledger:
+        ledger.record(done.report.passed(), machine.wall())
+    return code
 
 
 def prepared(env: MutableMapping[str, str]) -> bool:
@@ -452,12 +469,6 @@ def prepared(env: MutableMapping[str, str]) -> bool:
     return tree_check
 
 
-def print_reads(files: Files, root: str) -> int:
-    globs = declared_reads(files, root, [t.path for t in discover(files, root, ROOTS.split())])
-    print("".join(g + "\n" for g in sorted({g for gs in globs.values() for g in gs}, key=lambda g: g.encode())), end="")
-    return 0
-
-
 def main(argv: List[str], files: Files) -> int:
     env = machine.environment()
     tree_check = prepared(env)
@@ -468,7 +479,7 @@ def main(argv: List[str], files: Files) -> int:
             return 0
         machine.enter(o.root)
         if o.reads:
-            return print_reads(o.files, o.root)
+            return print_reads(o.files, o.root, ROOTS.split())
         scratch = files.make_scratch("run-script-tests.")
         return run(o, env, scratch, tree_check)
     except Usage as e:
