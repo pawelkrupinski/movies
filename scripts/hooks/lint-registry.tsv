@@ -202,7 +202,7 @@ repochecks:deploy.ForkDeathSpec	project/ForkedTests.scala project/ForkDeathWatch
 repochecks:deploy.StaleDefinitionsSpec	project/stale-definitions.sbt project/build.properties
 repochecks:deploy.TinySbtBuildSpec	@code	TinySbtBuild's time bound, a pure function: it opens no file and starts no sbt
 repochecks:deploy.UnitTestForkSpec	build.sbt project/ForkedTests.scala .jvmopts
-worker:deploy.UnitTestSplitSpec	.github/workflows/ci.yml build.sbt worker/src/it/scala/*
+worker:deploy.UnitTestSplitSpec	.github/workflows/ci.yml .github/workflows/order-independence.yml build.sbt worker/src/it/scala/*
 repochecks:deploy.UpstreamRunSpec	.github/actions/*.yaml .github/actions/*.yml .github/workflows/*.yaml .github/workflows/*.yml
 repochecks:deploy.VerifyRecordingRunNameSpec	.github/workflows/verify-scrape-recording.yml
 repochecks:deploy.WebRolloutAvailabilitySpec	@gitops @code
