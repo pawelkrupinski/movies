@@ -38,9 +38,11 @@ object JacroSiteParser {
     links(html, "the Jacro full-schedule answer")
   }
 
+  /** The film links of `html`; none when the plugin says it has no film (`<p>No Films Available.</p>` where the cards stand). */
   private def links(html: String, where: String): Seq[String] = {
-    val found = Jsoup.parse(html).select("a[href*=/film/]").asScala.map(_.attr("href").trim.replaceFirst("^http://", "https://")).filter(_.nonEmpty).toSeq.distinct
-    require(found.nonEmpty, s"no film link in $where — the plugin changed")
+    val page  = Jsoup.parse(html)
+    val found = page.select("a[href*=/film/]").asScala.map(_.attr("href").trim.replaceFirst("^http://", "https://")).filter(_.nonEmpty).toSeq.distinct
+    require(found.nonEmpty || page.select(".main-film-area").text.contains("No Films Available"), s"no film link in $where — the plugin changed")
     found
   }
 }

@@ -9,9 +9,10 @@ import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.uk.JacroSiteClient
+import services.cinemas.uk.{JacroSiteClient, JacroSiteParser}
 
 import scala.jdk.CollectionConverters.*
+import scala.util.Success
 
 /**
  * Replays REAL captured pages of three cinemas on their own Jacro-plugin sites (2026-12-05; scripts, styles, comments and the
@@ -24,9 +25,9 @@ class JacroSiteClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val at    = Instant.parse("2026-12-05T09:00:00Z")
 
-  private def read(origin: String, venue: String, answerFails: Boolean = false): (Seq[CinemaMovie], Seq[String]) = {
+  private def read(origin: String, venue: String, answerFails: Boolean = false, pages: String = "jacro-sites"): (Seq[CinemaMovie], Seq[String]) = {
     val asked = new ConcurrentLinkedQueue[String]
-    val http = new FakeHttpFetch("jacro-sites") {
+    val http = new FakeHttpFetch(pages) {
       override def get(url: String): String = { asked.add(url); super.get(url) }
       override def post(url: String, body: String, contentType: String): String = {
         asked.add(s"POST $url")
@@ -129,6 +130,15 @@ class JacroSiteClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     ebenezer.movie.releaseYear shouldBe None
     ebenezer.movie.releaseYearUpperBound shouldBe Some(2026)
     ebenezer.showtimes should have size 3
+  }
+
+  "the Palace Cinderford with nothing on sale (captured 2027-01-02)" should "read as an empty programme, from the plugin's answer and from the home page alike" in {
+    read("https://cinderpal.com", "PalaceCinemaCinderford", pages = "jacro-sites-no-films")._1 shouldBe empty
+    read("https://cinderpal.com", "PalaceCinemaCinderford", answerFails = true, pages = "jacro-sites-no-films")._1 shouldBe empty
+  }
+
+  "a Jacro page with neither a film link nor the plugin's word that there is none" should "fail the scrape" in {
+    an[IllegalArgumentException] should be thrownBy JacroSiteParser.filmUrls(Success("""{"html":"<div></div>"}"""), home = "<p>Welcome</p>")
   }
 
   "Westway Frome, a site of the Avenue's multisite" should "read through the host's one admin-ajax address with its own cinema id" in {
