@@ -34,12 +34,12 @@ struct CinemaCatalog: Codable, Hashable {
 
     /// The catalog a request's answer carries, or nil when there is none worth keeping: the endpoint was
     /// re-pointed meanwhile (`sentURL` is no longer `currentURL`, the answer is the old city's), the
-    /// request failed, the status is not 2xx or the body does not decode. Best-effort: the caller's
-    /// prior catalog (or `.empty` = flat) stands then.
-    static func reply(_ attempt: Result<(Data, URLResponse), Error>, sentURL: URL, currentURL: URL) -> CinemaCatalog? {
+    /// request failed or the status is not 2xx. A 2xx body that does not decode throws, for the caller to
+    /// report. Best-effort: the caller's prior catalog (or `.empty` = flat) stands then.
+    static func reply(_ attempt: Result<(Data, URLResponse), Error>, sentURL: URL, currentURL: URL) throws -> CinemaCatalog? {
         guard sentURL == currentURL, case .success((let data, let response)) = attempt,
               let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
-        return AppLog.attempt("/api/cinemas") { try JSONDecoder().decode(CinemaCatalog.self, from: data) }
+        return try JSONDecoder().decode(CinemaCatalog.self, from: data)
     }
 
     /// Whether the city is split into areas (vs. a flat cinema list).

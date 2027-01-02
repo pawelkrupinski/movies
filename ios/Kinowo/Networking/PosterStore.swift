@@ -79,12 +79,12 @@ final class PosterStore: Sendable {
     /// the same bad bytes off disk and never reaches the network again.
     func data(for url: URL) async -> Data? {
         let file = fileURL(for: url)
-        if let cached = AppLog.contents(of: file) {
+        if let cached = LoggedFiles.contents(of: file) {
             if isImage(cached) { return cached }
-            AppLog.remove(file)
+            LoggedFiles.remove(file)
         }
         guard let downloaded = await fetch(url), isImage(downloaded) else { return nil }
-        AppLog.save(downloaded, to: file)
+        LoggedFiles.save(downloaded, to: file)
         return downloaded
     }
 
@@ -96,7 +96,7 @@ final class PosterStore: Sendable {
     /// all. `data(for:)` reads the same file, so a seeded poster is
     /// indistinguishable from a downloaded one.
     func seed(_ data: Data, for url: URL) {
-        AppLog.save(data, to: fileURL(for: url))
+        LoggedFiles.save(data, to: fileURL(for: url))
     }
 
     /// The daily purge. `keepURLs` is every poster + fallback URL across
@@ -114,7 +114,7 @@ final class PosterStore: Sendable {
             try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         }) else { return }
         for entry in entries where !keepNames.contains(entry.lastPathComponent) {
-            AppLog.remove(entry)
+            LoggedFiles.remove(entry)
         }
     }
 

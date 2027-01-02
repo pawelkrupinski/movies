@@ -90,7 +90,7 @@ struct ConditionalPayloadCache<Payload: Codable & Sendable> {
 
     /// Forget the entry.
     func remove() {
-        queue.sync { AppLog.remove(url) }
+        queue.sync { LoggedFiles.remove(url) }
     }
 
     /// The one-file entry: header line, newline, encoded payload.
@@ -102,9 +102,9 @@ struct ConditionalPayloadCache<Payload: Codable & Sendable> {
 
     /// Only ever on `queue`.
     private func write(_ entry: Data) {
-        AppLog.save(entry, to: url)
+        LoggedFiles.save(entry, to: url)
         for legacy in legacyFiles {
-            AppLog.remove(directory.appendingPathComponent(legacy))
+            LoggedFiles.remove(directory.appendingPathComponent(legacy))
         }
     }
 
@@ -134,7 +134,7 @@ struct ConditionalPayloadCache<Payload: Codable & Sendable> {
     /// The header and the (still encoded) payload: the whole file is read, but
     /// only the header line is decoded here, the payload left to the caller.
     private func entry() -> (Header, Data)? {
-        guard let data = queue.sync(execute: { AppLog.contents(of: url) }),
+        guard let data = queue.sync(execute: { LoggedFiles.contents(of: url) }),
               let newline = data.firstIndex(of: UInt8(ascii: "\n")),
               let header = decodedHeader(data[..<newline]) else { return nil }
         return (header, data[data.index(after: newline)...])

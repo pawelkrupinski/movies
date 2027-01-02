@@ -207,14 +207,17 @@ final class UserPreferences {
         store.removeObject(forKey: kHiddenFilmsMirroredLegacy)
         let key = kHiddenPrefix + selectedCountry.code
         let settlement = Self.legacySettlement(legacy: store.stringArray(forKey: kHiddenLegacy), ownKey: key,
-                                               own: store.object(forKey: key) == nil ? .absent : .present,
+                                               own: OwnSet(stored: store.object(forKey: key)),
                                                forgotten: [kHiddenLegacy, kHiddenFilmsETags, kHiddenFilmsLastModified])
         settlement.writes.forEach { store.set($0.value, forKey: $0.key) }
         settlement.removals.forEach(store.removeObject(forKey:))
     }
 
     /// Whether a country already keeps its own set.
-    enum OwnSet { case absent, present }
+    enum OwnSet {
+        case absent, present
+        init(stored: Any?) { self = stored == nil ? .absent : .present }
+    }
 
     /// What folding the device-wide `legacy` set (nil: none stored) into `ownKey` writes and what it forgets: the legacy
     /// set becomes the country's own unless the country already has one (`own`); nothing at all without a legacy set.

@@ -74,20 +74,20 @@ final class ClientSupportTests: XCTestCase {
 
     func testDecodesTheLiveBody() throws {
         let body = try ClientSupport.decode(Data(Fixtures.load("api_client_support").utf8))
-        XCTAssertEqual(body?.ios, ClientSupport.Platform(
+        XCTAssertEqual(body.ios, ClientSupport.Platform(
             minimumVersion: "1.0", storeUrl: "https://apps.apple.com/app/id6792566321"))
-        XCTAssertTrue(body?.ios.isGated == true)
+        XCTAssertTrue(body.ios.isGated)
     }
 
-    func testDecodesAnUngatedPlatformsNulls() {
+    func testDecodesAnUngatedPlatformsNulls() throws {
         let json = #"{"android":{"minimumVersion":null,"storeUrl":null},"ios":{"minimumVersion":null,"storeUrl":null}}"#
-        let body = ClientSupport.decode(Data(json.utf8))
-        XCTAssertEqual(body?.ios, ClientSupport.Platform(minimumVersion: nil, storeUrl: nil))
+        let body = try ClientSupport.decode(Data(json.utf8))
+        XCTAssertEqual(body.ios, ClientSupport.Platform(minimumVersion: nil, storeUrl: nil))
     }
 
     func testABodyWithoutAnIosHalfDoesNotDecode() {
-        XCTAssertNil(ClientSupport.decode(Data(#"{"android":{"minimumVersion":"1.0","storeUrl":null}}"#.utf8)))
-        XCTAssertNil(ClientSupport.decode(Data("<html>".utf8)))
+        XCTAssertThrowsError(try ClientSupport.decode(Data(#"{"android":{"minimumVersion":"1.0","storeUrl":null}}"#.utf8)))
+        XCTAssertThrowsError(try ClientSupport.decode(Data("<html>".utf8)))
     }
 
     // MARK: - The launch verdict
@@ -102,15 +102,15 @@ final class ClientSupportTests: XCTestCase {
 
     private let gatingBody = Data(#"{"ios":{"minimumVersion":"3.0","storeUrl":"https://apps.apple.com/app/kinowo"}}"#.utf8)
 
-    func testAGatingAnswerSendsAnOldBuildToTheStore() {
-        XCTAssertEqual(ClientSupport.requiredUpdate(data: gatingBody, response: httpAnswer(200), appVersion: "2.9"),
+    func testAGatingAnswerSendsAnOldBuildToTheStore() throws {
+        XCTAssertEqual(try ClientSupport.requiredUpdate(data: gatingBody, response: httpAnswer(200), appVersion: "2.9"),
                        URL(string: "https://apps.apple.com/app/kinowo"))
-        XCTAssertNil(ClientSupport.requiredUpdate(data: gatingBody, response: httpAnswer(200), appVersion: "3.0"))
+        XCTAssertNil(try ClientSupport.requiredUpdate(data: gatingBody, response: httpAnswer(200), appVersion: "3.0"))
     }
 
-    func testOnlyA2xxWithADecodableBodySaysAnything() {
-        XCTAssertNil(ClientSupport.requiredUpdate(data: gatingBody, response: httpAnswer(503), appVersion: "1.0"), "an error status fails open")
-        XCTAssertNil(ClientSupport.requiredUpdate(data: gatingBody, response: URLResponse(url: URL(string: "https://kinowo.net")!, mimeType: nil, expectedContentLength: 0, textEncodingName: nil), appVersion: "1.0"), "not an HTTP answer")
-        XCTAssertNil(ClientSupport.requiredUpdate(data: Data("<html>".utf8), response: httpAnswer(200), appVersion: "1.0"))
+    func testOnlyA2xxWithADecodableBodySaysAnything() throws {
+        XCTAssertNil(try ClientSupport.requiredUpdate(data: gatingBody, response: httpAnswer(503), appVersion: "1.0"), "an error status fails open")
+        XCTAssertNil(try ClientSupport.requiredUpdate(data: gatingBody, response: URLResponse(url: URL(string: "https://kinowo.net")!, mimeType: nil, expectedContentLength: 0, textEncodingName: nil), appVersion: "1.0"), "not an HTTP answer")
+        XCTAssertThrowsError(try ClientSupport.requiredUpdate(data: Data("<html>".utf8), response: httpAnswer(200), appVersion: "1.0"))
     }
 }

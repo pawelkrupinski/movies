@@ -1,5 +1,6 @@
 import XCTest
 import Observation
+import OSLog
 import KinowoTestSupport
 @testable import KinowoCore
 @testable import KinowoNetworking
@@ -66,5 +67,18 @@ final class ClientSupportStoreTests: XCTestCase {
     func testAnUndecodableBodyDoesNotRaiseTheGate() async {
         let store = await check(appVersion: "0.1", respond: ok("<html>maintenance</html>"))
         XCTAssertNil(store.requiredUpdate)
+    }
+
+    func testAnUndecodableBodyIsLoggedAtError() async throws {
+        let since = Date().addingTimeInterval(-1)
+
+        _ = await check(appVersion: "0.1", respond: ok("<html>maintenance</html>"))
+
+        let levels = try OSLogStore(scope: .currentProcessIdentifier).getEntries()
+            .compactMap { $0 as? OSLogEntryLog }
+            .filter { $0.subsystem == "dev.kinowo.Kinowo" && $0.date >= since && $0.composedMessage.contains("/api/client-support failed:") }
+            .map(\.level)
+        // A dropped connection logs the same line at warning; only an undecodable answer is an error.
+        XCTAssertTrue(levels.contains(.error))
     }
 }

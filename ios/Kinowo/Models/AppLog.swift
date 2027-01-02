@@ -3,7 +3,7 @@ import Foundation
 import os
 #endif
 
-/// Where a failure the app carries on from is said: the system log (stderr on Linux), so it is seen rather
+/// Where a failure the app carries on from is said: the system log (stdout on Linux), so it is seen rather
 /// than dropped.
 enum AppLog {
     /// `warning`: handled by policy (offline, a cache read that fails). `error`: someone must act (content that
@@ -40,26 +40,6 @@ enum AppLog {
         }
     }
 
-    /// The bytes of the file at `url`; nil for one that is not there (no failure), and for one that cannot be
-    /// read (logged).
-    static func contents(of url: URL) -> Data? {
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        return attempt("reading \(url.lastPathComponent)") { try Data(contentsOf: url) }
-    }
-
-    /// Writes `data` atomically to `url`; a failed write is an error.
-    static func save(_ data: Data, to url: URL) {
-        do { try data.write(to: url, options: .atomic) } catch {
-            failure("writing \(url.lastPathComponent)", error, at: .error)
-        }
-    }
-
-    /// Removes the file at `url`, if there is one.
-    static func remove(_ url: URL) {
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-        attempt("removing \(url.lastPathComponent)") { try FileManager.default.removeItem(at: url) }
-    }
-
     private static func write(_ message: String, at severity: Severity) {
         #if canImport(os)
         let log = Logger(subsystem: "dev.kinowo.Kinowo", category: "failure")
@@ -68,15 +48,7 @@ enum AppLog {
         case .error: log.error("\(message, privacy: .public)")
         }
         #else
-        FileHandle.standardError.write(Data("\(severity): \(message)\n".utf8))
+        print("\(severity): \(message)")
         #endif
-    }
-}
-
-extension URL {
-    /// A URL written in the source. One that does not parse is a typo no run survives: the only trap.
-    init(literal: StaticString) {
-        guard let url = URL(string: "\(literal)") else { preconditionFailure("not a URL: \(literal)") }
-        self = url
     }
 }

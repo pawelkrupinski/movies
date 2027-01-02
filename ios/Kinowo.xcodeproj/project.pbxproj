@@ -22,7 +22,10 @@
 		DD0000000000000000D103 /* ConditionalGet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D103 /* ConditionalGet.swift */; };
 		DD0000000000000000D102 /* CatalogSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D102 /* CatalogSnapshot.swift */; };
 		DD0000000000000000A5C1 /* ClientSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5C1 /* ClientSupport.swift */; };
-		DD0000000000000000A5F7 /* AppFoundation.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5F7 /* AppFoundation.swift */; };
+		DD0000000000000000A5F7 /* AppLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5F7 /* AppLog.swift */; };
+		DD0000000000000000A5FB /* SynopsisMarkdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5FB /* SynopsisMarkdown.swift */; };
+		DD0000000000000000A5F9 /* LoggedFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5F9 /* LoggedFiles.swift */; };
+		DD0000000000000000A5FA /* URLLiteral.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5FA /* URLLiteral.swift */; };
 		DD00000000000000000E02 /* CountrySelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000E02 /* CountrySelection.swift */; };
 		DD00000000000000000E09 /* LanguageSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000E09 /* LanguageSelection.swift */; };
 		DD00000000000000000E03 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000E03 /* Localizable.xcstrings */; };
@@ -192,7 +195,10 @@
 		CC0000000000000000D103 /* ConditionalGet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConditionalGet.swift; sourceTree = "<group>"; };
 		CC0000000000000000D102 /* CatalogSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogSnapshot.swift; sourceTree = "<group>"; };
 		CC0000000000000000A5C1 /* ClientSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientSupport.swift; sourceTree = "<group>"; };
-		CC0000000000000000A5F7 /* AppFoundation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppFoundation.swift; sourceTree = "<group>"; };
+		CC0000000000000000A5F7 /* AppLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
+		CC0000000000000000A5FB /* SynopsisMarkdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SynopsisMarkdown.swift; sourceTree = "<group>"; };
+		CC0000000000000000A5F9 /* LoggedFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoggedFiles.swift; sourceTree = "<group>"; };
+		CC0000000000000000A5FA /* URLLiteral.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URLLiteral.swift; sourceTree = "<group>"; };
 		CC00000000000000000E02 /* CountrySelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CountrySelection.swift; sourceTree = "<group>"; };
 		CC00000000000000000E09 /* LanguageSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageSelection.swift; sourceTree = "<group>"; };
 		CC00000000000000000E03 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -436,7 +442,10 @@
 				CC0000000000000000D103 /* ConditionalGet.swift */,
 				CC0000000000000000D102 /* CatalogSnapshot.swift */,
 				CC0000000000000000A5C1 /* ClientSupport.swift */,
-				CC0000000000000000A5F7 /* AppFoundation.swift */,
+				CC0000000000000000A5F7 /* AppLog.swift */,
+				CC0000000000000000A5FB /* SynopsisMarkdown.swift */,
+				CC0000000000000000A5F9 /* LoggedFiles.swift */,
+				CC0000000000000000A5FA /* URLLiteral.swift */,
 				CC00000000000000000304 /* HiddenFilmsFilter.swift */,
 				CC00000000000000000303 /* CitySwitchSuppressor.swift */,
 				CC00000000000000000006 /* Filters.swift */,
@@ -795,7 +804,10 @@
 				DD0000000000000000D103 /* ConditionalGet.swift in Sources */,
 				DD0000000000000000D102 /* CatalogSnapshot.swift in Sources */,
 				DD0000000000000000A5C1 /* ClientSupport.swift in Sources */,
-				DD0000000000000000A5F7 /* AppFoundation.swift in Sources */,
+				DD0000000000000000A5F7 /* AppLog.swift in Sources */,
+				DD0000000000000000A5FB /* SynopsisMarkdown.swift in Sources */,
+				DD0000000000000000A5F9 /* LoggedFiles.swift in Sources */,
+				DD0000000000000000A5FA /* URLLiteral.swift in Sources */,
 				DD00000000000000000E02 /* CountrySelection.swift in Sources */,
 				DD00000000000000000E09 /* LanguageSelection.swift in Sources */,
 				DD00000000000000000304 /* HiddenFilmsFilter.swift in Sources */,

@@ -49,9 +49,9 @@ struct AccountClient: Sendable {
 /// at error with what went wrong and answered true, so the screen says so.
 enum SignInAttempt {
     @MainActor
-    static func failed(provider: String, _ signIn: @MainActor () async throws -> Void) async -> Bool {
+    static func failed(provider: String, _ perform: @MainActor () async throws -> Void) async -> Bool {
         do {
-            try await signIn()
+            try await perform()
             return false
         } catch {
             if calledOff(error) { return false }

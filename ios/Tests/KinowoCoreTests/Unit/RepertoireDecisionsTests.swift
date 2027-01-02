@@ -25,18 +25,18 @@ final class RepertoireDecisionsTests: XCTestCase {
         XCTAssertNotNil(PosterPurge.keepURLs(films: [film("A", poster: poster)], lastPurgeDay: nil, today: "2026-12-19"))
     }
 
-    func testTheCinemaCatalogIsKeptOnlyFromACurrentDecodable2xx() {
+    func testTheCinemaCatalogIsKeptOnlyFromACurrentDecodable2xx() throws {
         let base = URL(string: "https://kinowo.net")!
         let sent = CinemaCatalog.url(base: base, slug: "warszawa")
         let body = Data(#"{"cinemas":["A","B"],"areas":[]}"#.utf8)
         let ok = httpAnswer(200)
         let missing = httpAnswer(404)
-        XCTAssertEqual(CinemaCatalog.reply(.success((body, ok)), sentURL: sent, currentURL: sent)?.cinemas, ["A", "B"])
-        XCTAssertNil(CinemaCatalog.reply(.success((body, ok)), sentURL: sent, currentURL: CinemaCatalog.url(base: base, slug: "krakow")),
+        XCTAssertEqual(try CinemaCatalog.reply(.success((body, ok)), sentURL: sent, currentURL: sent)?.cinemas, ["A", "B"])
+        XCTAssertNil(try CinemaCatalog.reply(.success((body, ok)), sentURL: sent, currentURL: CinemaCatalog.url(base: base, slug: "krakow")),
                      "the city changed while it was in flight")
-        XCTAssertNil(CinemaCatalog.reply(.success((body, missing)), sentURL: sent, currentURL: sent))
-        XCTAssertNil(CinemaCatalog.reply(.success((Data("x".utf8), ok)), sentURL: sent, currentURL: sent))
-        XCTAssertNil(CinemaCatalog.reply(.failure(URLError(.timedOut)), sentURL: sent, currentURL: sent))
+        XCTAssertNil(try CinemaCatalog.reply(.success((body, missing)), sentURL: sent, currentURL: sent))
+        XCTAssertThrowsError(try CinemaCatalog.reply(.success((Data("x".utf8), ok)), sentURL: sent, currentURL: sent))
+        XCTAssertNil(try CinemaCatalog.reply(.failure(URLError(.timedOut)), sentURL: sent, currentURL: sent))
         XCTAssertEqual(CinemaCatalog.request(url: sent).value(forHTTPHeaderField: "User-Agent"), KinowoUserAgent.value)
         XCTAssertEqual(sent.path, "/warszawa/api/cinemas")
     }

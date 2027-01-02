@@ -210,7 +210,9 @@ final class RepertoireStore {
         let attempt = await Attempt.send(CinemaCatalog.request(url: sent), over: session)
         // Same late-landing guard as `reload`: the switch already cleared `catalog` for the new city,
         // don't refill it with the old one's.
-        guard let fetched = CinemaCatalog.reply(attempt, sentURL: sent, currentURL: CinemaCatalog.url(base: base, slug: citySlug)) else { return }
+        let current = CinemaCatalog.url(base: base, slug: citySlug)
+        let reply = AppLog.attempt("/api/cinemas") { try CinemaCatalog.reply(attempt, sentURL: sent, currentURL: current) }
+        guard let fetched = reply ?? nil else { return }
         catalog = fetched
         catalogCitySlug = city
     }

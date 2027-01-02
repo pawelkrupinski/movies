@@ -63,15 +63,15 @@ struct ClientSupport: Decodable, Equatable {
         }
     }
 
-    static func decode(_ data: Data) -> ClientSupport? {
-        AppLog.attempt("/api/client-support") { try JSONDecoder().decode(ClientSupport.self, from: data) }
+    static func decode(_ data: Data) throws -> ClientSupport {
+        try JSONDecoder().decode(ClientSupport.self, from: data)
     }
 
     /// Where to send a build on `appVersion`, from what the server answered: only a 2xx whose body decodes
     /// and gates this build says anything. Anything else — a non-HTTP answer, an error status, a body that
-    /// doesn't decode — is nil, so an outage of ours never locks anyone out.
-    static func requiredUpdate(data: Data, response: URLResponse, appVersion: String) -> URL? {
+    /// doesn't decode (thrown, for the caller to report) — names no update, so an outage of ours never locks anyone out.
+    static func requiredUpdate(data: Data, response: URLResponse, appVersion: String) throws -> URL? {
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
-        return decode(data)?.ios.updateURL(forVersion: appVersion)
+        return try decode(data).ios.updateURL(forVersion: appVersion)
     }
 }

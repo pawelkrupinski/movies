@@ -69,6 +69,13 @@ final class ConditionalListEndpoint<Payload: Codable & Sendable> {
     /// The disk-cached body for the current deployment + city, if any.
     func cachedBody() -> [Payload]? { cache.load(deployment: base, city: citySlug) }
 
+    /// What a 304 hands a caller holding nothing. It vouches for the CACHED entry, which is the caller's copy
+    /// only if the caller read it in. It may not have (a launch reads the disk before a deep link re-points the
+    /// store), and taking the 304 at face value would then leave an empty listing on a city that has a full one.
+    private func held(when callerIsEmpty: () -> Bool, deployment: URL, city: String) -> [Payload]? {
+        callerIsEmpty() ? cache.load(deployment: deployment, city: city) : nil
+    }
+
     /// Conditional GET of the current URL. `callerIsEmpty` is asked once the
     /// response lands, so a 304 hands back the cached body exactly when the
     /// caller is holding nothing. A failure after the endpoint was re-pointed
@@ -84,10 +91,7 @@ final class ConditionalListEndpoint<Payload: Codable & Sendable> {
             return .superseded
         case .notModified:
             lastReloadedAt = now
-            // A 304 vouches for the CACHED entry, which is the caller's copy only if the caller read it in.
-            // It may not have (a launch reads the disk before a deep link re-points the store), and taking the
-            // 304 at face value would then leave an empty listing on a city that has a full one.
-            return .notModified(cached: callerIsEmpty() ? cache.load(deployment: deployment, city: city) : nil)
+            return .notModified(cached: held(when: callerIsEmpty, deployment: deployment, city: city))
         case .fresh(let decoded, body: let body, lastModified: let stamp):
             lastReloadedAt = now
             cache.saveInBackground(body: body, deployment: deployment, city: city, lastModified: stamp)

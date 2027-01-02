@@ -103,6 +103,16 @@ class DataTablesTest(ScratchRepositoryCase):
         rc, out = self.check("data-table\tx\n")
         self.assertEqual(2, rc, out)
 
+class QualityTableKindsTest(unittest.TestCase):
+    def test_the_quality_table_holds_every_kind_the_registry_gives_it(self):
+        with open(os.path.join(HERE, "..", "..", "ratchets.tsv")) as f:
+            [row] = [line for line in f if line.startswith("table\ttest/resources/quality-exceptions.tsv\t")]
+        registry = row.split("trailers=")[1].split(";")[0]
+        given = {kind for trailer in registry.split("|") for kind in trailer.split(":")[1].split(",")}
+        sys.path.insert(0, HERE)
+        import data_tables
+        self.assertEqual(set(), given - set(data_tables.QUALITY_TABLE.kinds))
+
 
 if __name__ == "__main__":
     unittest.main()

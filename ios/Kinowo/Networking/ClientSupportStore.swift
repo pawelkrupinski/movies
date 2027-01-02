@@ -36,6 +36,10 @@ final class ClientSupportStore {
         var request = URLRequest(url: baseURL.appendingPathComponent("api").appendingPathComponent("client-support"))
         request.setValue(KinowoUserAgent.value, forHTTPHeaderField: "User-Agent")
         let answer = await AppLog.attempt("/api/client-support") { try await session.data(for: request) }
-        requiredUpdate = answer.flatMap { ClientSupport.requiredUpdate(data: $0.0, response: $0.1, appVersion: appVersion) }
+        requiredUpdate = answer.flatMap { data, response in
+            AppLog.attempt("/api/client-support") {
+                try ClientSupport.requiredUpdate(data: data, response: response, appVersion: appVersion)
+            } ?? nil
+        }
     }
 }
