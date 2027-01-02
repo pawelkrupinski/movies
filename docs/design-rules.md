@@ -160,6 +160,16 @@ in by `quality/baselines/measure-rules.tsv`) is counted per source into `test/re
 down with a bounded, logged wait, never `Using.resource`. Release order and exceptions are behaviour: `Using` releases in
 reverse order of acquisition and keeps the body's exception, suppressing the release's.
 
+## Scala implicits are explicit by default
+
+**Scala implicits are explicit by default** (every Scala source, limit 0; `implicit-use`): no `using` / `implicit` parameter
+clause or context bound of our own (pass the value), no `Ordering` given (name it at the sort), no implicit conversion, context
+function or `implicit class` (an `extension`). JSON codec and `CanEqual` givens are allowed.
+
+The owner's word of 2027-01-02; the shared library's `implicit-use`, opted in by `quality/baselines/measure-rules.tsv` (the library's README has what is and is not
+counted), frozen at introduction into `test/resources/scala-implicit-use-baseline.tsv`: it only falls, no trailer admits a rise, and a site that
+stays is a dated `scala-mixed-exceptions.tsv` row.
+
 ## Coverage only falls; surviving mutants go to zero
 
 **Coverage only falls; surviving mutants go to zero** (the owner, 2026-12-25; production Scala, the shared library's v0.46.0 report

@@ -36,6 +36,13 @@ OPT_INS: Tuple[OptIn, ...] = (
                   "#   limit hand-release 0; hand-release <path>, its such `finally` blocks"),
           "Let a closure own the release: `scala.util.Using.resource` / `Using.Manager`, or a loan helper built on them"
           " (an executor: one that shuts down with a bounded wait, never `Using.resource(pool)`)"),
+    OptIn("implicit-use", ("implicit-use",),
+          _header("IMPLICIT-USE",
+                  "# Every Scala source -- main and test -- using an implicit of its own (a `using` / `implicit` clause, a context bound,\n"
+                  "# an `Ordering` given, a conversion, a context function, an implicit class; ratchets.quality.ImplicitUses, the library's\n"
+                  "# v0.77.0; the owner, 2027-01-02: \"explicit by default\"; JSON codec and CanEqual givens allowed), only falling:",
+                  "#   limit implicit-use 0; implicit-use <path>, its such uses"),
+          "Pass the value as an ordinary parameter, name the ordering at the sort, write an `extension`"),
 )
 
 KINDS: Tuple[str, ...] = tuple(kind for entry in OPT_INS for kind in entry.kinds)

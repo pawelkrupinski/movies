@@ -332,6 +332,10 @@ collaborator parameter. A site that must stay is a dated `scala-mixed-exceptions
 `Using.Manager` or a loan built on them, never a hand-written `finally`; never `Using.resource` over an executor (its
 `close()` waits up to a day).
 
+**Scala implicits are explicit by default** (every Scala source, limit 0; `implicit-use`): no `using` / `implicit` parameter
+clause or context bound of our own (pass the value), no `Ordering` given (name it at the sort), no implicit conversion, context
+function or `implicit class` (an `extension`). JSON codec and `CanEqual` givens are allowed.
+
 **Warnings are fixed, not silenced:** `@SuppressWarnings` / `@nowarn` count everywhere (one `-Werror` needs is a dated row of
 `suppress-warnings-exceptions.tsv`); an `@unused` or `@nowarn` in production Scala says why in 3+ words beside it. Unused code fails
 the build. **Scala warnings are frozen and only fall** (the `Lint` compile, `scala-warnings-baseline.tsv`; never write its warnings
