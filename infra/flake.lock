@@ -49,16 +49,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1798808213,
-        "narHash": "sha256-omDvNwbzxDbz2/5m3tM+UOoQM3MY/3IkrWQ1bxZOOKI=",
-        "ref": "refs/tags/v0.7.0",
-        "rev": "027465d631c76751589ede4e114408d330a8a9db",
-        "revCount": 2,
+        "lastModified": 1798870775,
+        "narHash": "sha256-+6c7vO17Swmg3O3AKwOq/++0y1QqBLuQtX/8bKq7u8M=",
+        "ref": "refs/tags/v0.8.0",
+        "rev": "cd523412906c5f41fe692e43d22f8d06edf2fcfc",
+        "revCount": 12,
         "type": "git",
         "url": "https://github.com/pawelkrupinski/fleetkit.git"
       },
       "original": {
-        "ref": "refs/tags/v0.7.0",
+        "ref": "refs/tags/v0.8.0",
         "type": "git",
         "url": "https://github.com/pawelkrupinski/fleetkit.git"
       }

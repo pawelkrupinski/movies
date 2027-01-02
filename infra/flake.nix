@@ -48,7 +48,7 @@
     # PINNED TO A TAG, and infra/bin/nix-update leaves it alone: a change to shared code reaches this
     # fleet when somebody moves the tag here (`nix flake update fleetkit`) and reads what it changes.
     fleetkit = {
-      url = "git+https://github.com/pawelkrupinski/fleetkit.git?ref=refs/tags/v0.7.0";
+      url = "git+https://github.com/pawelkrupinski/fleetkit.git?ref=refs/tags/v0.8.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
