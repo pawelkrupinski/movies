@@ -43,6 +43,12 @@ OPT_INS: Tuple[OptIn, ...] = (
                   "# v0.77.0; the owner, 2027-01-02: \"explicit by default\"; JSON codec and CanEqual givens allowed), only falling:",
                   "#   limit implicit-use 0; implicit-use <path>, its such uses"),
           "Pass the value as an ordinary parameter, name the ordering at the sort, write an `extension`"),
+    OptIn("mutable-sink", ("mutable-sink",),
+          _header("MUTABLE-SINK",
+                  "# Every production source with a parameter it reports into instead of returning (ratchets.quality.MutableSinks, the\n"
+                  "# library's v0.78.0; the owner, 2027-01-02), only falling:",
+                  "#   limit mutable-sink 0; mutable-sink <path>, its such parameters"),
+          "Return what the callee finds (failures beside the result) and let the caller commit it"),
 )
 
 KINDS: Tuple[str, ...] = tuple(kind for entry in OPT_INS for kind in entry.kinds)

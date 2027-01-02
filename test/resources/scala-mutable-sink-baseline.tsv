@@ -1,0 +1,24 @@
+# THE SCALA MUTABLE-SINK BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every production source with a parameter it reports into instead of returning (ratchets.quality.MutableSinks, the
+# library's v0.78.0; the owner, 2027-01-02), only falling:
+#   limit mutable-sink 0; mutable-sink <path>, its such parameters
+limit	mutable-sink	0
+mutable-sink	base/src/main/scala/tools/AnyThrowable.scala	1
+mutable-sink	common/src/main/scala/services/movies/MoviesKeysetPages.scala	1
+mutable-sink	common/src/main/scala/services/titles/FormatTags.scala	1
+mutable-sink	common/src/main/scala/tools/KeysetScan.scala	2
+mutable-sink	identity/src/main/scala/services/identity/LiveCorpus.scala	1
+mutable-sink	identity/src/main/scala/services/identity/LiveProjectionIndex.scala	8
+mutable-sink	identity/src/main/scala/services/identity/agreement/Agreement.scala	1
+mutable-sink	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala	1
+mutable-sink	identity/src/main/scala/services/identity/agreement/BroadcastTake.scala	1
+mutable-sink	identity/src/main/scala/services/identity/agreement/Catalogue.scala	2
+mutable-sink	identity/src/main/scala/services/identity/agreement/ClusterKeys.scala	1
+mutable-sink	identity/src/main/scala/services/identity/agreement/FamilyVerdicts.scala	1
+mutable-sink	identity/src/main/scala/services/identity/agreement/PosterReading.scala	1
+mutable-sink	identity/src/main/scala/services/identity/agreement/RelayCorrection.scala	1
+mutable-sink	identity/src/main/scala/services/identity/agreement/TakePosters.scala	1
+mutable-sink	scrapers/src/main/scala/services/cinemas/common/ListingReads.scala	2
+mutable-sink	web/src/main/scala/controllers/MovieControllerService.scala	1
+mutable-sink	worker/src/main/scala/services/identitymodel/ModelInputGate.scala	2
+mutable-sink	worker/src/main/scala/services/lookupfill/StoredTmdbLookups.scala	4
