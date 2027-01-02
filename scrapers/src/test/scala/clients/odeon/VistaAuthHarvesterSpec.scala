@@ -1,5 +1,6 @@
 package clients.odeon
 
+import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
@@ -17,9 +18,12 @@ class VistaAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     s"${enc("""{"alg":"RS256"}""")}.${enc(Json.obj("exp" -> expSeconds).toString)}.sig"
   }
 
-  "extractToken" should "pull window.initialData.api.authToken out of page HTML" in {
-    val html = """<script>window.initialData={"api":{"url":"https://vwc.odeon.co.uk","authToken":"abc.def.ghi"}};</script>"""
-    VistaAuthHarvester.extractToken(html) shouldBe Some("abc.def.ghi")
+  private def capturedPage: String = (Json.parse(Answer) \ "browserHtml").as[String]
+
+  "extractToken" should "pull window.initialData.api.authToken out of the real page's HTML" in {
+    val token = VistaAuthHarvester.extractToken(capturedPage).value
+    capturedPage should include(s""""authToken":"$token"""")
+    VistaAuthHarvester.jwtExpiryMillis(token) shouldBe Some(PageExpiryMillis)
   }
 
   it should "yield None when the token isn't present" in {
@@ -172,11 +176,14 @@ class VistaAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     h.token() shouldBe Some(other)
   }
 
-  // The token harvest is a paid Zyte request like any other, and was the one Zyte
-  // call the paid-egress counter could not see. Its answer's shape is the one a real extract returned for
-  // www.odeon.co.uk (2026-01-01: url, statusCode, browserHtml -- 757 KB with a live JWT, so a short page stands in).
+  // The token harvest is a paid Zyte request like any other, and was the one Zyte call the paid-egress counter could
+  // not see. `Answer` is Zyte's real `browserHtml` extract of https://www.odeon.co.uk/cinemas/, captured 2027-01-02 with
+  // one POST of `ZyteClient.browserHtmlRequestBody`. Redacted before it was committed: the JWT (its signature and the
+  // claims naming an account; `exp`/`iat`/`nbf` are the captured ones), the page's API, captcha and client keys, its
+  // Cloudflare ray and its analytics ids. `<style>` and `<svg>` contents, which nothing reads, are emptied.
   private val Key = _root_.settings.ZyteApiKey("test-key")
-  private val Answer = """{"url":"https://www.odeon.co.uk/cinemas/","statusCode":200,"browserHtml":"<html>\"authToken\":\"a.b.c\"</html>"}"""
+  private val Answer = clients.tools.FixtureFile.read("test/resources/fixtures/odeon/zyte-browserhtml-cinemas-page.json")
+  private val PageExpiryMillis = 1_798_909_208_000L
 
   private class Metered {
     val seen = scala.collection.mutable.ListBuffer.empty[String]
@@ -191,7 +198,9 @@ class VistaAuthHarvesterSpec extends AnyFlatSpec with Matchers {
 
   "zyteFetchPage" should "POST a browserHtml extract of the chain's token page with Basic auth, answer the page and count a success" in {
     val api = new clients.zyte.RecordingZyteApi(Some(Answer)); val m = new Metered
-    VistaAuthHarvester.zyteFetchPage(api, Some(Key), VistaChain.Odeon, m.meter) shouldBe Some("""<html>"authToken":"a.b.c"</html>""")
+    val page = VistaAuthHarvester.zyteFetchPage(api, Some(Key), VistaChain.Odeon, m.meter)
+    page shouldBe Some(capturedPage)
+    VistaAuthHarvester.harvested(page, None).map(_._2) shouldBe Some(PageExpiryMillis)
     api.posts shouldBe Seq(api.Post("https://api.zyte.com/v1/extract", """{"url":"https://www.odeon.co.uk/cinemas/","browserHtml":true}""",
       "application/json", Map("Authorization" -> ("Basic " + Base64.getEncoder.encodeToString("test-key:".getBytes(UTF_8))), "Accept" -> "application/json")))
     m.seen.toList shouldBe List(tools.HttpOutcome.Success)

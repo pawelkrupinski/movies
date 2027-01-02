@@ -72,6 +72,7 @@ scrapers:services.cinemas.uk.MonadWireSpec	test/resources/fixtures/mareel-lerwic
 scrapers:clients.kino_jok.KinoJOKClientSpec	test/resources/fixtures/kino-jok-runs/* test/resources/fixtures/kino-jok/*
 scrapers:clients.tools.ToolMainsSpec	scrapers/src/test/scala/*
 scrapers:clients.wtwcinemas.JacroFilmPageSpec	test/resources/fixtures/reel/reelcinemas.co.uk/burnley/film/* test/resources/fixtures/wtw-cinemas/wtwcinemas.co.uk/*
+scrapers:clients.odeon.VistaAuthHarvesterSpec	test/resources/fixtures/odeon/zyte-browserhtml-cinemas-page.json
 scrapers:services.cinemas.FilmwebCinemaIdResolverSpec	-	a parser spec reading its captured fixtures by name, no lint: scrapers' unit tests run it
 scrapers:services.cinemas.NoWallClockInClientsSpec	*
 scrapers:services.cinemas.SharedDetailCacheSpec	scrapers/src/main/scala/services/cinemas/*
