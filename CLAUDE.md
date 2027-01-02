@@ -408,7 +408,7 @@ Kotlin `scripts/mobile-quality-report`, Nix, Terraform and Twirl markup `scripts
 - **Hand-written data tables stay Scala literals**, declared in `quality/baselines/quality-data-tables.tsv`, never moved to a TSV to
   shrink a file.
 - **A migrated tool has no row:** a Python tool migrated from shell past a limit is split, never frozen or exempted.
-- **The concept duplication ratchet** (`scripts/concept-gate`; Python, JS/TS, Scala): the same concept written twice under other
+- **The concept duplication ratchet** (`scripts/concept-gate`; Python, JS/TS, Scala, Swift, Kotlin): the same concept written twice under other
   names. `concepts-total` never rises: extract it, or a dated `concept-exceptions.tsv` row under `Duplication:`.
 - **The naming lint:** two types of one package named with the same words in another order are refused; a new type named for an
   action (`...Stages`, `...Reads`, `...Plans`) with one public def folds into the class whose data it reads.
