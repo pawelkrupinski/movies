@@ -22,6 +22,9 @@ data class Catalog(
     val bareSlugOwners: Map<String, String> = emptyMap(),
     /** The server's genre table: what a link's `?genre=` spelling means. */
     val genreSpellings: GenreSpellings = GenreSpellings(),
+    /** Timezone ids the decoded document names that this platform's zone data does not know, each once: a fallback
+     *  zone stands in for them, so whoever adopts the catalog reports them. */
+    val unknownTimezones: List<String> = emptyList(),
 ) {
     /** The version-filter pair of [countryCode] — what a deep link's `?lang=` is
      *  validated against, the pair being the linked city's country's own. */
@@ -68,7 +71,12 @@ data class CatalogBody(
     val bareSlugOwners: Map<String, String>? = null,
     val genres: Map<String, List<String>>? = null,
 ) {
-    fun toCatalog() = Catalog(countries.map { it.toCountry() }, cities, bareSlugOwners.orEmpty(), GenreSpellings(genres.orEmpty()))
+    fun toCatalog() = Catalog(
+        countries.map { it.toCountry() }, cities, bareSlugOwners.orEmpty(), GenreSpellings(genres.orEmpty()),
+        unknownTimezones = (countries.mapNotNull { it.timezone } + cities.mapNotNull { it.timezone })
+            .distinct()
+            .filter { zoneNamed(it) == null },
+    )
 }
 
 /**

@@ -9,7 +9,7 @@ import java.time.ZoneId
 private val WARSAW_ZONE: ZoneId = ZoneId.of("Europe/Warsaw")
 
 /** The zone [id] names, or null for an identifier this platform's zone data does not know: the caller's fallback
- *  then stands in. */
+ *  then stands in, and [Catalog.unknownTimezones] names it for the report. */
 fun zoneNamed(id: String): ZoneId? = try {
     ZoneId.of(id)
 } catch (_: DateTimeException) {

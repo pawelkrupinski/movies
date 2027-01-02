@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -57,7 +58,7 @@ class DayCarouselRealGridTest {
 
     private fun mount(onCenterConstraints: (Constraints) -> Unit = {}) {
         compose.setContent {
-            var current by mutableStateOf(DateFilter.Today)
+            var current by remember { mutableStateOf(DateFilter.Today) }
             val sharedScroll: LazyGridState = rememberLazyGridState()
             DayCarousel(
                 current = current,

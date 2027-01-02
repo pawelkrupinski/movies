@@ -33,6 +33,7 @@ class CatalogRepository(
         start.undecodable?.let { Log.e("CatalogRepository", "undecodable $it") }
         _catalog = MutableStateFlow(start.catalog)
         etag = start.etag
+        reportUnknownTimezones(start.catalog)
     }
 
     /** Revalidate against the server. A 304 keeps the current catalog (no body);
@@ -46,7 +47,13 @@ class CatalogRepository(
         val refresh = CatalogRefresh.of(answer) ?: return reportUnkept(answer)
         _catalog.value = refresh.catalog
         etag = refresh.etag
+        reportUnknownTimezones(refresh.catalog)
         cache.save(refresh.body, refresh.etag)
+    }
+
+    private fun reportUnknownTimezones(catalog: Catalog) {
+        if (catalog.unknownTimezones.isEmpty()) return
+        Log.e("CatalogRepository", "unknown timezone ids in the catalog: ${catalog.unknownTimezones.joinToString()}")
     }
 
     /** An answer nothing was kept from is an error only when it carried a document. */

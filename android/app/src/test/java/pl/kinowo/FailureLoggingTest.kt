@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.res.AssetManager
 import android.content.res.Resources
 import android.util.Log
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.builtins.serializer
 import okhttp3.OkHttpClient
@@ -24,6 +26,9 @@ import org.robolectric.shadows.ShadowLog
 import pl.kinowo.data.CatalogCache
 import pl.kinowo.data.CatalogRepository
 import pl.kinowo.data.ClientSupportGate
+import pl.kinowo.data.FreshUserPreferences
+import pl.kinowo.data.HiddenFilmsOp
+import pl.kinowo.data.dataStore
 import pl.kinowo.data.JsonListCache
 import pl.kinowo.model.Country
 import pl.kinowo.net.CatalogApi
@@ -43,6 +48,9 @@ class FailureLoggingTest {
 
     @get:Rule
     val folder = TemporaryFolder()
+
+    @get:Rule
+    val fresh = FreshUserPreferences()
 
     private val context: Context get() = RuntimeEnvironment.getApplication()
 
@@ -78,6 +86,40 @@ class FailureLoggingTest {
     fun anUndecodableStoredCatalogIsAnError() {
         CatalogRepository(api = { error("not fetched") }, CatalogCache(folder.newFolder()), seedJson = "<html>")
         assertEquals(listOf(Log.ERROR), logged("CatalogRepository"))
+    }
+
+    /** The ERROR a catalog from our own server raises for a zone this build cannot read: the times it shows
+     *  then run on a fallback zone, so someone has to fix the catalog (or update the zone data). */
+    @Test
+    fun anUnknownTimezoneIsAnErrorNamingItOnce() = runBlocking {
+        fun body(zone: String) = """{"countries":[{"code":"us","name":"US","baseUrl":"https://x","language":"en",
+            "timezone":"$zone"}],"cities":[
+            {"slug":"a","name":"A","lat":1.0,"lon":2.0,"country":"us","timezone":"Moon/Base"},
+            {"slug":"b","name":"B","lat":1.0,"lon":2.0,"country":"us","timezone":"Moon/Base"}]}"""
+        fun messages() = ShadowLog.getLogsForTag("CatalogRepository").map { it.type to it.msg }
+
+        val repository = CatalogRepository(
+            object : CatalogApi {
+                override suspend fun fetchCatalog(ifNoneMatch: String?) =
+                    KinowoApi.FetchedCatalog(body("Mars/Olympus"), "etag", notModified = false)
+            },
+            CatalogCache(folder.newFolder()),
+            seedJson = """{"etag":"seed","catalog":${body("Europe/London")}}""",
+        )
+        assertEquals(listOf(Log.ERROR to "unknown timezone ids in the catalog: Moon/Base"), messages())
+
+        ShadowLog.clear()
+        repository.reload()
+        assertEquals(listOf(Log.ERROR to "unknown timezone ids in the catalog: Mars/Olympus, Moon/Base"), messages())
+    }
+
+    /** Stored hidden-film edits that no longer decode are lost, never sent: an ERROR someone must act on. */
+    @Test
+    fun undecodablePendingHiddenFilmsEditsAreAnError() {
+        fresh.write { fresh.context.dataStore.edit { it[stringPreferencesKey("pendingHiddenFilmsOps_pl")] = "<html>" } }
+        ShadowLog.clear()
+        assertEquals(emptyList<HiddenFilmsOp>(), runBlocking { fresh.prefs.pendingHiddenFilmsOps("pl") })
+        assertEquals(listOf(Log.ERROR), logged("UserPreferences"))
     }
 
     @Test

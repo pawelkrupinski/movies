@@ -19,7 +19,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import pl.kinowo.model.Country
 
-private val Context.dataStore by preferencesDataStore(name = "kinowo_prefs")
+/** Internal so a test can store what no setter writes (a value that no longer decodes). */
+internal val Context.dataStore by preferencesDataStore(name = "kinowo_prefs")
 
 /**
  * The slice of preferences [pl.kinowo.auth.StateSyncService] touches:
