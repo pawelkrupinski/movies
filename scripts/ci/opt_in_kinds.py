@@ -62,6 +62,13 @@ OPT_INS: Tuple[OptIn, ...] = (
                   "# library's v0.80.0; the owner, 2027-01-02), only falling:",
                   "#   limit object-state 0; object-state <path>, its such fields"),
           "Hold the state in a class instance the composition root builds and injects"),
+    OptIn("mutable-signature", ("mutable-signature",),
+          _header("MUTABLE-SIGNATURE",
+                  "# Every production source with a method or constructor taking or answering a mutable collection\n"
+                  "# (ratchets.quality.MutableStates, the library's v0.80.0; the owner, 2027-01-02; the driver's BSON types are the\n"
+                  "# `mutable-allowed` rows of quality/baselines/measure-rules.tsv), only falling:",
+                  "#   limit mutable-signature 0; mutable-signature <path>, its such parameters and results"),
+          "Take and answer an immutable collection, keeping the mutable one inside the method"),
 )
 
 KINDS: Tuple[str, ...] = tuple(kind for entry in OPT_INS for kind in entry.kinds)

@@ -198,6 +198,15 @@ The owner's word of 2027-01-02; the shared library's `object-state`, opted in by
 counted), frozen at introduction into `test/resources/scala-object-state-baseline.tsv`: it only falls, no trailer admits a rise, and a site that
 stays is a dated `scala-mixed-exceptions.tsv` row.
 
+## No mutable collection in a signature
+
+**No mutable collection in a signature** (production Scala, limit 0; `mutable-signature`): take and answer an immutable one and
+keep the mutable one inside the method. The Mongo driver's BSON types are `mutable-allowed`.
+
+The owner's word of 2027-01-02; the shared library's `mutable-signature`, opted in by `quality/baselines/measure-rules.tsv` (the library's README has what is and is not
+counted), frozen at introduction into `test/resources/scala-mutable-signature-baseline.tsv`: it only falls, no trailer admits a rise, and a site that
+stays is a dated `scala-mixed-exceptions.tsv` row.
+
 ## Coverage only falls; surviving mutants go to zero
 
 **Coverage only falls; surviving mutants go to zero** (the owner, 2026-12-25; production Scala, the shared library's v0.46.0 report

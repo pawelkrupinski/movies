@@ -22,3 +22,7 @@ opt-in	implicit-use	owner, 2027-01-02: Scala implicits are explicit by default, 
 opt-in	mutable-sink	owner, 2027-01-02: a callee returns what it finds, never writes into a sink handed down
 opt-in	pass-through	owner, 2027-01-02: a value is passed to what reads it, not through functions that only forward it
 opt-in	object-state	owner, 2027-01-02: mutable state shared by the whole JVM in an object is ratcheted to zero
+opt-in	mutable-signature	owner, 2027-01-02: a mutable collection is not passed in or out of a method
+mutable-allowed	BsonDocument	the MongoDB driver demands its java.util-backed BSON types in the signatures that read and write documents
+mutable-allowed	BsonArray	the MongoDB driver demands its java.util-backed BSON types in the signatures that read and write documents
+mutable-allowed	RawBsonDocument	the MongoDB driver demands its java.util-backed BSON types in the signatures that read and write documents
