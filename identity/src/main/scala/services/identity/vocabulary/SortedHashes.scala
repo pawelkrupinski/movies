@@ -54,15 +54,18 @@ object SortedHashes {
   /** `hashes` sorted, each once, in an array of its own. */
   def of(hashes: Seq[Int]): Array[Int] = hashes.toArray.distinct.sorted
 
-  /** The first `count` of `hashes`, sorted, each once — in place, no boxing: for a set read at intake off every listing. */
+  /** The first `count` of `hashes`, sorted, each once, in an array of its own, `hashes` left as it was — no boxing: for
+   *  a set read at intake off every listing. One copy, and a second only where a hash repeats. */
   def sortedDistinct(hashes: Array[Int], count: Int): Array[Int] =
     if count == 0 then Array.emptyIntArray
     else {
-      java.util.Arrays.sort(hashes, 0, count)
+      val sorted = java.util.Arrays.copyOf(hashes, count)
+      java.util.Arrays.sort(sorted)
       @scala.annotation.tailrec def compacted(i: Int, kept: Int): Int =
         if i >= count then kept
-        else if hashes(i) != hashes(kept - 1) then { hashes(kept) = hashes(i); compacted(i + 1, kept + 1) }
+        else if sorted(i) != sorted(kept - 1) then { sorted(kept) = sorted(i); compacted(i + 1, kept + 1) }
         else compacted(i + 1, kept)
-      java.util.Arrays.copyOf(hashes, compacted(1, 1))
+      val kept = compacted(1, 1)
+      if kept == count then sorted else java.util.Arrays.copyOf(sorted, kept)
     }
 }

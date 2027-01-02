@@ -32,6 +32,12 @@ class SortedValuesSpec extends AnyFlatSpec with Matchers {
     ProseWords.None.toString shouldBe "ProseWords()"
   }
 
+  it should "be sorted into an array of their own, the caller's left as it was" in {
+    val read = Array(30, 10, 30, 20, 99)
+    SortedHashes.sortedDistinct(read, 4) shouldBe Array(10, 20, 30)
+    read shouldBe Array(30, 10, 30, 20, 99)
+  }
+
   "a receipt" should "be empty only when it holds no read, and spread a hash over its high bits" in {
     Receipt.empty.isEmpty shouldBe true
     Receipt.of(Map(Dependency.Answer(Question.Family(VoterFamily.Imdb, "title|Lalka")) -> 1L)).isEmpty shouldBe false
