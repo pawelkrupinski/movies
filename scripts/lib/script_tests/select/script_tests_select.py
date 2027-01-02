@@ -56,6 +56,7 @@ class Selection:
     findings: List[str] = field(default_factory=lambda: [])
     every: List[str] = field(default_factory=lambda: [])  # every self-test found, selected or not
     derived: Optional[changes.Derived] = None  # a --changed selection's derived reads (none in the floor's scope)
+    skipped: int = 0  # selected tests already passed on these inputs, cut from `tests`
 
 
 def direct_changes(o: Options, git: changes.Git) -> List[str]:

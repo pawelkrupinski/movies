@@ -6,13 +6,9 @@ this file, never off the repository's own tables. The tests hold the hook to its
 exit status only: they passed unchanged on the shell hook and on its Python rewrite (scripts/hooks/pre-push)."""
 from __future__ import annotations
 
-import atexit
-import functools
 import os
 import re
-import shutil
 import sys
-import tempfile
 from fnmatch import fnmatchcase
 from typing import Dict, List, Mapping, Optional, Sequence
 
@@ -168,26 +164,35 @@ def plain(text: str) -> str:
     return re.sub(r"\x1b\[[0-9;]*m", "", text)
 
 
-@functools.lru_cache(maxsize=None)
-def template_checkout() -> str:
-    """The checkout every case starts from -- the hook copied and committed -- made ONCE a process and copied per case:
+class TemplatedCase(cli_harness.ToolCase):
+    """THE CHECKOUT EVERY CASE STARTS FROM -- the hook copied and committed -- made once a CLASS and cloned per case:
     copying 250 files and committing them in every case was 12-17% of the two specs' CPU (2027-01-02)."""
-    made = tempfile.mkdtemp(prefix="pre-push-template.")
-    atexit.register(shutil.rmtree, made, True)
-    checkout = cli_harness.scratch_repo(f"{made}/repo", "-b", "main")
-    copy_hook(checkout)
-    cli_harness.commit_all(checkout, "the scratch checkout")
-    return checkout
+    template = ""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        made = cli_harness.ScratchDirectory("pre-push-template.")
+        cls.addClassCleanup(made.cleanup)
+        cls.template = cli_harness.scratch_repo(f"{made.name}/repo", "-b", "main")
+        copy_hook(cls.template)
+        cli_harness.commit_all(cls.template, "the scratch checkout")
+
+    def cloned_checkout(self) -> str:
+        """The case's own copy of the template, with no remote to it."""
+        checkout = self.path("repo")
+        self.git(self.work, "clone", "-q", self.template, checkout)
+        self.git(checkout, "remote", "remove", "origin")
+        return checkout
 
 
-class PlanCase(cli_harness.ToolCase):
+class PlanCase(TemplatedCase):
     """A scratch checkout per case, read-only: the plan modes ask it which checks a list of paths selects."""
     EXTRA: Dict[str, str] = {}  # a class's own files over the fixture's
 
     def setUp(self) -> None:
         super().setUp()
-        self.checkout = self.path("repo")
-        shutil.copytree(template_checkout(), self.checkout, symlinks=True)
+        self.checkout = self.cloned_checkout()
         write_files(self.checkout, {
             "scripts/a-tool": "#!/usr/bin/env bash\necho a shell tool\n",
             "scripts/a-python-tool": "#!/usr/bin/env python3\nprint(1)\n",
@@ -212,13 +217,12 @@ class PlanCase(cli_harness.ToolCase):
         return lines(done.stdout)
 
 
-class PushCase(cli_harness.ToolCase):
+class PushCase(TemplatedCase):
     """A scratch checkout of its own per case, its base commit `self.base`: the hook run over ranges of it."""
 
     def setUp(self) -> None:
         super().setUp()
-        self.checkout = self.path("repo")
-        shutil.copytree(template_checkout(), self.checkout, symlinks=True)
+        self.checkout = self.cloned_checkout()
         self.base = self.git(self.checkout, "rev-parse", "HEAD")
         self.fakes.program("gh", FAKE_GH)
 

@@ -15,7 +15,7 @@ import contextlib
 import hashlib
 import os
 from dataclasses import dataclass
-from typing import Callable, Dict, Iterable, List, Sequence, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Protocol, Sequence, Set, Tuple
 
 from seams.tool_files import Files
 from script_tests.select import script_tests_changed as changes
@@ -127,12 +127,36 @@ class Passed:
                     self.files.remove(path)
 
 
+class Memory(Protocol):
+    """What a run asks of the record: which of the tests still need running, and the note of those that passed."""
+
+    def unpassed(self, tests: Iterable[str]) -> List[str]: ...
+
+    def record(self, passed: Iterable[str]) -> None: ...
+
+    def record_clean(self, status: int, tests: Iterable[str]) -> None: ...
+
+
+class Unremembered:
+    """A run that reads and writes no record (a full run, --stress, CI, the switch off)."""
+
+    def unpassed(self, tests: Iterable[str]) -> List[str]:
+        return list(tests)
+
+    def record(self, passed: Iterable[str]) -> None:
+        pass
+
+    def record_clean(self, status: int, tests: Iterable[str]) -> None:
+        pass
+
+
 @dataclass
 class Ledger:
     """One run's view of the store: `keys()` makes a fresh Keys, `stamp(test)` is what the test runs under."""
     store: Passed
     keys: Callable[[], Keys]
     stamp: Callable[[str], str]
+    clock: Callable[[], float]
     started: Dict[str, str]
 
     def unpassed(self, tests: Iterable[str]) -> List[str]:
@@ -141,13 +165,18 @@ class Ledger:
         self.started = {t: keys.of(t, self.stamp(t)) for t in tests}
         return [t for t, key in self.started.items() if not self.store.has(key)]
 
-    def record(self, passed: Iterable[str], now: float) -> None:
+    def record(self, passed: Iterable[str]) -> None:
         """A pass of each of `passed` whose inputs are still those it started with."""
         keys = self.keys()
         for test in passed:
             if self.started.get(test) == keys.of(test, self.stamp(test)):
                 self.store.add(self.started[test], test)
-        self.store.prune(now)
+        self.store.prune(self.clock())
+
+    def record_clean(self, status: int, tests: Iterable[str]) -> None:
+        """A run of all of `tests` that ended with `status` (--linux: one status for them all)."""
+        if status == 0:
+            self.record(tests)
 
 
 def skipped_line(skipped: int, selected: int) -> str:

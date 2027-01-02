@@ -33,11 +33,11 @@ def checkout() -> Files:
     return files
 
 
-def ledger(files: Files, stamp: str = "python 3") -> passed.Ledger:
+def ledger(files: Files, stamp: str = "python 3", now: float = 0.0) -> passed.Ledger:
     paths: List[str] = sorted(TREE)
     index = changes.Index([p for p in paths if changes.SCRIPT.search(p) and p.startswith("scripts/")])
     inputs = passed.Inputs(files, ROOT, paths, changes.Derived(files, ROOT, index, [TEST]), [TEST])
-    return passed.Ledger(passed.Passed(files, "/store"), lambda: passed.Keys(files, ROOT, inputs), lambda _: stamp, {})
+    return passed.Ledger(passed.Passed(files, "/store"), lambda: passed.Keys(files, ROOT, inputs), lambda _: stamp, lambda: now, {})
 
 
 class LedgerTest(unittest.TestCase):
@@ -45,7 +45,7 @@ class LedgerTest(unittest.TestCase):
         self.files = checkout()
         first = ledger(self.files)
         self.assertEqual([TEST], first.unpassed([TEST]))
-        first.record([TEST], 0.0)
+        first.record([TEST])
 
     def test_it_is_skipped_until_something_it_can_depend_on_changes(self) -> None:
         self.assertEqual([], ledger(self.files).unpassed([TEST]))
@@ -68,13 +68,14 @@ class LedgerTest(unittest.TestCase):
         run = ledger(self.files)
         run.unpassed([TEST])
         self.files.write_text("scripts/tool.sh", "echo three\n")
-        run.record([TEST], 0.0)
+        run.record([TEST])
         self.assertEqual([TEST], ledger(self.files).unpassed([TEST]))
         self.files.write_text("scripts/tool.sh", "echo two\n")
         self.assertEqual([TEST], ledger(self.files).unpassed([TEST]))
 
     def test_an_old_record_is_pruned(self) -> None:
-        ledger(self.files).record([], self.files.mtime("/store/" + self.files.list("/store")[0]) + passed.KEPT_SECONDS + 1)
+        written = self.files.mtime("/store/" + self.files.list("/store")[0])
+        ledger(self.files, now=written + passed.KEPT_SECONDS + 1).record([])
         self.assertEqual([], self.files.list("/store"))
 
 

@@ -159,9 +159,8 @@ from script_tests.select.script_tests_found import Found, concurrency_heavy  # n
 from script_tests.select.script_tests_select import Options, Refused, Selection, git_in, heavy_only, print_reads, select  # noqa: E402
 from script_tests import script_tests_linux as linux  # noqa: E402
 from script_tests.script_tests_pool import Pool  # noqa: E402
-from script_tests.script_tests_run import Plan, Run, Settings, Width, govern, plan_run, provision, tools, widening  # noqa: E402
-from script_tests.script_tests_passed import Ledger  # noqa: E402
-from script_tests.script_tests_remember import ledger_for, unpassed  # noqa: E402
+from script_tests.script_tests_run import (Memory, Plan, Run, Settings, Width, govern, plan_run, provision,  # noqa: E402
+                                            remember, tools, widening)
 from cli.tool_cli import header_usage  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
@@ -320,15 +319,14 @@ def settings(o: Options, env: MutableMapping[str, str], tree_check: bool) -> Set
 
 
 def run_on_linux(o: Options, s: Settings, env: MutableMapping[str, str], scratch: str, tests: List[str],
-                 ledger: Optional[Ledger]) -> int:
+                 ledger: Memory) -> int:
     if not tests:
         print(f"run-script-tests: no script tests selected{' by the changes since ' + o.changed if o.changed else ''}")
         return 0
     gate = compose_gate(env, lambda: o.root, say)
     try:
         code = run_in_container(o, s, env, scratch, tests, govern(o.files, gate, env, o.root, s.jobs, tests))
-        if ledger and code == 0:
-            ledger.record(tests, machine.wall())
+        ledger.record_clean(code, tests)
         return code
     finally:
         gate.release()
@@ -345,16 +343,19 @@ def run_in_container(o: Options, s: Settings, env: MutableMapping[str, str], scr
     return linux.run(c, tests, say, time.sleep, o.files)
 
 
-def nothing_selected(o: Options, findings: Sequence[str], quiet: bool = False) -> int:
-    """Nothing to run: said (`quiet`: its reason already was), with the floor's findings, which fail the run."""
-    if o.changed:
-        if not quiet:
-            print(f"run-script-tests: no script tests selected by the changes since {o.changed}")
-        if findings:
-            print("\n" + "\n".join(findings))
-            print(f"run-script-tests: {len(findings)} thing(s) the floor bash {o.bash or o.floor} cannot run (FLOOR)")
-            return 1
+def floor_only(o: Options, findings: Sequence[str]) -> int:
+    """A --changed run with no test to run: the floor's findings, which fail it."""
+    if not findings:
         return 0
+    print("\n" + "\n".join(findings))
+    print(f"run-script-tests: {len(findings)} thing(s) the floor bash {o.bash or o.floor} cannot run (FLOOR)")
+    return 1
+
+
+def nothing_selected(o: Options, findings: Sequence[str]) -> int:
+    if o.changed:
+        print(f"run-script-tests: no script tests selected by the changes since {o.changed}")
+        return floor_only(o, findings)
     named = " ".join(o.filters) or "the roots"
     say(f"run-script-tests: no script test matches {named}{' tagged ' + o.tag if o.tag else ''}")
     return 1
@@ -395,10 +396,13 @@ class Route(Enum):
     LINUX = "the Linux container"
     NOTHING = "nowhere: nothing was selected"
     HERE = "this machine"
+    PASSED = "nowhere: every selected test already passed"
 
 
 def route_of(o: Options, chosen: Selection) -> Route:
     """--linux runs in the container (saying so when it has nothing); otherwise nothing selected is said, else it runs here."""
+    if chosen.skipped and not chosen.tests:
+        return Route.PASSED
     if o.linux:
         return Route.LINUX
     return Route.HERE if chosen.tests else Route.NOTHING
@@ -415,12 +419,11 @@ def run(o: Options, env: MutableMapping[str, str], scratch: str, tree_check: boo
     chosen, stop = chosen_for(o)
     if stop is not None:
         return stop
-    ledger = ledger_for(o, env, chosen, scope.tests, scope.bin, LINUX_IMAGE_RECIPE)
-    if ledger and unpassed(ledger, chosen):
-        return nothing_selected(o, chosen.findings, quiet=True)
+    ledger = remember(o, env, chosen, scope.tests, scope.bin, LINUX_IMAGE_RECIPE)
     routes: Dict[Route, Callable[[], int]] = {
         Route.LINUX: lambda: run_on_linux(o, s, env, scratch, paths_of(chosen), ledger),
         Route.NOTHING: lambda: nothing_selected(o, chosen.findings),
+        Route.PASSED: lambda: floor_only(o, chosen.findings),
         Route.HERE: lambda: run_here(o, s, env, scratch, scope, chosen, ledger)}
     return routes[route_of(o, chosen)]()
 
@@ -431,7 +434,7 @@ def refused_toolchain(o: Options, env: MutableMapping[str, str], chosen: Selecti
 
 
 def run_here(o: Options, s: Settings, env: MutableMapping[str, str], scratch: str, scope: Floor, chosen: Selection,
-             ledger: Optional[Ledger]) -> int:
+             ledger: Memory) -> int:
     bins: Dict[str, str] = {}
     if refused_toolchain(o, env, chosen, bins):
         return 1
@@ -447,16 +450,12 @@ def run_here(o: Options, s: Settings, env: MutableMapping[str, str], scratch: st
 
 
 def run_planned(o: Options, s: Settings, env: MutableMapping[str, str], scratch: str, scope: Floor,
-                chosen: Selection, planned: Tuple[Plan, int], gate: JvmGate, ledger: Optional[Ledger]) -> int:
+                chosen: Selection, planned: Tuple[Plan, int], gate: JvmGate, ledger: Memory) -> int:
     plan, count = planned
     plan.floor_tests, plan.floor_bin = scope.tests, scope.bin
     pool = Pool(plan, dict(env), tools(LIB, HERE), time.sleep, o.files, widening=widening(gate, plan))
     heavy = [p for p in plan.paths[:count] if concurrency_heavy(o.files, os.path.join(o.root, p))]
-    done = Run(s, pool, git_in(o.root), time.sleep)
-    code = done.run(count, bool(o.changed), heavy, chosen.findings)
-    if ledger:
-        ledger.record(done.report.passed(), machine.wall())
-    return code
+    return Run(s, pool, git_in(o.root), time.sleep, ledger).run(count, bool(o.changed), heavy, chosen.findings)
 
 
 def prepared(env: MutableMapping[str, str]) -> bool:

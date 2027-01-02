@@ -15,6 +15,7 @@ from processes import machine
 from script_tests.select.script_tests_found import declared_requirement, declared_width
 from seams.tool_files import Files
 from script_tests.script_tests_pool import Plan, Pool, Tools, Widening
+from script_tests.script_tests_remember import Memory as Memory, remember as remember  # the runner's, re-exported
 from script_tests.script_tests_report import Report, floor_block, heavy_hint, keep_times, longest_first
 from script_tests.select.script_tests_tree import Attribution, Leftovers, Window, tree_state
 
@@ -202,8 +203,8 @@ def burners(count: int) -> List["subprocess.Popen[bytes]"]:
 class Run:
     """One run of the selected tests, from start to its summary line: its exit status."""
 
-    def __init__(self, s: Settings, pool: Pool, git: Git, sleep: Callable[[float], None]) -> None:
-        self.s, self.pool, self.git, self.sleep = s, pool, git, sleep
+    def __init__(self, s: Settings, pool: Pool, git: Git, sleep: Callable[[float], None], memory: Memory) -> None:
+        self.s, self.pool, self.git, self.sleep, self.memory = s, pool, git, sleep, memory
         plan = pool.plan
         self.report = Report(plan.paths, plan.runs, plan.floor_tests, s.log_dir, s.stress,
                              lambda: machine.local_text("%Y%m%d-%H%M%S", machine.wall()), pool.files,
@@ -240,6 +241,7 @@ class Run:
         stop_burners(load)
         self.attribute_when(checked, before)
         keep_times(self.pool.files, self.s.durations, self.report.seconds)
+        self.memory.record(self.report.passed())
         return self.summary(tests, changed, heavy, findings, started)
 
     def attribute(self, before: Sequence[str]) -> None:
