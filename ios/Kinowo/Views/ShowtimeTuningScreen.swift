@@ -143,6 +143,10 @@ struct ShowtimeTuningScreen: View {
             )
     }
 
+    private static let pageSwitchSeconds = 0.25
+    /// How long the copy button reads "copied".
+    private static let copiedShown: Duration = .milliseconds(1200)
+
     /// Tappable page indicator doubling as the page switcher — swipe is the
     /// primary gesture, but tapping a label jumps straight there (and gives the
     /// UITests a reliable page hook that doesn't depend on a swipe distance).
@@ -151,7 +155,7 @@ struct ShowtimeTuningScreen: View {
             ForEach(TuningPage.allCases) { p in
                 let active = p == page
                 Button {
-                    withAnimation(.easeInOut(duration: 0.25)) { page = p }
+                    withAnimation(.easeInOut(duration: Self.pageSwitchSeconds)) { page = p }
                 } label: {
                     Text(p.title)
                         .font(.system(size: 12, weight: active ? .semibold : .regular))
@@ -202,7 +206,7 @@ struct ShowtimeTuningScreen: View {
                 UIPasteboard.general.string = valuesText
                 copied = true
                 Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(1200))
+                    try? await Task.sleep(for: Self.copiedShown)
                     copied = false
                 }
             } label: {

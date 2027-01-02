@@ -82,13 +82,12 @@ final class FilmListingTests: XCTestCase, ListingFixtures {
             let s = c.filter
             let listing = c.films.map(film)
                 .filteredFor(
-                    date: dateFilter(s.date),
+                    ListingPicks(date: dateFilter(s.date), query: s.query ?? "", hidden: Set(s.hidden ?? []),
+                                 disabledCinemas: Set(s.disabledCinemas ?? [])),
                     format: FormatFilter(fromHour: s.fromHour ?? -1),
-                    query: s.query ?? "", hidden: Set(s.hidden ?? []),
-                    disabledCinemas: Set(s.disabledCinemas ?? []),
-                    excludedCountries: Set(s.excludedCountries ?? []), excludedGenres: Set(s.excludedGenres ?? []),
-                    excludedDirectors: Set(s.excludedDirectors ?? []), excludedCast: Set(s.excludedCast ?? []),
-                    now: now, zone: zone)
+                    excluding: ExcludedAxes(countries: Set(s.excludedCountries ?? []), genres: Set(s.excludedGenres ?? []),
+                                            directors: Set(s.excludedDirectors ?? []), cast: Set(s.excludedCast ?? [])),
+                    at: ListingMoment(now: now, zone: zone))
                 .sorted(by: s.sort == "rating" ? .rating : .earliest)
             XCTAssertEqual(listing.map(\.title), c.expect.map(\.title), c.name)
             for (expected, shown) in zip(c.expect, listing) {

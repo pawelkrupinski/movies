@@ -47,7 +47,7 @@ final class UITestFixtureDatingTests: XCTestCase {
     }
 
     private func makeStore() -> RepertoireStore {
-        RepertoireStore(base: URL(string: "https://fixture-dating-test.invalid")!, citySlug: "warszawa",
+        RepertoireStore(at: ListingAddress(base: URL(string: "https://fixture-dating-test.invalid")!, citySlug: "warszawa"),
                         cache: .repertoire(in: directory), posters: .throwaway(),
                         clock: FixedClock.reference,
                         launch: LaunchEnvironment(variables: ["KINOWO_UITEST_FIXTURE": "1"]))

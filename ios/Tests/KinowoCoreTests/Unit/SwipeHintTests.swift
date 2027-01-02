@@ -4,18 +4,18 @@ import XCTest
 final class SwipeHintTests: XCTestCase {
 
     func testShowsWhenNeverSwipedAndNotShownToday() {
-        XCTAssertTrue(SwipeHint.shouldShow(hasSwiped: false, lastShownDate: "", today: "2026-05-31"))
-        XCTAssertTrue(SwipeHint.shouldShow(hasSwiped: false, lastShownDate: "2026-05-30", today: "2026-05-31"))
+        XCTAssertTrue(SwipeHint.shouldShow(.undiscovered, lastShownDate: "", today: "2026-05-31"))
+        XCTAssertTrue(SwipeHint.shouldShow(.undiscovered, lastShownDate: "2026-05-30", today: "2026-05-31"))
     }
 
     func testHiddenOnceAlreadyShownToday() {
-        XCTAssertFalse(SwipeHint.shouldShow(hasSwiped: false, lastShownDate: "2026-05-31", today: "2026-05-31"))
+        XCTAssertFalse(SwipeHint.shouldShow(.undiscovered, lastShownDate: "2026-05-31", today: "2026-05-31"))
     }
 
     func testNeverShownAgainAfterFirstSwipe() {
         // Even on a fresh day, a user who has swiped never sees the hint again.
-        XCTAssertFalse(SwipeHint.shouldShow(hasSwiped: true, lastShownDate: "", today: "2026-05-31"))
-        XCTAssertFalse(SwipeHint.shouldShow(hasSwiped: true, lastShownDate: "2026-05-30", today: "2026-05-31"))
+        XCTAssertFalse(SwipeHint.shouldShow(.swiped, lastShownDate: "", today: "2026-05-31"))
+        XCTAssertFalse(SwipeHint.shouldShow(.swiped, lastShownDate: "2026-05-30", today: "2026-05-31"))
     }
 
     func testDayKeyFormatsZeroPaddedYearMonthDay() {
@@ -28,16 +28,16 @@ final class SwipeHintTests: XCTestCase {
     // MARK: - what the listing does when it asks
 
     func testItWaitsUntilARepertoireHasLandedAndOnlyAsksOncePerAppearance() {
-        func verdict(evaluated: Bool, hasFilms: Bool) -> SwipeHint.Verdict {
-            SwipeHint.verdict(evaluated: evaluated, hasFilms: hasFilms, hasSwiped: false, lastShownDate: "", today: "2026-05-31")
+        func verdict(_ evaluation: SwipeHint.Evaluation, _ listing: SwipeHint.Listing) -> SwipeHint.Verdict {
+            SwipeHint.verdict(evaluation, listing, .undiscovered, lastShownDate: "", today: "2026-05-31")
         }
-        XCTAssertEqual(verdict(evaluated: false, hasFilms: false), .wait)
-        XCTAssertEqual(verdict(evaluated: true, hasFilms: true), .wait)
-        XCTAssertEqual(verdict(evaluated: false, hasFilms: true), .show)
+        XCTAssertEqual(verdict(.pending, .empty), .wait)
+        XCTAssertEqual(verdict(.done, .landed), .wait)
+        XCTAssertEqual(verdict(.pending, .landed), .show)
     }
 
     func testAnAskThatIsNotDueIsStillNotedAsAsked() {
-        XCTAssertEqual(SwipeHint.verdict(evaluated: false, hasFilms: true, hasSwiped: true, lastShownDate: "", today: "2026-05-31"), .skip)
-        XCTAssertEqual(SwipeHint.verdict(evaluated: false, hasFilms: true, hasSwiped: false, lastShownDate: "2026-05-31", today: "2026-05-31"), .skip)
+        XCTAssertEqual(SwipeHint.verdict(.pending, .landed, .swiped, lastShownDate: "", today: "2026-05-31"), .skip)
+        XCTAssertEqual(SwipeHint.verdict(.pending, .landed, .undiscovered, lastShownDate: "2026-05-31", today: "2026-05-31"), .skip)
     }
 }

@@ -39,12 +39,10 @@ struct RatingBadgesView: View {
                 label:    "IMDb",
                 value:    ratings.imdb.map(Film.Ratings.scoreText),
                 accessibilityLabel: ratings.imdb == nil ? "rating.imdb.pending" : nil,
-                url:      ratings.imdbURL,
-                appURL:   ratings.imdbAppURL,
-                open:     openURL,
-                labelBg:  Color(red: 0.961, green: 0.773, blue: 0.094),  // #f5c518
-                labelFg:  .black,
-                valueFg:  Color(red: 0.961, green: 0.773, blue: 0.094),
+                link:     BadgeLink(url: ratings.imdbURL, appURL: ratings.imdbAppURL, open: openURL),
+                colors:   BadgeColors(labelBg: Color(red: 0.961, green: 0.773, blue: 0.094),  // #f5c518
+                                      labelFg: .black,
+                                      valueFg: Color(red: 0.961, green: 0.773, blue: 0.094)),
                 style:    style
             )
         }
@@ -70,12 +68,13 @@ struct RatingBadgesView: View {
             Badge.twoTone(
                 label:    "RT",
                 value:    "\(rottenTomatoes)%",
-                url:      ratings.rottenTomatoesURL,
-                labelBg:  fresh ? Color(red: 0.980, green: 0.196, blue: 0.039)
-                                : Color(red: 0.102, green: 0.561, blue: 0.102),  // #fa320a / #1a8f1a
-                labelFg:  .white,
-                valueFg:  fresh ? Color(red: 1.0,   green: 0.486, blue: 0.353)
-                                : Color(red: 0.424, green: 0.816, blue: 0.424),  // #ff7c5a / #6cd06c
+                link:     BadgeLink(url: ratings.rottenTomatoesURL),
+                colors:   BadgeColors(
+                    labelBg: fresh ? Color(red: 0.980, green: 0.196, blue: 0.039)
+                                   : Color(red: 0.102, green: 0.561, blue: 0.102),  // #fa320a / #1a8f1a
+                    labelFg: .white,
+                    valueFg: fresh ? Color(red: 1.0,   green: 0.486, blue: 0.353)
+                                   : Color(red: 0.424, green: 0.816, blue: 0.424)),  // #ff7c5a / #6cd06c
                 style:    style
             )
         }
@@ -88,10 +87,10 @@ struct RatingBadgesView: View {
                 label:    "FW",
                 value:    ratings.filmweb.map(Film.Ratings.scoreText),
                 accessibilityLabel: ratings.filmweb == nil ? "rating.filmweb.pending" : nil,
-                url:      ratings.filmwebURL,
-                labelBg:  Color(red: 1.0,   green: 0.424, blue: 0.0),    // #ff6c00
-                labelFg:  .white,
-                valueFg:  Color(red: 1.0,   green: 0.612, blue: 0.290),  // #ff9c4a
+                link:     BadgeLink(url: ratings.filmwebURL),
+                colors:   BadgeColors(labelBg: Color(red: 1.0, green: 0.424, blue: 0.0),     // #ff6c00
+                                      labelFg: .white,
+                                      valueFg: Color(red: 1.0, green: 0.612, blue: 0.290)),  // #ff9c4a
                 style:    style
             )
         }
@@ -108,6 +107,20 @@ struct RatingBadgesView: View {
     }
 }
 
+/// A two-tone pill's label-tab colours and the score's.
+private struct BadgeColors {
+    let labelBg: Color
+    let labelFg: Color
+    let valueFg: Color
+}
+
+/// Where a pill leads: the web page, and the app to try first through `open`.
+private struct BadgeLink {
+    let url: URL?
+    var appURL: URL? = nil
+    var open: OpenURLAction? = nil
+}
+
 @MainActor
 private enum Badge {
     /// Two-tab pill: colored label on the left, dark value on the
@@ -120,29 +133,25 @@ private enum Badge {
         label:   String,
         value:   String?,   // nil: a rating-less pill, the label tab alone
         accessibilityLabel: LocalizedStringKey? = nil,
-        url:     URL?,
-        appURL:  URL? = nil,
-        open:    OpenURLAction? = nil,
-        labelBg: Color,
-        labelFg: Color,
-        valueFg: Color,
+        link:    BadgeLink,
+        colors:  BadgeColors,
         style:   RatingPillStyle
     ) -> some View {
-        let body = tabs(label: label, value: value, labelBg: labelBg, labelFg: labelFg, valueFg: valueFg, style: style)
+        let body = tabs(label: label, value: value, colors: colors, style: style)
             .modifier(OptionalAccessibilityLabel(label: accessibilityLabel))
 
-        if let appURL, let open {
+        if let appURL = link.appURL, let open = link.open {
             // Try the app scheme first; `accepted == false` means no installed
             // app claimed `imdb://`, so we open the web URL instead. A native
             // open with a completion handler never raises Safari's "Cannot Open
             // Page" alert the way navigating to the scheme in the browser would.
             Button {
                 open(appURL) { accepted in
-                    if !accepted, let url { open(url) }
+                    if !accepted, let url = link.url { open(url) }
                 }
             } label: { body }
             .buttonStyle(.plain)
-        } else if let url {
+        } else if let url = link.url {
             Link(destination: url) { body }.buttonStyle(.plain)
         } else {
             body
@@ -150,21 +159,19 @@ private enum Badge {
     }
 
     /// The two tabs: the label, and the value when the pill has a rating.
-    private static func tabs(
-        label: String, value: String?, labelBg: Color, labelFg: Color, valueFg: Color, style: RatingPillStyle
-    ) -> some View {
+    private static func tabs(label: String, value: String?, colors: BadgeColors, style: RatingPillStyle) -> some View {
         HStack(spacing: 0) {
             Text(label)
                 .font(.system(size: style.labelFontSize, weight: style.labelWeight))
-                .foregroundColor(labelFg)
+                .foregroundColor(colors.labelFg)
                 .lineLimit(1)
                 .padding(.horizontal, style.labelHInset)
                 .padding(.vertical, style.vInset)
-                .background(labelBg)
+                .background(colors.labelBg)
             if let value {
                 Text(value)
                     .font(.system(size: style.valueFontSize, weight: style.valueWeight))
-                    .foregroundColor(valueFg)
+                    .foregroundColor(colors.valueFg)
                     .lineLimit(1)
                     .padding(.horizontal, style.valueHInset)
                     .padding(.vertical, style.vInset)

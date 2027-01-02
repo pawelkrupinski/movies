@@ -21,7 +21,7 @@ enum ConditionalFetchOutcome<Payload: Sendable>: Sendable {
     /// A 2xx body, already written to the disk cache.
     case fresh([Payload])
     /// 304: the cached body is current. Carries that body when the caller
-    /// said it holds nothing (see `ConditionalPayloadCache.bodyForNotModified`),
+    /// said it holds nothing (see `ConditionalListEndpoint.fetch`),
     /// nil when the caller's copy should stand.
     case notModified(cached: [Payload]?)
     /// The endpoint was re-pointed (city/country switch) while this request

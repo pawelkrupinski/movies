@@ -115,7 +115,7 @@ struct CityResolverView: View {
             }
         }
         .task {
-            stage = CityGateStage.start(forced: forcedCity, awaitingExplicitPick: prefs.awaitingExplicitCityPick)
+            stage = CityGateStage.start(forced: forcedCity, explicitPick: prefs.awaitingExplicitCityPick ? .owed : .notOwed)
             guard stage == .resolving else { return }
             stage = .located(await resolver.resolve(in: prefs.selectedCountry.code, cities: catalog.cities).city)
         }

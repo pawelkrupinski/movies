@@ -271,15 +271,15 @@ final class StateSyncService: PreferencesEditListener {
     private func fetchLanguage() async throws {
         let confirmedBeforeFetch = languagePushesConfirmed
         let account = try await languageClient.fetch()
-        if languagePushesConfirmed == confirmedBeforeFetch { settleLanguage(account, adoptOnly: false) }
+        if languagePushesConfirmed == confirmedBeforeFetch { settleLanguage(account, policy: .offerToAccount) }
     }
 
     /// Settle the `account`'s pick against this device's: a pick to push is
     /// only marked owed here, and its sender sends it. Either way the account
     /// is known to hold what it answered, so a pick back to it is no change.
-    private func settleLanguage(_ account: String?, adoptOnly: Bool) {
+    private func settleLanguage(_ account: String?, policy: LocalPickPolicy) {
         let settlement = languageSettlement(accountLanguage: account, localLanguage: prefs.explicitLanguage,
-                                            adoptOnly: adoptOnly, pending: pendingLanguage)
+                                            policy: policy, pending: pendingLanguage)
         switch settlement {
         case .push(let language): pendingLanguage = language
         case .adopt(let language): adopt(language)
@@ -326,7 +326,7 @@ final class StateSyncService: PreferencesEditListener {
             failure = error
         }
         let outcome = languagePushOutcome(failure: failure, sent: pending, pending: pendingLanguage,
-                                          pickedMeanwhile: languagePicks != picksBeforeSend)
+                                          meanwhile: languagePicks == picksBeforeSend ? .none : .picked)
         switch outcome {
         case .landed:
             confirmed(pending)
@@ -356,7 +356,7 @@ final class StateSyncService: PreferencesEditListener {
         accountLanguage = nil
         pendingLanguage = nil
         await AppLog.attempt("language fetch") {
-            if let account = try await languageClient.fetch() { settleLanguage(account, adoptOnly: true) }
+            if let account = try await languageClient.fetch() { settleLanguage(account, policy: .adoptOnly) }
         }
     }
 
@@ -436,7 +436,7 @@ final class StateSyncService: PreferencesEditListener {
     func languageChanged(to language: String) {
         guard !adopting else { return }
         languagePicks += 1
-        switch localPickRoute(pick: language, accountLanguage: accountLanguage, pushOnTheWire: languageSendTask != nil) {
+        switch localPickRoute(pick: language, accountLanguage: accountLanguage, wire: languageSendTask == nil ? .idle : .busy) {
         case .alreadyHeld:
             pendingLanguage = nil
             languagePushDebouncer.cancel()

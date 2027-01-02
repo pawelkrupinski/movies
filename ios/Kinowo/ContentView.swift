@@ -81,7 +81,7 @@ struct ContentView: View {
     }
 
     private func showSwipeHintIfDue() {
-        feedback.maybeShowSwipeHint(hasFilms: !store.films.isEmpty, prefs: prefs, now: clock.now())
+        feedback.maybeShowSwipeHint(store.films.isEmpty ? .empty : .landed, prefs: prefs, now: clock.now())
     }
 
     var body: some View {
@@ -94,7 +94,7 @@ struct ContentView: View {
                 // every geometry measurement against the real window. See
                 // `interfaceOrientation`.
                 .id(rotationGeneration)
-                .background(InterfaceOrientationReader { adoptOrientation(landscape: $0) })
+                .background(InterfaceOrientationReader { adoptOrientation($0) })
                 // Card widths, the detail poster and the top bar's scale all derive
                 // from the live window width rather than `UIScreen` at launch, so they
                 // follow rotation and iPhone Duo fold / unfold.
@@ -254,9 +254,9 @@ struct ContentView: View {
         Task { await sync?.reconcileCurrentCountry() }
     }
 
-    private func adoptOrientation(landscape: Bool) {
-        if interfaceOrientation.isRotation(to: landscape) { rotationGeneration += 1 }
-        interfaceOrientation = ReportedOrientation(landscape: landscape)
+    private func adoptOrientation(_ orientation: ReportedOrientation) {
+        if interfaceOrientation.isRotation(to: orientation) { rotationGeneration += 1 }
+        interfaceOrientation = orientation
     }
 
     private func offerAreaPickerIfFirstVisit(to catalog: CinemaCatalog) {
@@ -400,9 +400,11 @@ struct ContentView: View {
 
     /// The listing of one `TabView` page (one per `DateFilter` preset).
     private func films(for date: DateFilter) -> [Film] {
-        filters.films(from: store.films, date: date, query: search, hidden: prefs.hiddenFilms,
-                      disabledCinemas: prefs.disabledCinemas, now: clock.now(), zone: cityZone,
-                      impliedVersion: FilmTagPills.impliedVersions[prefs.selectedCountry.code])
+        filters.films(from: store.films,
+                      picks: ListingPicks(date: date, query: search, hidden: prefs.hiddenFilms,
+                                          disabledCinemas: prefs.disabledCinemas),
+                      at: ListingMoment(now: clock.now(), zone: cityZone,
+                                        impliedVersion: FilmTagPills.impliedVersions[prefs.selectedCountry.code]))
     }
 
     /// The selected city's zone: what "today" means for its listings.

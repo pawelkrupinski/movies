@@ -10,17 +10,25 @@ import Foundation
 ///  - never again once the user has swiped at least once, and
 ///  - otherwise at most once per calendar day.
 enum SwipeHint {
-    static func shouldShow(hasSwiped: Bool, lastShownDate: String, today: String) -> Bool {
-        !hasSwiped && lastShownDate != today
+    /// Whether the user has found the swipe yet.
+    enum Gesture { case undiscovered, swiped }
+    /// Whether this appearance of the listing has asked already.
+    enum Evaluation { case pending, done }
+    /// Whether a repertoire has landed.
+    enum Listing { case empty, landed }
+
+    static func shouldShow(_ gesture: Gesture, lastShownDate: String, today: String) -> Bool {
+        gesture == .undiscovered && lastShownDate != today
     }
 
     /// What the listing does with the hint when it asks: wait (it already asked this appearance, or no
     /// repertoire has landed yet), note that it asked and show nothing, or note it and show the hint.
     enum Verdict: Equatable { case wait, skip, show }
 
-    static func verdict(evaluated: Bool, hasFilms: Bool, hasSwiped: Bool, lastShownDate: String, today: String) -> Verdict {
-        guard !evaluated, hasFilms else { return .wait }
-        return shouldShow(hasSwiped: hasSwiped, lastShownDate: lastShownDate, today: today) ? .show : .skip
+    static func verdict(_ evaluation: Evaluation, _ listing: Listing, _ gesture: Gesture,
+                        lastShownDate: String, today: String) -> Verdict {
+        guard evaluation == .pending, listing == .landed else { return .wait }
+        return shouldShow(gesture, lastShownDate: lastShownDate, today: today) ? .show : .skip
     }
 
     /// `yyyy-MM-dd` in the given calendar — the granularity of the once-a-day

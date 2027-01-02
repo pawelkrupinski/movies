@@ -19,6 +19,7 @@ struct CinemaFilterSectionView: View {
     @Environment(\.locale) private var locale
 
     @State private var openAreas: Set<String> = []
+    private static let areaToggleSeconds = 0.18
 
     private var section: CinemaFilterSection {
         CinemaFilterSection(catalog: catalog, disabled: prefs.disabledCinemas)
@@ -32,7 +33,7 @@ struct CinemaFilterSectionView: View {
                 checkboxRow(
                     check: section.allCheck,
                     label: localizedString("cinemafilter.all_cinemas", locale: locale),
-                    bold: true,
+                    style: .master,
                     identifier: A11y.CinemaFilter.all
                 ) {
                     prefs.setDisabledCinemas(section.togglingAll())
@@ -49,7 +50,7 @@ struct CinemaFilterSectionView: View {
             ForEach(catalog.areas) { area in areaGroup(area) }
         } else {
             ForEach(catalog.seasonOrdered(catalog.cinemas), id: \.self) { cinema in
-                cinemaRow(cinema, indent: false)
+                cinemaRow(cinema, style: .cinema)
             }
         }
     }
@@ -74,38 +75,39 @@ struct CinemaFilterSectionView: View {
                 .accessibilityIdentifier("\(A11y.CinemaFilter.areaTogglePrefix).\(area.slug)")
 
                 AreaHeaderButton(area: area, open: open) {
-                    withAnimation(.easeInOut(duration: 0.18)) { openAreas.formSymmetricDifference([area.slug]) }
+                    withAnimation(.easeInOut(duration: Self.areaToggleSeconds)) { openAreas.formSymmetricDifference([area.slug]) }
                 }
             }
 
             if open {
                 ForEach(catalog.seasonOrdered(area.cinemas), id: \.self) { cinema in
-                    cinemaRow(cinema, indent: true)
+                    cinemaRow(cinema, style: .cinemaInArea)
                 }
             }
         }
     }
 
-    private func cinemaRow(_ cinema: String, indent: Bool) -> some View {
+    private func cinemaRow(_ cinema: String, style: RowStyle) -> some View {
         checkboxRow(
             check: section.check(ofCinema: cinema),
             label: CinemaSection.pillName(for: cinema),
             // An out-of-season venue (open-air, drive-in) says when it is back.
             subtitle: catalog.backInSeasonLine(of: cinema, language: languageCode),
-            bold: false,
-            indent: indent,
+            style: style,
             identifier: "\(A11y.CinemaFilter.cinemaPrefix).\(cinema)"
         ) {
             prefs.setDisabledCinemas(section.toggling(cinema: cinema))
         }
     }
 
+    /// The "all cinemas" master row (bold), a flat city's cinema, or one indented under its area.
+    private enum RowStyle { case master, cinema, cinemaInArea }
+
     private func checkboxRow(
         check: CinemaFilterSection.Check,
         label: String,
         subtitle: String? = nil,
-        bold: Bool,
-        indent: Bool = false,
+        style: RowStyle,
         identifier: String,
         action: @escaping () -> Void
     ) -> some View {
@@ -113,14 +115,14 @@ struct CinemaFilterSectionView: View {
             HStack(spacing: 8) {
                 CheckGlyph(check: check)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(label).fontWeight(bold ? .semibold : .regular)
+                    Text(label).fontWeight(style == .master ? .semibold : .regular)
                     if let subtitle {
                         Text(subtitle).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.leading, indent ? 26 : 0)
+            .padding(.leading, style == .cinemaInArea ? 26 : 0)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

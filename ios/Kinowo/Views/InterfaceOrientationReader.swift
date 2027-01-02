@@ -5,10 +5,10 @@ import UIKit
 enum ReportedOrientation {
     case unreported, portrait, landscape
 
-    init(landscape: Bool) { self = landscape ? .landscape : .portrait }
+    init(_ interface: UIInterfaceOrientation) { self = interface.isLandscape ? .landscape : .portrait }
 
-    /// Whether a report of `landscape` is a rotation: not the launch's first report, and a change.
-    func isRotation(to landscape: Bool) -> Bool { self != .unreported && self != ReportedOrientation(landscape: landscape) }
+    /// Whether a report of `next` is a rotation: not the launch's first report, and a change.
+    func isRotation(to next: ReportedOrientation) -> Bool { self != .unreported && self != next }
 }
 
 /// Reports whether the hosting window scene is in a landscape interface
@@ -22,9 +22,9 @@ enum ReportedOrientation {
 /// phone. The iPhone Duo's unfolded inner display (669 x 951 pt) is regular
 /// in both orientations, so it never flipped there and the grid kept the
 /// other orientation's columns: clipped at both edges in portrait.
-typealias InterfaceOrientationReader = WindowReader<Bool, InterfaceOrientationView>
+typealias InterfaceOrientationReader = WindowReader<ReportedOrientation, InterfaceOrientationView>
 
-final class InterfaceOrientationView: WindowReaderView<Bool> {
+final class InterfaceOrientationView: WindowReaderView<ReportedOrientation> {
     private var observation: NSKeyValueObservation?
 
     override func didMoveToWindow() {
@@ -33,8 +33,8 @@ final class InterfaceOrientationView: WindowReaderView<Bool> {
             [weak self] scene, _ in
             // UIKit changes a scene's geometry on the main thread, so its observation is told there.
             MainActor.assumeIsolated {
-                let landscape = scene.effectiveGeometry.interfaceOrientation.isLandscape
-                DispatchQueue.main.async { self?.onChange?(landscape) }
+                let orientation = ReportedOrientation(scene.effectiveGeometry.interfaceOrientation)
+                DispatchQueue.main.async { self?.onChange?(orientation) }
             }
         }
     }

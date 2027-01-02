@@ -51,21 +51,6 @@ final class DetailsCacheTests: XCTestCase {
         XCTAssertNil(cache.load(deployment: germany, city: "berlin"))
     }
 
-    /// See `RepertoireCacheLastModifiedTests`: a 304 vouches for the cached
-    /// entry, so an empty caller adopts it rather than staying empty.
-    func testNotModifiedHandsBackTheCachedBodyWhenTheCallerHasNothing() {
-        let details = [FilmDetails(title: "A", synopsis: "opis", trailerURLs: [])]
-        cache.save(details, deployment: germany, city: "berlin", lastModified: "x")
-        XCTAssertEqual(cache.bodyForNotModified(
-            callerIsEmpty: true, deployment: germany, city: "berlin"), details)
-    }
-
-    func testNotModifiedLeavesANonEmptyCallerAlone() {
-        cache.save([], deployment: germany, city: "berlin", lastModified: "x")
-        XCTAssertNil(cache.bodyForNotModified(
-            callerIsEmpty: false, deployment: germany, city: "berlin"))
-    }
-
     func testLastModifiedReturnsNilWhenNotSaved() async {
         cache.remove()
         let stamp = await cache.lastModified(deployment: poland, city: "poznan")

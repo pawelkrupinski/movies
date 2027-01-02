@@ -162,6 +162,6 @@ struct AreaSelection: Hashable {
 
     /// Select all / deselect all. A tap on a mixed master row selects
     /// everything first — what a user reaching for it while some are ticked
-    /// means — which is what `!allKept` gives.
-    mutating func setAll(_ on: Bool) { kept = on ? Set(all) : [] }
+    /// means.
+    mutating func toggleAll() { kept = allKept ? [] : Set(all) }
 }

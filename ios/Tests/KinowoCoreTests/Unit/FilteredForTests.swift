@@ -45,8 +45,7 @@ final class FilteredForTests: XCTestCase, ListingFixtures {
         // Only Helonki has a 3D slot — disabling Helonki plus a 3D filter
         // leaves nothing.
         let result = fixture().filteredFor(
-            date: .anytime, format: f, query: "",
-            hidden: [], disabledCinemas: ["Helonki"], now: now
+            ListingPicks(disabledCinemas: ["Helonki"]), format: f, at: ListingMoment(now: now)
         )
         XCTAssertTrue(result.isEmpty)
     }
@@ -55,8 +54,7 @@ final class FilteredForTests: XCTestCase, ListingFixtures {
         var f = FormatFilter()
         f.dimension = "3D"
         let result = fixture().filteredFor(
-            date: .anytime, format: f, query: "",
-            hidden: [], now: now
+            ListingPicks(), format: f, at: ListingMoment(now: now)
         )
         XCTAssertEqual(result.map(\.title), ["Mandalorian and Grogu"])
         let mando = result[0]
@@ -68,8 +66,8 @@ final class FilteredForTests: XCTestCase, ListingFixtures {
 
     func testCombinedFiltersIntersect() {
         let result = fixture().filteredFor(
-            date: .today, format: .empty, query: "Mand",
-            hidden: ["Title2"], disabledCinemas: ["Apollo", "Muza"], now: now
+            ListingPicks(date: .today, query: "Mand", hidden: ["Title2"], disabledCinemas: ["Apollo", "Muza"]),
+            at: ListingMoment(now: now)
         )
         XCTAssertEqual(result.map(\.title), ["Mandalorian and Grogu"])
         let todayDay = result[0].showings[0]
@@ -83,9 +81,7 @@ final class FilteredForTests: XCTestCase, ListingFixtures {
         ]
 
         let filtered = films.filteredFor(
-            date: .today, format: .empty, query: "",
-            hidden: [],
-            now: now
+            ListingPicks(date: .today), at: ListingMoment(now: now)
         )
         XCTAssertEqual(filtered.map(\.title), ["A"])
         XCTAssertEqual(filtered[0].showings.map(\.date), [today])

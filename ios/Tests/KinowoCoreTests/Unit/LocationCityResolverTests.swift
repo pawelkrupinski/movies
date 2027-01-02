@@ -237,7 +237,7 @@ final class LocationCityResolverTests: XCTestCase {
         await waitUntil { requester.locationRequests == 1 } // the resolver is now awaiting the fix
         XCTAssertEqual(requester.locationRequests, 1)
 
-        resolver.fixFailed(transient: true)
+        resolver.fixFailed(.transient)
         XCTAssertEqual(requester.locationRequests, 2, "a transient miss is retried, not surrendered to")
         resolver.deliverFix(lat: 52.4064, lon: 16.9252)
 
@@ -256,7 +256,7 @@ final class LocationCityResolverTests: XCTestCase {
         await waitUntil { requester.locationRequests == 1 } // armed at the clock's start, due 30 s on
         clock.advance(by: 31)
 
-        resolver.fixFailed(transient: true)
+        resolver.fixFailed(.transient)
 
         let result = await outcome
         XCTAssertEqual(result, .unavailable)
@@ -269,7 +269,7 @@ final class LocationCityResolverTests: XCTestCase {
 
         async let outcome = resolver.resolve(in: "pl", cities: cities)
         await waitUntil { requester.locationRequests == 1 } // the resolver is now awaiting the fix
-        resolver.fixFailed(transient: false)
+        resolver.fixFailed(.final)
 
         let result = await outcome
         XCTAssertEqual(result, .unavailable)

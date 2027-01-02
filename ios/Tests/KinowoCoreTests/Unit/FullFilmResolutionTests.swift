@@ -28,8 +28,7 @@ final class FullFilmResolutionTests: XCTestCase, ListingFixtures {
 
         // What the "Dziś" grid page hands the detail screen: only today.
         let gridCopy = store.filteredFor(
-            date: .today, format: .empty, query: "",
-            hidden: [], now: now
+            ListingPicks(date: .today), at: ListingMoment(now: now)
         )
         XCTAssertEqual(gridCopy.first?.showings.map(\.date), ["2026-05-22"],
                        "Precondition: the day-page grid copy is pruned to one day")

@@ -326,10 +326,10 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
     /// up, which is exactly what a first launch looks like — so ask again while
     /// there is still time on the deadline instead of throwing the gate away on
     /// the first stumble.
-    func fixFailed(transient: Bool) {
+    func fixFailed(_ failure: FixFailure) {
         guard isAwaitingOutcome else { return }
         let now = clock.now()
-        switch FixRetry.of(transient: transient, deadline: fixDeadline, now: now) {
+        switch FixRetry.of(failure, deadline: fixDeadline, now: now) {
         case .askAgain:
             log.notice("gate: no fix yet — asking again")
             requester.requestLocation()
@@ -407,7 +407,7 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let loc = locations.last else {
-            Task { @MainActor in self.fixFailed(transient: true) }
+            Task { @MainActor in self.fixFailed(.transient) }
             return
         }
         let lat = loc.coordinate.latitude
@@ -421,7 +421,7 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
         let code = (error as? CLError)?.code.rawValue ?? -1
         Task { @MainActor in
             self.log.notice("gate: CoreLocation failed, code=\(code, privacy: .public) transient=\(transient, privacy: .public)")
-            self.fixFailed(transient: transient)
+            self.fixFailed(transient ? .transient : .final)
         }
     }
 }

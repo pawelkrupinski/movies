@@ -285,6 +285,10 @@ private struct ShowtimeBadge: View {
         green: ShowtimePillMetrics.outsideTextRGB.green,
         blue: ShowtimePillMetrics.outsideTextRGB.blue)
 
+    /// How long a press holds before the room name shows, and how long the tooltip takes to fade.
+    private static let roomPressSeconds = 0.3
+    private static let tooltipFadeSeconds = 0.1
+
     var body: some View {
         let room = showtime.displayRoom
         let pill = pillView(room: room)
@@ -299,7 +303,7 @@ private struct ShowtimeBadge: View {
         if let room {
             pill
                 .onTapGesture { if let url = showtime.bookingURL { openURL(url) } }
-                .onLongPressGesture(minimumDuration: 0.3) {
+                .onLongPressGesture(minimumDuration: Self.roomPressSeconds) {
                     holding = true
                 } onPressingChanged: { pressing in
                     if !pressing { holding = false }
@@ -337,7 +341,7 @@ private struct ShowtimeBadge: View {
                 roomTooltip(room)
             }
         }
-        .animation(.easeOut(duration: 0.1), value: holding)
+        .animation(.easeOut(duration: Self.tooltipFadeSeconds), value: holding)
     }
 
     // Sits 15 pt above the pill (the finger is parked right on it during the

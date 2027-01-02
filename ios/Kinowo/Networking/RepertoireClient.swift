@@ -55,18 +55,18 @@ final class RepertoireStore {
     private var catalogCitySlug: String?
 
     /// `base` is the bare host (`https://kinowo.net`); the fetch URL is
-    /// `…/{citySlug}/api/repertoire`. `citySlug` defaults to the fallback
+    /// `…/{citySlug}/api/repertoire`. `address.citySlug` defaults to the fallback
     /// city so the existing default-init call sites (UI-test fixture, tuning
     /// screen) keep working; the app points it at the resolved city via
     /// `use(citySlug:)` once the first-launch gate lands. `posters` is the
     /// composition root's `PosterStore`, the one the grid's images read.
-    init(base: URL = kinowoBaseURL, citySlug: String = City.default.slug, session: URLSession = .shared,
+    init(at address: ListingAddress = ListingAddress(), session: URLSession = .shared,
          cache: ConditionalPayloadCache<Film>, posters: PosterStore,
          clock: any Clock, launch: LaunchEnvironment = .empty) {
         self.clock = clock
         self.launch = launch
         endpoint = ConditionalListEndpoint(
-            base: base, citySlug: citySlug, endpoint: "repertoire", cache: cache, session: session)
+            base: address.base, citySlug: address.citySlug, endpoint: "repertoire", cache: cache, session: session)
         self.session = session
         self.posters = posters
     }

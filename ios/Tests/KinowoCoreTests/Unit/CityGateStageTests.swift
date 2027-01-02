@@ -7,16 +7,16 @@ final class CityGateStageTests: XCTestCase {
     private let poznan = City(slug: "poznan", name: "Poznań", lat: 52.4, lon: 16.9, country: "pl")
 
     func testAForcedCityIsConfirmedAtOnceWhateverTheUserIsOwed() {
-        XCTAssertEqual(CityGateStage.start(forced: poznan, awaitingExplicitPick: false), .confirming(poznan))
-        XCTAssertEqual(CityGateStage.start(forced: poznan, awaitingExplicitPick: true), .confirming(poznan))
+        XCTAssertEqual(CityGateStage.start(forced: poznan, explicitPick: .notOwed), .confirming(poznan))
+        XCTAssertEqual(CityGateStage.start(forced: poznan, explicitPick: .owed), .confirming(poznan))
     }
 
     func testAUserWhoNamedACountryIsOwedTheListNotAFix() {
-        XCTAssertEqual(CityGateStage.start(forced: nil, awaitingExplicitPick: true), .choosing(nearest: nil))
+        XCTAssertEqual(CityGateStage.start(forced: nil, explicitPick: .owed), .choosing(nearest: nil))
     }
 
     func testOtherwiseTheGateAsksTheResolver() {
-        XCTAssertEqual(CityGateStage.start(forced: nil, awaitingExplicitPick: false), .resolving)
+        XCTAssertEqual(CityGateStage.start(forced: nil, explicitPick: .notOwed), .resolving)
     }
 
     func testTheResolversAnswerIsAConfirmationOrTheList() {

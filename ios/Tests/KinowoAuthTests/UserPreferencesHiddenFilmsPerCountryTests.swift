@@ -78,13 +78,13 @@ final class UserPreferencesHiddenFilmsPerCountryTests: ScratchDefaultsTestCase {
     /// where it has none, and nothing at all happens without a legacy set.
     func testTheLegacySettlementFoldsOnlyIntoACountryWithNoSetOfItsOwn() {
         let forgotten = ["hiddenFilms", "etags"]
-        let folded = UserPreferences.legacySettlement(legacy: ["A"], ownKey: "hiddenFilms_pl", hasOwn: false, forgotten: forgotten)
+        let folded = UserPreferences.legacySettlement(legacy: ["A"], ownKey: "hiddenFilms_pl", own: .absent, forgotten: forgotten)
         XCTAssertEqual(folded.writes, ["hiddenFilms_pl": ["A"]])
         XCTAssertEqual(folded.removals, forgotten)
-        let kept = UserPreferences.legacySettlement(legacy: ["A"], ownKey: "hiddenFilms_pl", hasOwn: true, forgotten: forgotten)
+        let kept = UserPreferences.legacySettlement(legacy: ["A"], ownKey: "hiddenFilms_pl", own: .present, forgotten: forgotten)
         XCTAssertTrue(kept.writes.isEmpty)
         XCTAssertEqual(kept.removals, forgotten)
-        let none = UserPreferences.legacySettlement(legacy: nil, ownKey: "hiddenFilms_pl", hasOwn: false, forgotten: forgotten)
+        let none = UserPreferences.legacySettlement(legacy: nil, ownKey: "hiddenFilms_pl", own: .absent, forgotten: forgotten)
         XCTAssertTrue(none.writes.isEmpty)
         XCTAssertTrue(none.removals.isEmpty)
     }

@@ -217,7 +217,7 @@ struct FilmDetailView: View {
         // identical to Android's `meta_*` strings.
         VStack(alignment: .leading, spacing: style.metaBlockSpacing) {
             metaBlock(label: localizedString("filmdetail.meta_synopsis", locale: locale),
-                      value: filmDetails?.synopsis, markdown: true)
+                      value: filmDetails?.synopsis, text: { Text(SynopsisMarkdown.attributed($0)) })
             metaBlock(label: localizedString("filmdetail.meta_director", locale: locale),
                       value: joined(film.directors))
             metaBlock(label: localizedString("filmdetail.meta_cast", locale: locale),
@@ -233,18 +233,18 @@ struct FilmDetailView: View {
         values.isEmpty ? nil : values.joined(separator: ", ")
     }
 
-    /// `markdown: true` only for the synopsis — it carries `**bold**`/`*italic*`
+    /// `text` draws the value; only the synopsis passes its own — it carries `**bold**`/`*italic*`
     /// + newlines (see `SynopsisMarkdown`). Director/cast/countries are plain
     /// comma-joined strings and must render verbatim.
     @ViewBuilder
-    private func metaBlock(label: String, value: String?, markdown: Bool = false) -> some View {
+    private func metaBlock(label: String, value: String?, text: (String) -> Text = { Text($0) }) -> some View {
         if let value, !value.isEmpty {
             VStack(alignment: .leading, spacing: style.metaLabelToValue) {
                 Text(label.uppercased())
                     .font(.system(size: style.metaLabelFontSize, weight: .semibold))
                     .foregroundColor(.secondary)
                     .tracking(0.6)
-                (markdown ? Text(SynopsisMarkdown.attributed(value)) : Text(value))
+                text(value)
                     .font(.system(size: style.metaValueFontSize))
                     .foregroundColor(Color(white: 0.87))
                     .fixedSize(horizontal: false, vertical: true)

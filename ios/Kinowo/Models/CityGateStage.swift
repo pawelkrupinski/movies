@@ -12,12 +12,15 @@ enum CityGateStage: Equatable {
     /// different one can pre-suppress the "you're nearer …" prompt that would fire the instant the gate flips.
     case choosing(nearest: City?)
 
+    /// Whether the user just named a country and is owed its city list.
+    enum ExplicitPick { case owed, notOwed }
+
     /// Where the gate starts: a city forced from outside (the UI tests' `KINOWO_FORCE_DETECTED_CITY`) is
     /// confirmed at once; a user who just named a country is owed that country's list — not a location fix,
     /// and not the permission dialog taking one would raise; otherwise the resolver is asked.
-    static func start(forced: City?, awaitingExplicitPick: Bool) -> CityGateStage {
+    static func start(forced: City?, explicitPick: ExplicitPick) -> CityGateStage {
         if let forced { return .confirming(forced) }
-        return awaitingExplicitPick ? .choosing(nearest: nil) : .resolving
+        return explicitPick == .owed ? .choosing(nearest: nil) : .resolving
     }
 
     /// The stage after the resolver answered: the city it found, or the list when it found none.

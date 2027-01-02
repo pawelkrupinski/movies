@@ -91,11 +91,12 @@ final class CinemaFilterSectionTests: XCTestCase {
         for t in v.toggles {
             let catalog = v.catalogs[t.catalog]!.value
             let section = CinemaFilterSection(catalog: catalog, disabled: Set(t.disabled))
+            let mark: CinemaFilterSection.Mark = t.enabled ? .ticked : .unticked
             let result: Set<String>
             switch t.op {
-            case "cinema": result = section.setting(cinema: t.target!, enabled: t.enabled)
-            case "area": result = section.setting(area: catalog.areas.first { $0.slug == t.target }!, enabled: t.enabled)
-            default: result = section.settingAll(enabled: t.enabled)
+            case "cinema": result = section.setting(cinema: t.target!, to: mark)
+            case "area": result = section.setting(area: catalog.areas.first { $0.slug == t.target }!, to: mark)
+            default: result = section.settingAll(to: mark)
             }
             XCTAssertEqual(result, Set(t.result), t.name)
         }

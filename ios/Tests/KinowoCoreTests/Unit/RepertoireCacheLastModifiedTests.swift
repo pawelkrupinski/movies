@@ -55,36 +55,6 @@ final class RepertoireCacheLastModifiedTests: XCTestCase {
         XCTAssertEqual(cache.load(deployment: germany, city: "berlin")?.count, 0)
     }
 
-    // MARK: - what a 304 means
-    //
-    // The conditional header vouches for the CACHED entry, not for whatever the
-    // caller happens to be holding. A cold launch reads the disk cache before a
-    // deep link re-points the store, so the read can be skipped for the wrong
-    // city and leave the caller empty — and a 304 taken at face value then
-    // strands an empty listing on a city that has a full one. That is the
-    // second half of the "no screenings" bug.
-
-    func testNotModifiedHandsBackTheCachedBodyWhenTheCallerHasNothing() {
-        cache.save([], deployment: germany, city: "berlin", lastModified: "x")
-        XCTAssertNotNil(cache.bodyForNotModified(
-            callerIsEmpty: true, deployment: germany, city: "berlin"))
-    }
-
-    /// A caller that already holds the listing keeps it — no needless re-read,
-    /// and no chance of clobbering a fresher in-memory copy.
-    func testNotModifiedLeavesANonEmptyCallerAlone() {
-        cache.save([], deployment: germany, city: "berlin", lastModified: "x")
-        XCTAssertNil(cache.bodyForNotModified(
-            callerIsEmpty: false, deployment: germany, city: "berlin"))
-    }
-
-    /// A 304 from another deployment can't be honoured with this entry either.
-    func testNotModifiedHandsBackNothingForADifferentDeployment() {
-        cache.save([], deployment: poland, city: "berlin", lastModified: "x")
-        XCTAssertNil(cache.bodyForNotModified(
-            callerIsEmpty: true, deployment: germany, city: "berlin"))
-    }
-
     func testLastModifiedReturnsNilWhenNotSaved() async {
         cache.remove()
         let stamp = await cache.lastModified(deployment: poland, city: "poznan")

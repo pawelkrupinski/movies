@@ -27,7 +27,7 @@ final class RepertoireStoreReloadPruningTests: XCTestCase {
     }
 
     private func makeStore(clock: FixedClock = .reference) -> RepertoireStore {
-        RepertoireStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache,
+        RepertoireStore(at: ListingAddress(base: deployment, citySlug: city), session: URLProtocolStub.session(), cache: cache,
                         posters: .throwaway(), clock: clock)
     }
 
@@ -118,7 +118,7 @@ final class RepertoireStoreReloadPruningTests: XCTestCase {
     /// A 304 response vouches only for the BODY being unchanged since it was
     /// cached, not for it still being current — the cached body can carry a
     /// screening time that has since crossed the 30-minute cutoff.
-    /// `ConditionalPayloadCache.bodyForNotModified` only hands back the cached entry
+    /// A 304 only hands back the cached entry
     /// when the caller is holding nothing, so a fresh store (never
     /// `loadCachedData()`-primed) is what exercises that path.
     func testReloadPrunesAStaleScreeningReplayedByA304() async throws {

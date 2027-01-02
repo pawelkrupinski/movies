@@ -19,9 +19,9 @@ final class FixPolicyTests: XCTestCase {
     func testOnlyATransientFailureWithTimeLeftIsAskedAgain() {
         let now = Date(timeIntervalSince1970: 1_000)
         let later = now.addingTimeInterval(5)
-        XCTAssertEqual(FixRetry.of(transient: true, deadline: later, now: now), .askAgain)
-        XCTAssertEqual(FixRetry.of(transient: false, deadline: later, now: now), .giveUp, "a final error")
-        XCTAssertEqual(FixRetry.of(transient: true, deadline: now, now: now), .giveUp, "out of time")
-        XCTAssertEqual(FixRetry.of(transient: true, deadline: nil, now: now), .giveUp, "no deadline armed")
+        XCTAssertEqual(FixRetry.of(.transient, deadline: later, now: now), .askAgain)
+        XCTAssertEqual(FixRetry.of(.final, deadline: later, now: now), .giveUp, "a final error")
+        XCTAssertEqual(FixRetry.of(.transient, deadline: now, now: now), .giveUp, "out of time")
+        XCTAssertEqual(FixRetry.of(.transient, deadline: nil, now: now), .giveUp, "no deadline armed")
     }
 }

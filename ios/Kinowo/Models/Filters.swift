@@ -228,31 +228,21 @@ extension Sequence where Element == Film {
     /// fell out, drop a film whose every day fell out. A film stays
     /// visible as long as one badge somewhere still passes.
     func filteredFor(
-        date: DateFilter,
-        format: FormatFilter,
-        query: String,
-        hidden: Set<String>,
-        disabledCinemas: Set<String> = [],
-        excludedCountries: Set<String> = [],
-        excludedGenres: Set<String> = [],
-        excludedDirectors: Set<String> = [],
-        excludedCast: Set<String> = [],
-        now: Date,
-        zone: TimeZone = .warsaw,
-        impliedVersion: String? = nil
+        _ picks: ListingPicks,
+        format: FormatFilter = .empty,
+        excluding excluded: ExcludedAxes = ExcludedAxes(),
+        at moment: ListingMoment
     ) -> [Film] {
-        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let excluded = ExcludedAxes(countries: excludedCountries, genres: excludedGenres,
-                                    directors: excludedDirectors, cast: excludedCast)
+        let trimmedQuery = picks.query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return compactMap { film in
-            if hidden.contains(film.title) { return nil }
+            if picks.hidden.contains(film.title) { return nil }
             if !trimmedQuery.isEmpty && !film.matchesSearch(trimmedQuery) { return nil }
             if excluded.rules(out: film) { return nil }
             let days: [DayShowings] = film.showings.compactMap { day in
-                if !date.matches(date: day.date, now: now, zone: zone) { return nil }
+                if !picks.date.matches(date: day.date, now: moment.now, zone: moment.zone) { return nil }
                 let cinemas: [CinemaShowings] = day.cinemas.compactMap { cg in
-                    if disabledCinemas.contains(cg.cinema) { return nil }
-                    return cg.keeping { format.isEmpty || format.matches(showtime: $0, impliedVersion: impliedVersion) }
+                    if picks.disabledCinemas.contains(cg.cinema) { return nil }
+                    return cg.keeping { format.isEmpty || format.matches(showtime: $0, impliedVersion: moment.impliedVersion) }
                 }
                 guard !cinemas.isEmpty else { return nil }
                 return DayShowings(date: day.date, label: day.label, cinemas: cinemas)
@@ -315,14 +305,31 @@ extension Sequence where Element == Film {
     }
 }
 
+/// What narrows a listing apart from the Filtry sheet's session axes: the day page, the search box and the
+/// persisted picks (hidden films, unticked cinemas).
+struct ListingPicks {
+    var date: DateFilter = .anytime
+    var query = ""
+    var hidden: Set<String> = []
+    var disabledCinemas: Set<String> = []
+}
+
+/// When and where a listing is read: the clock, the city's zone and the country's version of a slot naming
+/// none (`FilmTagPills.impliedVersions`: Poland's NAP).
+struct ListingMoment {
+    var now: Date
+    var zone: TimeZone = .warsaw
+    var impliedVersion: String? = nil
+}
+
 /// The multi-value filter axes as EXCLUSION sets: a film is ruled out when every value it
 /// carries on an axis is excluded. A film with no genre / director / cast listed is never ruled
 /// out by that axis; one with no country is ruled out by any country exclusion (as the web does).
-private struct ExcludedAxes {
-    let countries: Set<String>
-    let genres: Set<String>
-    let directors: Set<String>
-    let cast: Set<String>
+struct ExcludedAxes: Equatable {
+    var countries: Set<String> = []
+    var genres: Set<String> = []
+    var directors: Set<String> = []
+    var cast: Set<String> = []
 
     func rules(out film: Film) -> Bool {
         if !countries.isEmpty && Set(film.countries).isSubset(of: countries) { return true }

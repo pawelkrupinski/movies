@@ -29,32 +29,32 @@ final class LanguageSettlementTests: XCTestCase {
         let cases = try SharedVectors.load("language-settlement.json", as: Vectors.self).cases
         XCTAssertFalse(cases.isEmpty)
         for c in cases {
-            let settled = languageSettlement(accountLanguage: c.account, localLanguage: c.local, adoptOnly: c.adoptOnly, pending: c.pending)
+            let settled = languageSettlement(accountLanguage: c.account, localLanguage: c.local, policy: c.adoptOnly ? .adoptOnly : .offerToAccount, pending: c.pending)
             XCTAssertEqual(c.settlement, name(settled), c.why)
         }
     }
 
     func testAPushCarriesThePickOwedElseThisDevicesAndAnAdoptTheAccounts() {
-        XCTAssertEqual(.push("pl"), languageSettlement(accountLanguage: "de", localLanguage: "es", adoptOnly: false, pending: "pl"))
-        XCTAssertEqual(.push("es"), languageSettlement(accountLanguage: nil, localLanguage: "es", adoptOnly: false, pending: nil))
-        XCTAssertEqual(.adopt("de"), languageSettlement(accountLanguage: "de", localLanguage: "es", adoptOnly: false, pending: nil))
+        XCTAssertEqual(.push("pl"), languageSettlement(accountLanguage: "de", localLanguage: "es", policy: .offerToAccount, pending: "pl"))
+        XCTAssertEqual(.push("es"), languageSettlement(accountLanguage: nil, localLanguage: "es", policy: .offerToAccount, pending: nil))
+        XCTAssertEqual(.adopt("de"), languageSettlement(accountLanguage: "de", localLanguage: "es", policy: .offerToAccount, pending: nil))
     }
 
     func testAPushLandsOnlyWhenNothingNewerIsOwedAndIsRefusedOnlyWhileStillOwed() {
         let refused = LanguagePushRefused(statusCode: 400)
         let offline = URLError(.notConnectedToInternet)
-        XCTAssertEqual(.landed, languagePushOutcome(failure: nil, sent: "es", pending: "es", pickedMeanwhile: false))
-        XCTAssertEqual(.superseded, languagePushOutcome(failure: nil, sent: "es", pending: "es", pickedMeanwhile: true))
-        XCTAssertEqual(.superseded, languagePushOutcome(failure: nil, sent: "es", pending: "de", pickedMeanwhile: false))
-        XCTAssertEqual(.refused, languagePushOutcome(failure: refused, sent: "es", pending: "es", pickedMeanwhile: true))
-        XCTAssertEqual(.unconfirmed, languagePushOutcome(failure: refused, sent: "es", pending: "de", pickedMeanwhile: true))
-        XCTAssertEqual(.unconfirmed, languagePushOutcome(failure: offline, sent: "es", pending: "es", pickedMeanwhile: false))
+        XCTAssertEqual(.landed, languagePushOutcome(failure: nil, sent: "es", pending: "es", meanwhile: .none))
+        XCTAssertEqual(.superseded, languagePushOutcome(failure: nil, sent: "es", pending: "es", meanwhile: .picked))
+        XCTAssertEqual(.superseded, languagePushOutcome(failure: nil, sent: "es", pending: "de", meanwhile: .none))
+        XCTAssertEqual(.refused, languagePushOutcome(failure: refused, sent: "es", pending: "es", meanwhile: .picked))
+        XCTAssertEqual(.unconfirmed, languagePushOutcome(failure: refused, sent: "es", pending: "de", meanwhile: .picked))
+        XCTAssertEqual(.unconfirmed, languagePushOutcome(failure: offline, sent: "es", pending: "es", meanwhile: .none))
     }
 
     func testAPickBackToTheAccountsValueIsOwedOnlyWhileAPushIsOnTheWire() {
-        XCTAssertEqual(.alreadyHeld, localPickRoute(pick: "de", accountLanguage: "de", pushOnTheWire: false))
-        XCTAssertEqual(.owed, localPickRoute(pick: "de", accountLanguage: "de", pushOnTheWire: true))
-        XCTAssertEqual(.owed, localPickRoute(pick: "es", accountLanguage: "de", pushOnTheWire: false))
-        XCTAssertEqual(.owed, localPickRoute(pick: "de", accountLanguage: nil, pushOnTheWire: false))
+        XCTAssertEqual(.alreadyHeld, localPickRoute(pick: "de", accountLanguage: "de", wire: .idle))
+        XCTAssertEqual(.owed, localPickRoute(pick: "de", accountLanguage: "de", wire: .busy))
+        XCTAssertEqual(.owed, localPickRoute(pick: "es", accountLanguage: "de", wire: .idle))
+        XCTAssertEqual(.owed, localPickRoute(pick: "de", accountLanguage: nil, wire: .idle))
     }
 }

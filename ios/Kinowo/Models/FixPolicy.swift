@@ -17,6 +17,9 @@ enum HeldFixRoute<Fix> {
     }
 }
 
+/// How a fix attempt failed: CoreLocation may still answer (`transient`), or it will not.
+enum FixFailure { case transient, final }
+
 /// What a failed fix attempt does. `kCLErrorLocationUnknown` is CoreLocation saying "not yet", not "never" — the
 /// radios are warming up, which is exactly what a first launch looks like — so ask again while there is still time
 /// on the deadline instead of throwing the gate away on the first stumble.
@@ -25,8 +28,8 @@ enum FixRetry: Equatable {
     case giveUp
 
     /// `deadline` is when the in-flight request gives up, nil when none is armed.
-    static func of(transient: Bool, deadline: Date?, now: Date) -> FixRetry {
-        guard transient, let deadline, now < deadline else { return .giveUp }
+    static func of(_ failure: FixFailure, deadline: Date?, now: Date) -> FixRetry {
+        guard failure == .transient, let deadline, now < deadline else { return .giveUp }
         return .askAgain
     }
 }

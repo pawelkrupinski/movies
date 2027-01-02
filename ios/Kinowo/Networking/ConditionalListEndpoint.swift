@@ -8,6 +8,12 @@ import Foundation
 @testable import KinowoAuth
 #endif
 
+/// Which listing a store reads: the deployment's bare host and the city on it.
+struct ListingAddress {
+    var base: URL = kinowoBaseURL
+    var citySlug: String = City.default.slug
+}
+
 /// The `/{city}/api/{endpoint}` list fetch `RepertoireStore` and
 /// `DetailsStore` share: which deployment + city it points at, the
 /// Last-Modified conditional GET against a `ConditionalPayloadCache`, the
@@ -78,8 +84,10 @@ final class ConditionalListEndpoint<Payload: Codable & Sendable> {
             return .superseded
         case .notModified:
             lastReloadedAt = now
-            return .notModified(cached: cache.bodyForNotModified(
-                callerIsEmpty: callerIsEmpty(), deployment: deployment, city: city))
+            // A 304 vouches for the CACHED entry, which is the caller's copy only if the caller read it in.
+            // It may not have (a launch reads the disk before a deep link re-points the store), and taking the
+            // 304 at face value would then leave an empty listing on a city that has a full one.
+            return .notModified(cached: callerIsEmpty() ? cache.load(deployment: deployment, city: city) : nil)
         case .fresh(let decoded, body: let body, lastModified: let stamp):
             lastReloadedAt = now
             cache.saveInBackground(body: body, deployment: deployment, city: city, lastModified: stamp)

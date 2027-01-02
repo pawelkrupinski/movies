@@ -14,12 +14,15 @@ private let breathingGapBelowBar: CGFloat = 1.5
 /// stranded mid-scroll on the previous day's rows.
 private let gridTopAnchorID = "kinowo.grid.top"
 
+/// How long the scroll back to the top takes.
+private let scrollResetSeconds = 0.25
+
 private extension View {
     /// Quickly animate the enclosing `ScrollViewReader` back to `gridTopAnchorID`
     /// whenever `token` changes — a brief scroll up rather than an abrupt snap.
     func resetsScrollToTop<T: Equatable>(on token: T, using proxy: ScrollViewProxy) -> some View {
         onChange(of: token) {
-            withAnimation(.easeOut(duration: 0.25)) {
+            withAnimation(.easeOut(duration: scrollResetSeconds)) {
                 proxy.scrollTo(gridTopAnchorID, anchor: .top)
             }
         }
@@ -127,12 +130,9 @@ struct FilmGridView: View {
 /// (cinema → movie → screening) — the section header announces the
 /// cinema, so the inner cards run with `showCinemaHeaders=false` to
 /// drop the now-redundant per-card cinema label.
-///
-/// `showSectionHeaders` is false when a single cinema is pinned: the pill
-/// row already names it, so a per-section header would just repeat it.
 struct CinemaSectionedGridView<Header: View>: View {
+
     let sections: [CinemaSection]
-    let showSectionHeaders: Bool
     /// See `FilmGridView.scrollResetToken` — changing it (e.g. picking a
     /// different day) snaps the grid back to the top. Constant by default so
     /// the tuning screen / previews opt out.
@@ -140,11 +140,9 @@ struct CinemaSectionedGridView<Header: View>: View {
     let header: () -> Header
     @Environment(\.cinemaHeaderStyle) private var headerStyle
 
-    init(sections: [CinemaSection], showSectionHeaders: Bool = true,
-         scrollResetToken: AnyHashable = AnyHashable(0),
+    init(sections: [CinemaSection], scrollResetToken: AnyHashable = AnyHashable(0),
          @ViewBuilder header: @escaping () -> Header = { EmptyView() }) {
         self.sections = sections
-        self.showSectionHeaders = showSectionHeaders
         self.scrollResetToken = scrollResetToken
         self.header = header
     }
@@ -161,9 +159,7 @@ struct CinemaSectionedGridView<Header: View>: View {
                     LazyVStack(alignment: .leading, spacing: headerStyle.sectionSpacing) {
                         ForEach(sections) { section in
                             VStack(alignment: .leading, spacing: headerStyle.headerToGrid) {
-                                if showSectionHeaders {
-                                    sectionHeader(CinemaSection.pillName(for: section.cinema))
-                                }
+                                sectionHeader(CinemaSection.pillName(for: section.cinema))
                                 LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 12) {
                                     ForEach(section.films) { film in
                                         NavigationLink(value: film) {

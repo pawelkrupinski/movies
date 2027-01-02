@@ -118,17 +118,20 @@ struct PosterChainImage<Loading: View, NoPoster: View>: View {
             try? await Task.sleep(for: .seconds(delaySeconds))
             if Task.isCancelled { return }
             cycleAttempt += 1
-            restartFromPrimary(cancelPendingRetry: false)
+            restart()
             retryTask = nil
         }
     }
 
-    private func restartFromPrimary(cancelPendingRetry: Bool = true) {
-        if cancelPendingRetry {
-            retryTask?.cancel()
-            retryTask = nil
-            cycleAttempt = 0
-        }
+    /// Starts over, forgetting any retry still waiting and how far the backoff had got.
+    private func restartFromPrimary() {
+        retryTask?.cancel()
+        retryTask = nil
+        cycleAttempt = 0
+        restart()
+    }
+
+    private func restart() {
         index = 0
         exhausted = false
         generation += 1

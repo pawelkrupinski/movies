@@ -12,15 +12,21 @@ final class TransientFeedback {
     private(set) var dayLabel: String?
     private(set) var showSwipeHint = false
     /// Evaluated once per appearance, the moment the first repertoire load lands.
-    @ObservationIgnored private var swipeHintEvaluated = false
+    @ObservationIgnored private var swipeHintEvaluation = SwipeHint.Evaluation.pending
     @ObservationIgnored private var dayLabelTask: Task<Void, Never>?
     @ObservationIgnored private var swipeHintTask: Task<Void, Never>?
+
+    private static let fadeSeconds = 0.2
+    private static let dayLabelAppearSeconds = 0.1
+    private static let dayLabelShown: Duration = .milliseconds(700)
+    private static let swipeHintShown: Duration = .milliseconds(2500)
+    private static let swipeHintRetireSeconds = 0.3
 
     /// A day change: flash the new day's name and retire the onboarding hint.
     func didChangeDay(label: String) {
         showDayLabel(label)
         swipeHintTask?.cancel()
-        withAnimation(.easeInOut(duration: 0.2)) { showSwipeHint = false }
+        withAnimation(.easeInOut(duration: Self.fadeSeconds)) { showSwipeHint = false }
     }
 
     /// Flash the given day label in the middle of the screen for ~0.7 s,
@@ -28,36 +34,36 @@ final class TransientFeedback {
     /// back-to-back swipes don't leave the label stuck.
     private func showDayLabel(_ text: String) {
         dayLabelTask?.cancel()
-        withAnimation(.easeInOut(duration: 0.1)) { dayLabel = text }
-        dayLabelTask = retiring(after: .milliseconds(700)) {
-            withAnimation(.easeInOut(duration: 0.2)) { self.dayLabel = nil }
+        withAnimation(.easeInOut(duration: Self.dayLabelAppearSeconds)) { dayLabel = text }
+        dayLabelTask = retiring(after: Self.dayLabelShown) {
+            withAnimation(.easeInOut(duration: Self.fadeSeconds)) { self.dayLabel = nil }
         }
     }
 
     /// Evaluate (at most once per appearance) whether to flash the swipe hint,
     /// and if so show it for ~2.5 s. No-op until the first repertoire load has
     /// landed; the date gate + first-swipe rule live in `SwipeHint`.
-    func maybeShowSwipeHint(hasFilms: Bool, prefs: UserPreferences, now: Date) {
+    func maybeShowSwipeHint(_ listing: SwipeHint.Listing, prefs: UserPreferences, now: Date) {
         let today = SwipeHint.dayKey(now)
-        let verdict = SwipeHint.verdict(evaluated: swipeHintEvaluated, hasFilms: hasFilms, hasSwiped: prefs.hasSwipedScreens,
+        let verdict = SwipeHint.verdict(swipeHintEvaluation, listing, prefs.hasSwipedScreens ? .swiped : .undiscovered,
                                         lastShownDate: prefs.swipeHintShownDate, today: today)
         switch verdict {
         case .wait:
             break
         case .skip:
-            swipeHintEvaluated = true
+            swipeHintEvaluation = .done
         case .show:
-            swipeHintEvaluated = true
+            swipeHintEvaluation = .done
             presentSwipeHint(today: today, prefs: prefs)
         }
     }
 
     private func presentSwipeHint(today: String, prefs: UserPreferences) {
         prefs.markSwipeHintShown(today)
-        withAnimation(.easeInOut(duration: 0.2)) { showSwipeHint = true }
+        withAnimation(.easeInOut(duration: Self.fadeSeconds)) { showSwipeHint = true }
         swipeHintTask?.cancel()
-        swipeHintTask = retiring(after: .milliseconds(2500)) {
-            withAnimation(.easeInOut(duration: 0.3)) { self.showSwipeHint = false }
+        swipeHintTask = retiring(after: Self.swipeHintShown) {
+            withAnimation(.easeInOut(duration: Self.swipeHintRetireSeconds)) { self.showSwipeHint = false }
         }
     }
 

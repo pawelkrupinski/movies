@@ -28,6 +28,9 @@ struct CinemaFilterSection {
         }
     }
 
+    /// What a checkbox is set to.
+    enum Mark { case ticked, unticked }
+
     /// The current city's cinema universe + its optional area grouping.
     let catalog: CinemaCatalog
     /// The excluded set, GLOBAL across cities (see `UserPreferences`).
@@ -59,33 +62,35 @@ struct CinemaFilterSection {
     }
 
     /// The new excluded set after ticking/unticking one cinema.
-    func setting(cinema: String, enabled: Bool) -> Set<String> {
-        setting(cinemas: [cinema], enabled: enabled)
+    func setting(cinema: String, to mark: Mark) -> Set<String> {
+        setting(cinemas: [cinema], to: mark)
     }
 
     /// The new excluded set after ticking/unticking a whole area.
-    func setting(area: CinemaArea, enabled: Bool) -> Set<String> {
-        setting(cinemas: area.cinemas, enabled: enabled)
+    func setting(area: CinemaArea, to mark: Mark) -> Set<String> {
+        setting(cinemas: area.cinemas, to: mark)
     }
 
     /// The excluded set after a tap on a checkbox: a fully ticked area or master becomes unticked, anything
     /// else (unticked or mixed) becomes ticked; a cinema only has ticked and unticked.
-    func toggling(cinema: String) -> Set<String> { setting(cinema: cinema, enabled: check(ofCinema: cinema) == .off) }
-    func toggling(area: CinemaArea) -> Set<String> { setting(area: area, enabled: check(ofArea: area) != .on) }
-    func togglingAll() -> Set<String> { settingAll(enabled: allCheck != .on) }
+    func toggling(cinema: String) -> Set<String> { setting(cinema: cinema, to: check(ofCinema: cinema) == .off ? .ticked : .unticked) }
+    func toggling(area: CinemaArea) -> Set<String> { setting(area: area, to: check(ofArea: area) != .on ? .ticked : .unticked) }
+    func togglingAll() -> Set<String> { settingAll(to: allCheck != .on ? .ticked : .unticked) }
 
     /// The new excluded set after the "all cinemas" master. Scoped to this
     /// city's universe so other cities' entries survive a select-all.
-    func settingAll(enabled: Bool) -> Set<String> {
-        setting(cinemas: cityCinemas, enabled: enabled)
+    func settingAll(to mark: Mark) -> Set<String> {
+        setting(cinemas: cityCinemas, to: mark)
     }
 
     /// Every mutator funnels here: add/remove exactly the named cinemas and
     /// leave the rest of the (cross-city) set alone.
-    private func setting(cinemas: [String], enabled: Bool) -> Set<String> {
+    private func setting(cinemas: [String], to mark: Mark) -> Set<String> {
         var s = disabled
-        if enabled { cinemas.forEach { s.remove($0) } }
-        else       { cinemas.forEach { s.insert($0) } }
+        switch mark {
+        case .ticked:   cinemas.forEach { s.remove($0) }
+        case .unticked: cinemas.forEach { s.insert($0) }
+        }
         return s
     }
 }

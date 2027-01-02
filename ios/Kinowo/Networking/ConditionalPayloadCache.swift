@@ -116,21 +116,6 @@ struct ConditionalPayloadCache<Payload: Codable & Sendable> {
         return AppLog.attempt("cached \(file)") { try JSONDecoder().decode([Payload].self, from: body) }
     }
 
-    /// The body to adopt when the server answers **304 Not Modified**, or nil
-    /// to keep what the caller already has.
-    ///
-    /// A 304 vouches for the CACHED entry, which is only the same thing as
-    /// "the caller's copy is current" if the caller actually read that entry
-    /// in. It may not have: the disk read happens at launch, before a deep
-    /// link re-points the store, so it can be skipped for the wrong city and
-    /// leave the caller empty. Taking 304 at face value then strands an empty
-    /// listing on a city that has a full one — so hand back the entry the
-    /// conditional header spoke for whenever the caller is holding nothing.
-    func bodyForNotModified(callerIsEmpty: Bool, deployment: URL, city: String) -> [Payload]? {
-        guard callerIsEmpty else { return nil }
-        return load(deployment: deployment, city: city)
-    }
-
     /// The `Last-Modified` to replay as `If-Modified-Since`, but only when the
     /// cached body belongs to `deployment` + `city`; nil for any other pair.
     /// Asked before every fetch, so it reads only the header line, and on this

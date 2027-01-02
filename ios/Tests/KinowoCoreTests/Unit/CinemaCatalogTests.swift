@@ -139,12 +139,12 @@ final class CinemaCatalogTests: XCTestCase {
     func testAreaSelectionDeselectsAndSelectsEveryArea() {
         var selection = AreaSelection(areas: threeAreas)
 
-        selection.setAll(false)
+        selection.toggleAll()
         XCTAssertTrue(selection.kept.isEmpty)
         XCTAssertFalse(selection.allKept)
         XCTAssertFalse(selection.partial)   // empty is not mixed
 
-        selection.setAll(true)
+        selection.toggleAll()
         XCTAssertEqual(selection.kept, Set(selection.all))
         XCTAssertTrue(selection.allKept)
     }
@@ -166,7 +166,7 @@ final class CinemaCatalogTests: XCTestCase {
     func testDeselectAllThenConfirmDisablesEveryCinema() {
         let catalog = CinemaCatalog(cinemas: ["A", "B", "C", "D"], areas: threeAreas)
         var selection = AreaSelection(areas: catalog.areas)
-        selection.setAll(false)
+        selection.toggleAll()
 
         XCTAssertEqual(Set(catalog.cinemasToDisable(keepingAreas: selection.kept)), Set(catalog.cinemas))
     }

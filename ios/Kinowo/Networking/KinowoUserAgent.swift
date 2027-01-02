@@ -13,20 +13,22 @@ enum KinowoUserAgent {
     static let value = value(
         appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
         osVersion: ProcessInfo.processInfo.operatingSystemVersion,
-        simulator: runsInSimulator)
+        on: device)
+
+    enum Device { case hardware, simulator }
 
     #if targetEnvironment(simulator)
-    private static let runsInSimulator = true
+    private static let device = Device.simulator
     #else
-    private static let runsInSimulator = false
+    private static let device = Device.hardware
     #endif
 
     /// The header for `appVersion` on `osVersion`: the OS as iOS writes it (`18.2`, `18.2.1` — a
     /// zero patch left off), and `0` for a bundle without a marketing version (a test runner).
-    static func value(appVersion: String?, osVersion: OperatingSystemVersion, simulator: Bool = false) -> String {
+    static func value(appVersion: String?, osVersion: OperatingSystemVersion, on device: Device) -> String {
         var os = "\(osVersion.majorVersion).\(osVersion.minorVersion)"
         if osVersion.patchVersion != 0 { os += ".\(osVersion.patchVersion)" }
         let version = appVersion.flatMap { $0.isEmpty ? nil : $0 } ?? "0"
-        return "KinowoIOS/\(version) (iOS \(os)\(simulator ? "; Simulator" : ""))"
+        return "KinowoIOS/\(version) (iOS \(os)\(device == .simulator ? "; Simulator" : ""))"
     }
 }

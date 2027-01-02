@@ -207,18 +207,21 @@ final class UserPreferences {
         store.removeObject(forKey: kHiddenFilmsMirroredLegacy)
         let key = kHiddenPrefix + selectedCountry.code
         let settlement = Self.legacySettlement(legacy: store.stringArray(forKey: kHiddenLegacy), ownKey: key,
-                                               hasOwn: store.object(forKey: key) != nil,
+                                               own: store.object(forKey: key) == nil ? .absent : .present,
                                                forgotten: [kHiddenLegacy, kHiddenFilmsETags, kHiddenFilmsLastModified])
         settlement.writes.forEach { store.set($0.value, forKey: $0.key) }
         settlement.removals.forEach(store.removeObject(forKey:))
     }
 
+    /// Whether a country already keeps its own set.
+    enum OwnSet { case absent, present }
+
     /// What folding the device-wide `legacy` set (nil: none stored) into `ownKey` writes and what it forgets: the legacy
-    /// set becomes the country's own unless the country already has one (`hasOwn`); nothing at all without a legacy set.
-    static func legacySettlement(legacy: [String]?, ownKey: String, hasOwn: Bool,
+    /// set becomes the country's own unless the country already has one (`own`); nothing at all without a legacy set.
+    static func legacySettlement(legacy: [String]?, ownKey: String, own: OwnSet,
                                  forgotten: [String]) -> (writes: [String: [String]], removals: [String]) {
         guard let legacy else { return ([:], []) }
-        return (hasOwn ? [:] : [ownKey: legacy], forgotten)
+        return (own == .present ? [:] : [ownKey: legacy], forgotten)
     }
 
     /// Whether `country` has completed its one-time local→server hiddenFilms

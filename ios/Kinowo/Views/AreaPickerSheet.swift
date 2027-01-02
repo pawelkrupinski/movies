@@ -23,7 +23,7 @@ struct AreaPickerSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Button { selection.setAll(!selection.allKept) } label: {
+                    Button { selection.toggleAll() } label: {
                         HStack(spacing: 12) {
                             Image(systemName: masterIcon)
                                 .foregroundColor(selection.kept.isEmpty ? .secondary : .accentColor)
