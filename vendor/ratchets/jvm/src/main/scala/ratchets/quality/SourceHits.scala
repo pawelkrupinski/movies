@@ -13,10 +13,10 @@ object SourceHits {
   /** One written construct: where it is, and how it was written. */
   final case class Hit(path: String, line: Int, written: String) derives CanEqual
 
-  /** The hits `find` reads from each of `sources` (path -> text), in path and line order; a source scalameta cannot
+  /** What `find` reads (the hits, or the hits with what a measure tells apart) from each of `sources` (path -> text), in path and line order; a source scalameta cannot
     * parse fails, naming it and the `measure`.
     */
-  def in(measure: String, sources: Seq[(String, String)])(find: (String, Tree) => Seq[Hit]): Seq[Hit] =
+  def in[A](measure: String, sources: Seq[(String, String)])(find: (String, Tree) => Seq[A]): Seq[A] =
     Parallel.map(sources) { (path, text) =>
       MethodMeasures.parse(path, text) match {
         case Left(error) => throw new IllegalStateException(s"$measure: cannot parse $path: $error")

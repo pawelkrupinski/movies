@@ -27,13 +27,23 @@ package ratchets.config
   *   - `parameters-rule` what exempts a class constructor from the `parameters` count: `dependencies` (the default: its
   *     parameters carry no data by their syntax) or `collaborators` (every parameter is a collaborator by the
   *     `--collaborators` table's verdicts: [[ParametersRule]]);
-  *   - `opt-in` a per-source kind that is off unless asked for: `hand-release` ([[OptInKind]]).
+  *   - `opt-in` a per-source kind that is off unless asked for: `hand-release`, `implicit-use`, `mutable-sink`, `pass-through`, `object-state`,
+  *     `mutable-signature` ([[OptInKind]]);
+  *   - `implicit-allowed` a type, by its last name, that a library of the repository demands as an implicit parameter:
+  *     `implicit-use` does not count it, beside the language's and the common libraries' own (`ImplicitUses.Allowed`);
+  *   - `mutable-allowed` a mutable type, by its last name, that a library of the repository demands in a signature (a
+  *     driver's document, a scheduler's job data): `mutable-signature` does not count it.
   */
 /** A per-source kind a repository asks for (the measure rules' `opt-in` rows): off unless a row names it, so a
   * consumer that did not ask sees no row of it after a bump.
   */
 enum OptInKind derives CanEqual {
   case HandRelease
+  case ImplicitUse
+  case MutableSink
+  case PassThrough
+  case ObjectState
+  case MutableSignature
 }
 
 /** What a package's abstractness A is taken over (the measure rules' `abstractness` row): `Types`, every type (the
@@ -71,7 +81,9 @@ final case class MeasureRules(
     testTrees: Seq[String] = Nil,
     testMethodLines: Option[Int] = None,
     parametersRule: ParametersRule = ParametersRule.Dependencies,
-    optIns: Set[OptInKind] = Set.empty) {
+    optIns: Set[OptInKind] = Set.empty,
+    implicitAllowed: Set[String] = Set.empty,
+    mutableAllowed: Set[String] = Set.empty) {
 
   /** The root package, or "" for none (no cut below the top two segments; every import is the repository's own). */
   def root: String = rootPackage.getOrElse("")
@@ -105,9 +117,13 @@ object MeasureRules {
   private val ParametersRules: Map[String, ParametersRule] = Map(
     "dependencies" -> ParametersRule.Dependencies,
     "collaborators" -> ParametersRule.Collaborators)
-  private val OptIns: Map[String, OptInKind] = Map("hand-release" -> OptInKind.HandRelease)
+  private val OptIns: Map[String, OptInKind] =
+    Map("hand-release" -> OptInKind.HandRelease, "implicit-use" -> OptInKind.ImplicitUse, "mutable-sink" -> OptInKind.MutableSink,
+      "pass-through" -> OptInKind.PassThrough,
+      "object-state" -> OptInKind.ObjectState,
+      "mutable-signature" -> OptInKind.MutableSignature)
   private val ManyKinds = Set(
-    "opt-in",
+    "opt-in", "implicit-allowed", "mutable-allowed",
     "profile", "excluded-module", "test-kit-module", "wire-module-suffix", "wire-path-contains", "wire-path-suffix",
     "not-entity-id", "total-get-holder", "id-name", "test-tree")
   private val Kinds = SingleKinds ++ ManyKinds
@@ -145,7 +161,9 @@ object MeasureRules {
       many("test-tree"),
       one("test-method-lines").map(testMethodLinesOf),
       one("parameters-rule").map(parametersRuleOf).getOrElse(ParametersRule.Dependencies),
-      many("opt-in").map(optInOf).toSet)
+      many("opt-in").map(optInOf).toSet,
+      many("implicit-allowed").map(typeNameOf("implicit-allowed", _)).toSet,
+      many("mutable-allowed").map(typeNameOf("mutable-allowed", _)).toSet)
     if (Seq(rules.controllerType, rules.routeInterpreter, rules.noAuthRouteInterpreter).count(_.nonEmpty) % 3 != 0)
       throw new IllegalArgumentException(
         "measure-rules.tsv: `controller-type`, `route-interpreter` and `no-auth-route-interpreter` come together")
@@ -175,7 +193,13 @@ object MeasureRules {
     OptIns.getOrElse(
       value,
       throw new IllegalArgumentException(
-        s"measure-rules.tsv: `opt-in` names ${OptIns.keys.map(k => s"`$k`").mkString(" or ")}, not `$value`"))
+        s"measure-rules.tsv: `opt-in` names ${OptIns.keys.toSeq.sorted.map(k => s"`$k`").mkString(" or ")}, not `$value`"))
+
+  /** A type's name as the measure matches it: no qualifier and no type arguments, which would never match. */
+  private def typeNameOf(kind: String, value: String): String =
+    if (!value.exists(character => character == '.' || character == '[')) value
+    else throw new IllegalArgumentException(
+      s"measure-rules.tsv: `$kind` takes a type's last name, without qualifier or type arguments, not `$value`")
 
   private def testMethodLinesOf(value: String): Int =
     value.toIntOption.filter(_ >= 1).getOrElse(
