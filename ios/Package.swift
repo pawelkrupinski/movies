@@ -44,6 +44,7 @@ let authTargets: [Target] = [
             "Auth/HiddenFilmsClient.swift",
             "Auth/LanguageClient.swift",
             "Auth/StateSyncService.swift",
+            "Auth/Debouncer.swift",
             "Auth/HiddenFilmsReconcile.swift",
             "Auth/LanguageSettlement.swift",
             "Auth/ObservedValues.swift",

@@ -45,6 +45,7 @@
 		DD00000000000000000031 /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000031 /* AuthService.swift */; };
 		DD0000000000000000D101 /* AppleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D101 /* AppleSignIn.swift */; };
 		DD00000000000000000032 /* StateSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000032 /* StateSyncService.swift */; };
+		DD0000000000000000A5F8 /* Debouncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5F8 /* Debouncer.swift */; };
 		DD000000000000000005A1 /* HiddenFilmsReconcile.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000005A1 /* HiddenFilmsReconcile.swift */; };
 		DD000000000000000005A2 /* LanguageSettlement.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000005A2 /* LanguageSettlement.swift */; };
 		DD0000000000000000A5F1 /* ObservedValues.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5F1 /* ObservedValues.swift */; };
@@ -214,6 +215,7 @@
 		CC00000000000000000031 /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
 		CC0000000000000000D101 /* AppleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignIn.swift; sourceTree = "<group>"; };
 		CC00000000000000000032 /* StateSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateSyncService.swift; sourceTree = "<group>"; };
+		CC0000000000000000A5F8 /* Debouncer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Debouncer.swift; sourceTree = "<group>"; };
 		CC000000000000000005A1 /* HiddenFilmsReconcile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HiddenFilmsReconcile.swift; sourceTree = "<group>"; };
 		CC000000000000000005A2 /* LanguageSettlement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageSettlement.swift; sourceTree = "<group>"; };
 		CC0000000000000000A5F1 /* ObservedValues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObservedValues.swift; sourceTree = "<group>"; };
@@ -399,6 +401,7 @@
 				CC00000000000000000031 /* AuthService.swift */,
 				CC0000000000000000D101 /* AppleSignIn.swift */,
 				CC00000000000000000032 /* StateSyncService.swift */,
+				CC0000000000000000A5F8 /* Debouncer.swift */,
 				CC000000000000000005A1 /* HiddenFilmsReconcile.swift */,
 				CC000000000000000005A2 /* LanguageSettlement.swift */,
 				CC0000000000000000A5F1 /* ObservedValues.swift */,
@@ -711,6 +714,7 @@
 				DD00000000000000000031 /* AuthService.swift in Sources */,
 				DD0000000000000000D101 /* AppleSignIn.swift in Sources */,
 				DD00000000000000000032 /* StateSyncService.swift in Sources */,
+				DD0000000000000000A5F8 /* Debouncer.swift in Sources */,
 				DD000000000000000005A1 /* HiddenFilmsReconcile.swift in Sources */,
 				DD000000000000000005A2 /* LanguageSettlement.swift in Sources */,
 				DD0000000000000000A5F1 /* ObservedValues.swift in Sources */,
