@@ -207,13 +207,6 @@ lazy val testOrderSettings: Seq[Setting[?]] = sys.env.get("TEST_ORDER_SEED").toS
   )
 }
 
-// PLAY'S ROUTES PREFIX IS A PROCESS-WIDE GLOBAL. The generated `withPrefix` writes `router.RoutesPrefix` and every generated
-// reverse route reads it, so a mounted country (`AppLoader.mountedAt`) booted in a JVM other suites share changes their URLs
-// (six web suites failed on 2027-01-01 until the UK-mounted boot test ran alone). A suite that boots one is listed here and
-// gets a test JVM to itself. STOPGAP: the honest shape is a prefix value passed to the ~27 templates and 8 controllers
-// that build URLs, which the generated `controllers.routes` object does not allow.
-lazy val GlobalRoutesPrefixSuites = Set("modules.MountedAppComponentsSpec")
-
 // CI ROWS. A layer too CPU-heavy for one 4-core runner runs on several, each selecting its suites through a
 // filter named by an environment variable: every row runs the same command, so `all` still keeps going past a
 // failing module (it takes no `testOnly` arguments). The LAST row of each is "every suite no other row selects",
@@ -914,13 +907,6 @@ lazy val web = (project in file("web"))
     Test / javaOptions ++= ForkedTests.options(Test, heap = "1g").value,
     ForkedTests.deathWatch(Test),
     TreeGuard.settings(Test),
-    // A suite that boots an application mounted under a country prefix writes the process-wide `router.RoutesPrefix`: its
-    // own test JVM, so no other suite's reverse routes ever read it (`GlobalRoutesPrefixSuites`).
-    Test / testGrouping := {
-      val subProcess = Tests.SubProcess((Test / forkOptions).value)
-      val (own, shared) = (Test / definedTests).value.partition(test => GlobalRoutesPrefixSuites(test.name))
-      Seq(Tests.Group("routes-prefix", own, subProcess), Tests.Group("web", shared, subProcess)).filter(_.tests.nonEmpty)
-    },
     // Suites in parallel inside that fork, as every other module's run (ForkedTests.settings): sbt's default for a forked
     // run is one suite at a time, which made web's 198 suites a serial 3.7 min of the `worker` row (CI, 2026-10-27).
     // BOTH keys: sbt's forked run reads `parallelExecution` too, which PlayScala sets false, so with only
