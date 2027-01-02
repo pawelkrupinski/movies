@@ -76,6 +76,19 @@ class NoNetworkTest(cli_harness.ToolCase):
         self.assertEqual(f"{os.getuid()} {pwd.getpwuid(os.getuid()).pw_dir}", inside)
         self.assertTrue(os.path.isfile(os.path.join(home, ".sbt/boot/sbt.boot.lock")))
 
+    # Order independence #165 (run 53254120253): the namespace's capabilities, kept to bring loopback up, reached the
+    # tests too, so a directory the test user had taken every permission from read as any other (CAP_DAC_OVERRIDE), and
+    # PosterEgressSpec's "memory cannot be read" case failed there and nowhere else.
+    def test_a_command_inside_holds_no_capability_and_cannot_read_a_directory_it_locked(self) -> None:
+        locked = self.path("locked")
+        os.makedirs(locked)
+        os.chmod(locked, 0)
+        try:
+            done = self.run_tool("--", "sh", "-c", f'ls "{locked}" > /dev/null 2>&1 && echo read || echo denied')
+        finally:
+            os.chmod(locked, 0o700)
+        self.assertEqual("denied", done.stdout.strip(), done.output)
+
     @unittest.skipUnless(platform.system() == "Darwin", "macOS")
     def test_macos_uses_the_sandbox(self) -> None:
         self.assertEqual("sandbox", self.mode())

@@ -28,9 +28,12 @@ CLOSED = "127.0.0.1:9"  # discard: nothing listens there
 # THE SAME USER INSIDE (Order independence #113, run 45030284135): mapped to root, the JVM's user.home is passwd's
 # /root, not $HOME -- every sbt launcher failed "AccessDeniedException: /root/.sbt/..." on ci-runner's job image, whose
 # job user is no root. --map-current-user keeps the uid (and so its home and caches); --keep-caps keeps the namespace's
-# own capabilities across the exec, which bringing loopback up needs.
+# own capabilities across the exec, which bringing loopback up needs. THE COMMAND HOLDS NONE OF THEM (Order independence
+# run 53254120253): kept, CAP_DAC_OVERRIDE let a test read a directory its user had locked (PosterEgressSpec), so the
+# shell drops every capability (setpriv) before it execs the command, as the same user with no more rights than outside.
 NETNS = ["unshare", "--user", "--map-current-user", "--keep-caps", "--net", "--"]
 LOOPBACK_UP = "ip link set lo up 2> /dev/null || ifconfig lo up 2> /dev/null"
+DROP_CAPS = "setpriv --inh-caps=-all --ambient-caps=-all --"
 USAGE = "usage: no-network -- <command...> | --probe"
 PROBES = {
     "netns": "netns (a network namespace with loopback only)",
@@ -53,7 +56,7 @@ def quiet(argv: List[str]) -> bool:
 
 
 def netns_works() -> bool:
-    return quiet([*NETNS, "sh", "-c", LOOPBACK_UP])
+    return quiet([*NETNS, "sh", "-c", f"{{ {LOOPBACK_UP}; }} && {DROP_CAPS} true"])
 
 
 def lift_userns_restriction() -> bool:
@@ -133,7 +136,7 @@ def exec_command(argv: List[str]) -> NoReturn:
 def launch_argv(chosen: str, command: List[str]) -> Optional[List[str]]:
     """The command wrapped for the chosen mode; None for the proxy, which wraps nothing (it sets the environment)."""
     if chosen == "netns":
-        return [*NETNS, "sh", "-c", LOOPBACK_UP + ' || exit 70; exec "$@"', "no-network", *command]
+        return [*NETNS, "sh", "-c", f'{{ {LOOPBACK_UP}; }} || exit 70; exec {DROP_CAPS} "$@"', "no-network", *command]
     return ["sandbox-exec", "-p", SANDBOX_PROFILE, *command] if chosen == "sandbox" else None
 
 
