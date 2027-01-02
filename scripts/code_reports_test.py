@@ -486,6 +486,30 @@ def tool_file(path: str) -> str:
         return f.read()
 
 
+class RatchetsResultsTest(unittest.TestCase):
+    """The debt stats read uncovered code and surviving mutants from ratchets-results-<measure>-<sha> artifacts of this
+    workflow's main runs; with none uploaded they read as never measured."""
+
+    def test_each_gate_records_its_rows_and_uploads_them_as_its_ratchets_results(self) -> None:
+        workflow = workflow_text()
+        for gate, job, plan_output in (("uncovered", "coverage", "coverage-gate"), ("mutants", "mutants-gate", "mutation-gate")):
+            block = workflow.split(f"\n    {job}:\n", 1)[1]
+            block = re.split(r"\n    [a-z-]+:\n", block, maxsplit=1)[0]
+            judged = block.index(f"python3 -B -m ratchets.{gate}_gate check")
+            self.assertIn("RATCHETS_RESULTS_DIR: ${{ runner.temp }}/ratchets-results", block[:judged])
+            condition = f"if: ${{{{ !cancelled() && needs.plan.outputs.{plan_output} == 'true' }}}}"
+            written = block[block.index(f"name: The {gate} gate's ratchets results"):]
+            self.assertGreater(block.index(f"name: The {gate} gate's ratchets results"), judged)
+            run, upload = written.split("- uses: actions/upload-artifact@v6", 1)
+            upload = upload.split("- uses:", 1)[0]
+            self.assertIn(condition, run)
+            self.assertIn('-m ratchets.results --out target/ratchets-results.json --root . --from-dir "$RUNNER_TEMP/ratchets-results"', run)
+            self.assertIn(condition, upload)
+            self.assertIn(f"name: ratchets-results-{gate}-${{{{ github.sha }}}}\n", upload)
+            self.assertIn("path: target/ratchets-results.json\n", upload)
+            self.assertIn("retention-days: 30\n", upload)
+
+
 class ConcurrencyTest(unittest.TestCase):
     def test_a_one_row_dispatch_never_replaces_a_waiting_full_run(self) -> None:
         # GitHub keeps one waiting run a group, a newer one replacing it: the weekly full run of 2026-12-26 (52014732994)
