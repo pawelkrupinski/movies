@@ -56,6 +56,12 @@ OPT_INS: Tuple[OptIn, ...] = (
                   "#   pass-through-type <type>, its forwarding frames (a type passed on far more than read)\n"
                   "#   pass-through-context <path>, its `using` / clock chains of 2+ frames; pass-through-chain <path>, its other chains of 4+"),
           "Compute what the deep method needs where the value is read, near the root, and pass that, or hold it where it is read"),
+    OptIn("object-state", ("object-state",),
+          _header("OBJECT-STATE",
+                  "# Every production source whose singleton `object` holds state the whole JVM shares (ratchets.quality.MutableStates, the\n"
+                  "# library's v0.80.0; the owner, 2027-01-02), only falling:",
+                  "#   limit object-state 0; object-state <path>, its such fields"),
+          "Hold the state in a class instance the composition root builds and injects"),
 )
 
 KINDS: Tuple[str, ...] = tuple(kind for entry in OPT_INS for kind in entry.kinds)

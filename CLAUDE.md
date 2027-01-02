@@ -343,6 +343,9 @@ never writes into a callback or collection handed down for it.
 that reads it, never through functions that only forward it. Compute what the deep callee needs where the value is read and pass
 the result; never read the clock again further down.
 
+**No mutable state in a singleton `object`** (production Scala, limit 0; `object-state`): no `var`, reachable or written mutable
+value or cache shared by the whole JVM; a class the composition root builds holds it.
+
 **Warnings are fixed, not silenced:** `@SuppressWarnings` / `@nowarn` count everywhere (one `-Werror` needs is a dated row of
 `suppress-warnings-exceptions.tsv`); an `@unused` or `@nowarn` in production Scala says why in 3+ words beside it. Unused code fails
 the build. **Scala warnings are frozen and only fall** (the `Lint` compile, `scala-warnings-baseline.tsv`; never write its warnings

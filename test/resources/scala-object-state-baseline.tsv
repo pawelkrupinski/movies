@@ -1,0 +1,10 @@
+# THE SCALA OBJECT-STATE BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every production source whose singleton `object` holds state the whole JVM shares (ratchets.quality.MutableStates, the
+# library's v0.80.0; the owner, 2027-01-02), only falling:
+#   limit object-state 0; object-state <path>, its such fields
+limit	object-state	0
+object-state	common/src/main/scala/services/titles/RelayBanner.scala	1
+object-state	common/src/main/scala/services/titles/TitleNormalizer.scala	1
+object-state	common/src/main/scala/services/titles/billing/BillingParse.scala	1
+object-state	common/src/main/scala/tools/MongoWriteErrors.scala	1
+object-state	common/src/main/scala/tools/TempDirectories.scala	1
