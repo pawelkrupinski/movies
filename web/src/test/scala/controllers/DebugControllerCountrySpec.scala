@@ -8,7 +8,6 @@ import org.scalatest.matchers.should.Matchers
 import play.api.Mode
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import testsupport.RootUrls.given
 
 
 /**
@@ -26,7 +25,7 @@ class DebugControllerCountrySpec extends AnyFlatSpec with Matchers {
     new services.movies.InMemoryMovieRepository(Seq(
       (title, Some(2021), MovieRecord(data = Map(CinemaCityWroclavia -> SourceData(title = Some(title)))))), normalizer = services.titles.TitleNormalizer.forCountry(country)),
     services.cadence.RatingCadenceReader.empty,
-    services.attempts.EnrichmentAttemptReader.empty, clock = tools.SpecClock.Pinned)
+    services.attempts.EnrichmentAttemptReader.empty, clock = tools.SpecClock.Pinned, urls = testsupport.RootUrls.siteUrls)
 
   private val plStack = corpusStack(Country.Poland, "Pl Only Film")
   private val ukStack = corpusStack(Country.UnitedKingdom, "Uk Only Film")
@@ -84,11 +83,11 @@ class DebugControllerCountrySpec extends AnyFlatSpec with Matchers {
   "GET /debug from a snapshot read an hour ago" should "show the mirror's lag at the read and the snapshot's age" in {
     val now     = java.time.Instant.parse("2026-10-03T12:00:00Z")
     val readAt  = now.minusSeconds(3600)
-    val listing = CorpusListing.read(plStack.movieRepository)
+    val listing = CorpusListing.read(plStack.movieRepository, testsupport.RootUrls.siteUrls)
     val stack   = new DebugStack(Country.Poland, plStack.movieRepository,
       plStack.ratingCadenceReader, plStack.attemptReader,
       snapshots = DebugStack.Snapshots(corpusListing = Some(() => DebugSnapshot(listing, Some(readAt.minusSeconds(10)), Some(readAt)))),
-      clock = tools.SpecClock.Pinned)
+      clock = tools.SpecClock.Pinned, urls = testsupport.RootUrls.siteUrls)
     val html = contentAsString(TestDebugController.build(Seq.empty, Mode.Dev,
       debugCountries = Some(DebugCountries.single(stack)),
       clock = java.time.Clock.fixed(now, java.time.ZoneOffset.UTC))._1.corpusPage().apply(FakeRequest(GET, "/debug")))

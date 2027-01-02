@@ -29,7 +29,7 @@ final class PickerFragments(render: Country => String) {
   /** Where the landing fetches `countryCode`'s fragment: versioned by its content, so
    *  the URL changes exactly when the bytes do and may be cached for good (see
    *  [[PickerController]]). */
-  def url(countryCode: String)(using urls: SiteUrls): String =
+  def url(countryCode: String, urls: SiteUrls): String =
     urls.PickerController.fragment(countryCode, bodies.get(countryCode).map(_.version)).url
 
   /** The heap these hold: each fragment's text (two bytes a char — place names are not

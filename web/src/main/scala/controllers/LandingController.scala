@@ -42,8 +42,10 @@ import play.api.mvc.*
  * Hard cut: the old unprefixed repertoire URLs no longer exist; these are the
  * only things served at `/`.
  */
-class LandingController(cc: ControllerComponents, country: Country, picker: PickerFragments)(using urls: SiteUrls)
+class LandingController(cc: ControllerComponents, country: Country, picker: PickerFragments, urls: SiteUrls)
     extends AbstractController(cc) {
+
+  private given SiteUrls = urls
 
   /** The front door is BRAND chrome, not a country's site, so it is rendered in
    *  the brand's language rather than the language of whichever deployment the

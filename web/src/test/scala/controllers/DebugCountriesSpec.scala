@@ -7,7 +7,6 @@ import org.scalatest.matchers.should.Matchers
 import play.api.mvc.Cookie
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import testsupport.RootUrls.given
 
 
 /**
@@ -22,7 +21,7 @@ class DebugCountriesSpec extends AnyFlatSpec with Matchers {
     country,
     new services.movies.InMemoryMovieRepository(Nil, normalizer = services.titles.TitleNormalizer.forCountry(country)),
     services.cadence.RatingCadenceReader.empty,
-    services.attempts.EnrichmentAttemptReader.empty, clock = tools.SpecClock.Pinned)
+    services.attempts.EnrichmentAttemptReader.empty, clock = tools.SpecClock.Pinned, urls = testsupport.RootUrls.siteUrls)
 
   private val switching = DebugCountries.of(
     stack(Country.Poland), Map(Country.UnitedKingdom -> stack(Country.UnitedKingdom)), play.api.Mode.Dev)

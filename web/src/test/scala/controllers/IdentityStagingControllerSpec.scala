@@ -11,7 +11,6 @@ import services.identity.staging.{IdentityStaging, InMemoryStagingDocuments, Sta
 import tools.MutableClock
 
 import java.time.Instant
-import testsupport.RootUrls.given
 
 /**
  * `/debug/identity/staging` reads what every country's worker published to its own database, each country's store read
@@ -24,7 +23,7 @@ class IdentityStagingControllerSpec extends AnyFlatSpec with Matchers {
   private val de = new IdentityStaging(new InMemoryStagingDocuments)
   private val uk = new IdentityStaging(new InMemoryStagingDocuments)
   private def controllerIn(mode: Mode) =
-    new IdentityStagingController(Helpers.stubControllerComponents(), mode, Seq(pl, de, uk), Country.UnitedKingdom, clock)
+    new IdentityStagingController(Helpers.stubControllerComponents(), mode, Seq(pl, de, uk), Country.UnitedKingdom, clock, urls = testsupport.RootUrls.siteUrls)
   private val controller = controllerIn(Mode.Dev)
   private def get(path: String) = FakeRequest("GET", path)
 

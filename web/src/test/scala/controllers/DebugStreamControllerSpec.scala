@@ -23,7 +23,6 @@ import services.movies.InMemoryMovieRepository
 
 import scala.concurrent.Await
 import tools.SpecClock.given
-import testsupport.RootUrls.given
 
 /**
  * The dev-only /debug live SSE feed. It must (a) 404 in prod so the worker's
@@ -45,8 +44,8 @@ class DebugStreamControllerSpec extends AnyFlatSpec with Matchers with BeforeAnd
     new DebugStreamController(Helpers.stubControllerComponents(),
       DebugCountries.single(new DebugStack(models.Country.default, repository,
         services.cadence.RatingCadenceReader.empty,
-        services.attempts.EnrichmentAttemptReader.empty, clock = tools.SpecClock.Pinned)),
-      mode, tools.SpecClock.Pinned)
+        services.attempts.EnrichmentAttemptReader.empty, clock = tools.SpecClock.Pinned, urls = testsupport.RootUrls.siteUrls)),
+      mode, tools.SpecClock.Pinned, urls = testsupport.RootUrls.siteUrls)
 
   private def record(title: String) =
     MovieRecord(data = Map(CinemaCityWroclavia -> SourceData(title = Some(title))))

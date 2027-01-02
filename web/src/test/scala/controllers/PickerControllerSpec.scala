@@ -50,7 +50,7 @@ class PickerControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "let the browser keep it for good only under the URL naming its current version" in {
-    val versioned = fragments.url("uk")
+    val versioned = fragments.url("uk", testsupport.RootUrls.siteUrls)
     versioned should startWith ("/api/picker/uk?v=")
     val v = versioned.split("v=", 2)(1)
     header("Cache-Control", get("uk", Some(v))) shouldBe Some("public, max-age=31536000, immutable, no-transform")
@@ -72,7 +72,7 @@ class PickerControllerSpec extends AnyFlatSpec with Matchers {
     (1 to 3).foreach { _ =>
       contentAsString(served.fragment("de", None)(FakeRequest())) shouldBe "<div>de</div>"
       counted.pane(Country.Germany).body shouldBe "<div>de</div>"
-      counted.url("de")
+      counted.url("de", testsupport.RootUrls.siteUrls)
     }
     renders.get shouldBe Country.switchable.size
   }

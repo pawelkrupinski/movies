@@ -12,7 +12,7 @@ import services.review.ReviewPage
  * Answers are the other pages' ([[ReviewAnswerController]]). Production 404s every route here.
  */
 class AgentJudgedController(cc: ControllerComponents, environment: Mode, takes: AgentJudgedTakes, reads: ReviewReads,
-                            cards: AgentJudgedCards, pages: ReviewCardsPage)(using urls: SiteUrls) extends AbstractController(cc) {
+                            cards: AgentJudgedCards, pages: ReviewCardsPage, urls: SiteUrls) extends AbstractController(cc) {
 
   private def devOnly(result: => Result): Result = DevMode.gate(environment)(result)
 

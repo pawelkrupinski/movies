@@ -23,7 +23,7 @@ trait SiteWiring { self: Wiring =>
   // Every country's `/` picker fragment, rendered once for the life of the process:
   // the landing embeds its own country's, `/api/picker/:country` serves the rest.
   lazy val pickerFragments = PickerFragments.rendered()
-  lazy val landingController = new LandingController(controllerComponents, country, pickerFragments)
+  lazy val landingController = new LandingController(controllerComponents, country, pickerFragments, urls = siteUrls)
   lazy val pickerController  = new PickerController(controllerComponents, pickerFragments)
   // Global country+city catalog for the mobile apps (`GET /api/catalog`), served
   // identically by every deployment — no per-country/read-model dependency.
@@ -32,8 +32,8 @@ trait SiteWiring { self: Wiring =>
   lazy val healthController = new HealthController(controllerComponents, readiness = () => webReadModel.hydrated,
     databases = Seq(mongoConnection, usersConnection))
   lazy val wellKnownController = new WellKnownController(controllerComponents)
-  lazy val legalController   = new LegalController(controllerComponents, country)
-  lazy val supportController = new SupportController(controllerComponents, country)
+  lazy val legalController   = new LegalController(controllerComponents, country, urls = siteUrls)
+  lazy val supportController = new SupportController(controllerComponents, country, urls = siteUrls)
 
   /** The controllers the router serves the site's routes with ([[modules.AppComponents.router]]). */
   lazy val siteRouted = (landingController, pickerController, catalogController, clientSupportController, healthController,

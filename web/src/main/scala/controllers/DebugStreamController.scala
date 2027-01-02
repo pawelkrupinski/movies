@@ -26,8 +26,9 @@ class DebugStreamController(
   debugCountries:   DebugCountries,
   environment:      Mode,
   // What each frame reads the latest title year off ([[DebugRowFeed]]).
-  clock:            java.time.Clock
-)(using mat: Materializer, urls: SiteUrls) extends AbstractController(cc) {
+  clock:            java.time.Clock,
+  urls: SiteUrls
+)(using mat: Materializer) extends AbstractController(cc) {
 
   def stream: Action[AnyContent] = Action { request =>
     DevMode.gate(environment)(Ok.chunked(eventSource(request)).as("text/event-stream"))
@@ -35,7 +36,7 @@ class DebugStreamController(
 
   private[controllers] def eventSource(request: RequestHeader): Source[String, NotUsed] = {
     val country = debugCountries.resolve(request)
-    val feed    = new DebugRowFeed(debugCountries.stackFor(country), country, clock)
+    val feed    = new DebugRowFeed(debugCountries.stackFor(country), country, clock, urls)
     val (queue, source) =
       Source.queue[String](DebugStreamController.BufferSize, OverflowStrategy.dropHead).preMaterialize()
     val watches = feed.open(frame => { val _ = queue.offer(frame) }).toSeq // a full buffer drops its head by policy

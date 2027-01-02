@@ -214,9 +214,9 @@ class LandingViewSpec extends AnyFlatSpec with Matchers {
     html should not include """data-country="us" data-base-url"""
     html should not include "/los-angeles/"
     models.Country.switchable.filterNot(_ == models.Country.Poland).foreach { c =>
-      html should include (s""""${c.code}":"${picker.url(c.code)}"""")
+      html should include (s""""${c.code}":"${picker.url(c.code, testsupport.RootUrls.siteUrls)}"""")
     }
-    picker.url("us") should startWith ("/api/picker/us?v=")
+    picker.url("us", testsupport.RootUrls.siteUrls) should startWith ("/api/picker/us?v=")
   }
 
   it should "no longer embed the whole catalog" in {

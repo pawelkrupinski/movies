@@ -8,7 +8,6 @@ import play.api.Mode
 import play.api.test.Helpers
 import services.movies.InMemoryMovieRepository
 import services.readmodel.{TestReadModel, WebReadModel}
-import testsupport.RootUrls.given
 
 /** Shared builders for the /debug pages' controllers: the fully-wired corpus pages ([[DebugController]] and its siblings)
  *  over an in-memory corpus behind a single-country [[DebugStack]], the
@@ -38,8 +37,8 @@ object TestDebugController {
     val countries = debugCountries.getOrElse(DebugCountries.single(new DebugStack(
       models.Country.default,
       movieRepository.getOrElse(new InMemoryMovieRepository(records, normalizer = SingleCountryNormalizer.titleNormalizer)),
-      ratingCadenceReader, attemptReader, clock = clock)))
-    (new DebugPages(new DebugController(cc, countries, mode, () => cinemaSourceUrls, clock), new CadenceController(cc, countries, mode, clock)),
+      ratingCadenceReader, attemptReader, clock = clock, urls = testsupport.RootUrls.siteUrls)))
+    (new DebugPages(new DebugController(cc, countries, mode, () => cinemaSourceUrls, clock, urls = testsupport.RootUrls.siteUrls), new CadenceController(cc, countries, mode, clock, urls = testsupport.RootUrls.siteUrls)),
       readModel)
   }
 
@@ -57,7 +56,7 @@ object TestDebugController {
   def readModelPages(records: Seq[(String, Option[Int], models.MovieRecord)], mode: Mode = Mode.Test,
                      readModels: Option[DebugReadModels] = None, clock: java.time.Clock = Pinned): DebugReadModelController =
     new DebugReadModelController(Helpers.stubControllerComponents(), mode,
-      readModels.getOrElse(DebugReadModels.of(models.Country.default, TestReadModel.store(records), mirror = None)), clock)
+      readModels.getOrElse(DebugReadModels.of(models.Country.default, TestReadModel.store(records), mirror = None)), clock, urls = testsupport.RootUrls.siteUrls)
 
   /** The serving country's city routes over `readModel`, as the composition root shares them. */
   private def cityRequests(readModel: WebReadModel): CityRequests =
@@ -66,7 +65,7 @@ object TestDebugController {
 
   def tunePages(mode: Mode = Mode.Test): TuneController =
     new TuneController(Helpers.stubControllerComponents(messagesApi = testsupport.TestMessages.messagesApi), mode,
-      cityRequests(TestReadModel.fromRecords(Seq.empty)))
+      cityRequests(TestReadModel.fromRecords(Seq.empty)), urls = testsupport.RootUrls.siteUrls)
 
   /** `rehydrate` over the read model projected from `records`, returned too so a spec can see what it reloaded. */
   def rehydrate(records: Seq[(String, Option[Int], models.MovieRecord)],

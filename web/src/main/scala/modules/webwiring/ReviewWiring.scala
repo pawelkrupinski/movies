@@ -44,15 +44,15 @@ trait ReviewWiring { self: Wiring =>
   private lazy val reviewReads  = new ReviewReads(reviewSources)
   private lazy val reviewListingReads = new ReviewListingReads(reviewReads)
   private lazy val reviewLabels = new ReviewLabels(reviewLabelsPath)
-  private lazy val reviewCardsPage = new ReviewCardsPage(reviewAnswers, reviewReads, reviewNotices)
+  private lazy val reviewCardsPage = new ReviewCardsPage(reviewAnswers, reviewReads, reviewNotices, urls = siteUrls)
 
   lazy val reviewQueueController: ReviewQueueController =
     new ReviewQueueController(controllerComponents, environmentMode, new ReviewQueues(reviewReads, reviewLabels, clock), reviewCardsPage)
   lazy val agentJudgedController: AgentJudgedController = new AgentJudgedController(controllerComponents, environmentMode,
-    new AgentJudgedTakes(reviewAnswers, reviewLabels, agentJudgedCards), reviewReads, agentJudgedCards, reviewCardsPage)
+    new AgentJudgedTakes(reviewAnswers, reviewLabels, agentJudgedCards), reviewReads, agentJudgedCards, reviewCardsPage, urls = siteUrls)
   private lazy val agentJudgedCards = new AgentJudgedCards(new controllers.TmdbFilmNames(reviewTmdbPosters))
   lazy val reviewListingController: ReviewListingController =
-    new ReviewListingController(controllerComponents, environmentMode, reviewListingReads, reviewLabels, reviewNotices)
+    new ReviewListingController(controllerComponents, environmentMode, reviewListingReads, reviewLabels, reviewNotices, urls = siteUrls)
   lazy val tmdbPosterController: TmdbPosterController = new TmdbPosterController(controllerComponents, environmentMode, reviewTmdbPosters)
 
   lazy val reviewAnswerController: ReviewAnswerController = new ReviewAnswerController(controllerComponents, environmentMode,

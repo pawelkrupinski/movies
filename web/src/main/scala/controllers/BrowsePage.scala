@@ -14,9 +14,11 @@ final class BrowsePage(
   minifier: tools.Minifier,
   pageTags: () => PageTags,
   filmCards: FilmCardFragments,
-)(using urls: SiteUrls) {
+  urls: SiteUrls
+) {
   import cityRequests.{cityCookie, deploymentMessages}
 
+  private given SiteUrls = urls
   private given fragments: FilmCardFragments = filmCards
 
   /** The page of the first facet given (country, director, cast, genre, in that order), or `None` for none: the

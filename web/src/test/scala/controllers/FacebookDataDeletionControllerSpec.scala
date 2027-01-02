@@ -11,7 +11,6 @@ import services.auth.FacebookSignedRequestFixture
 import services.users.{AccountDeletion, InMemoryUserRepository, InMemoryUserStateRepository}
 
 import java.time.Instant
-import testsupport.RootUrls.given
 
 class FacebookDataDeletionControllerSpec extends AnyFlatSpec with Matchers {
 
@@ -25,7 +24,7 @@ class FacebookDataDeletionControllerSpec extends AnyFlatSpec with Matchers {
       Helpers.stubControllerComponents(), models.Country.Poland,
       appSecret,
       userRepository,
-      new AccountDeletion(userRepository, stateRepository)
+      new AccountDeletion(userRepository, stateRepository), urls = testsupport.RootUrls.siteUrls
     )
     (ctl, userRepository, stateRepository)
   }
@@ -77,7 +76,7 @@ class FacebookDataDeletionControllerSpec extends AnyFlatSpec with Matchers {
   "POST /facebook/data-deletion" should "answer 503 — not confirm the deletion — when the account lookup fails" in {
     val users = new services.users.FailingReadUserRepository
     val ctl = new FacebookDataDeletionController(Helpers.stubControllerComponents(), models.Country.Poland, Some(settings.FacebookAppSecret(Secret)), users,
-      new AccountDeletion(users, new InMemoryUserStateRepository))
+      new AccountDeletion(users, new InMemoryUserStateRepository), urls = testsupport.RootUrls.siteUrls)
     val result = ctl.callback()(callbackRequest(FacebookSignedRequestFixture.forUser(Secret, "fb-777")))
     status(result) shouldBe SERVICE_UNAVAILABLE
     contentAsString(result) should not include ("confirmation_code")
@@ -88,7 +87,7 @@ class FacebookDataDeletionControllerSpec extends AnyFlatSpec with Matchers {
     val states = new InMemoryUserStateRepository
     seedFacebookUser(users, states, "fb-777")
     val ctl = new FacebookDataDeletionController(Helpers.stubControllerComponents(), models.Country.Poland,
-      Some(settings.FacebookAppSecret(Secret)), users, new AccountDeletion(users, states))
+      Some(settings.FacebookAppSecret(Secret)), users, new AccountDeletion(users, states), urls = testsupport.RootUrls.siteUrls)
     // WebErrorLogRate counts this line: Meta was told to retry, and the account is still there until it does.
     var result: scala.concurrent.Future[play.api.mvc.Result] = null
     val lines = _root_.tools.LogCapture.errorsThisThread(classOf[FacebookDataDeletionController].getName) {

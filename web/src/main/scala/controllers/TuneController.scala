@@ -8,8 +8,10 @@ import play.api.mvc.*
  *  the real card and film partials over in-process sample films ([[TuneSamples]]), so
  *  the pages work regardless of cache state, inside a slider panel driving the CSS
  *  custom properties the production styles read. */
-class TuneController(cc: ControllerComponents, environment: Mode, cityRequests: CityRequests)(using urls: SiteUrls)
+class TuneController(cc: ControllerComponents, environment: Mode, cityRequests: CityRequests, urls: SiteUrls)
   extends AbstractController(cc) {
+
+  private given SiteUrls = urls
 
   private given play.api.i18n.Messages = cityRequests.deploymentMessages
 

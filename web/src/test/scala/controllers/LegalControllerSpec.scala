@@ -5,7 +5,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
-import testsupport.RootUrls.given
 
 /** `/privacy-policy?lang=…` serves the policy in the language the LINK asks for,
  *  not the one the deployment happens to run in. The App Store and Play listings
@@ -15,7 +14,7 @@ import testsupport.RootUrls.given
  */
 class LegalControllerSpec extends AnyFlatSpec with Matchers {
 
-  private val controller = new LegalController(Helpers.stubControllerComponents(), models.Country.Poland)
+  private val controller = new LegalController(Helpers.stubControllerComponents(), models.Country.Poland, urls = testsupport.RootUrls.siteUrls)
 
   private def policy(lang: Option[String]): String =
     contentAsString(controller.privacy(lang).apply(FakeRequest("GET", "/privacy-policy")))
@@ -68,14 +67,14 @@ class LegalControllerSpec extends AnyFlatSpec with Matchers {
   // A bare /privacy-policy (an old link, or a person typing it) still has to
   // answer — with whatever language this deployment serves.
   it should "fall back to the deployment's own language when no lang is given" in {
-    val german = new LegalController(Helpers.stubControllerComponents(), models.Country.Germany)
+    val german = new LegalController(Helpers.stubControllerComponents(), models.Country.Germany, urls = testsupport.RootUrls.siteUrls)
     val html = contentAsString(german.privacy(None)(FakeRequest(GET, "/privacy-policy")))
     html should include ("""<html lang="de"""")
     html should include ("Showtimes")
   }
 
   it should "answer a bare link on the Spanish deployment in Spanish" in {
-    val spain = new LegalController(Helpers.stubControllerComponents(), models.Country.Spain)
+    val spain = new LegalController(Helpers.stubControllerComponents(), models.Country.Spain, urls = testsupport.RootUrls.siteUrls)
     contentAsString(spain.privacy(None)(FakeRequest(GET, "/privacy-policy"))) should include ("""<html lang="es"""")
   }
 

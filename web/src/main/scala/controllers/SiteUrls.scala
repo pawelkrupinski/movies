@@ -2,7 +2,8 @@ package controllers
 
 /** This application's reverse routes, built on its own mount path (`play.http.context`). Use these, never the generated
  *  `controllers.routes.*`: those read `router.RoutesPrefix`, one value for the whole JVM, overwritten by every router
- *  booted. Each member is Play's own reverse controller, handed the prefix; a template gets this as its implicit `urls`.
+ *  booted. Each member is Play's own reverse controller, handed the prefix; Scala takes this as an ordinary parameter, `urls`, and gives it only to the templates it
+ *  renders, which take it as their implicit `urls`.
  */
 final class SiteUrls(mountPath: String) {
   val AgentJudgedController      = new ReverseAgentJudgedController(mountPath)

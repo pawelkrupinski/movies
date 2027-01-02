@@ -46,11 +46,11 @@ trait AdminWiring { self: Wiring =>
     mongoConnection.database.fold[services.closure.ClosureLedgerReader](new services.closure.InMemoryClosureLedger)(new services.closure.MongoClosureLedger(_))
   private lazy val uptimeBars = new UptimeBars(uptimeMonitor, country.zone, clock)
   lazy val uptimeController = new UptimeController(controllerComponents, adminAction, uptimeMonitor, uptimeBars,
-    new UptimeTriage(country), new UptimePage(filmwebFallbackStore, closureLedger, country))
+    new UptimeTriage(country), new UptimePage(filmwebFallbackStore, closureLedger, country, urls = siteUrls))
   lazy val uptimeStreamController = new UptimeStreamController(controllerComponents, adminAction, uptimeMonitor, uptimeBars)(using materializer)
   // Not behind the admin gate: every visitor's browser reports its poster loads (ImageEventController.imgEvent says why).
   lazy val imageEventController = new ImageEventController(controllerComponents, new controllers.ImageLoadBeacon(uptimeMonitor))
-  lazy val tasksController  = new TasksController(controllerComponents, adminAction, taskQueue, bulkTaskResultStore, country, clock)
+  lazy val tasksController  = new TasksController(controllerComponents, adminAction, taskQueue, bulkTaskResultStore, country, clock, urls = siteUrls)
   lazy val taskRunController = new TaskRunController(controllerComponents, adminAction, taskQueue, clock)
   // Live config: install the override cache as Env's source + publish web's knobs
   // to the shared registry (see EnvConfigService), and serve the /admin/config page over the same stores
@@ -65,7 +65,7 @@ trait AdminWiring { self: Wiring =>
     tickInterval = processConfiguration.configRefreshInterval(
       settings.ConfigRefreshInterval(DefaultConfigRefresh)), threadPools = threadPools))
   lazy val envConfigController = new EnvConfigController(controllerComponents, adminAction,
-    new services.config.EnvConfigAdmin(envOverrideStore, envRegistryStore))
+    new services.config.EnvConfigAdmin(envOverrideStore, envRegistryStore), urls = siteUrls)
 
   /** The controllers the router serves the operator pages' routes and the poster beacon with ([[modules.AppComponents.router]]). */
   lazy val adminRouted = (uptimeController, uptimeStreamController, imageEventController, tasksController, taskRunController,

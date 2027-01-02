@@ -4,7 +4,6 @@ import models.ImdbId
 import play.api.Mode
 import play.api.test.Helpers
 import services.readmodel.{TestReadModel, WebReadModel}
-import testsupport.RootUrls.given
 
 /** The city-route controllers one deployment wires — the HTML pages ([[movie]])
  *  the JSON API ([[api]]), robots.txt + the sitemaps ([[crawler]]) and
@@ -97,10 +96,10 @@ object TestCityControllers {
       minifier               = tools.Minifier.forMode(mode),
       pageTags               = pageTags,
       recordRender           = recordRender,
-      filmCards              = filmCards,
+      filmCards              = filmCards, siteUrls = testsupport.RootUrls.siteUrls
     )
     val filmPage = new FilmPageController(cc, cityRequests, new FilmDeepLinks(readModel_, service), oauthProviders = Set.empty, tools.Minifier.forMode(mode),
-      pageTags, filmPageServed)
+      pageTags, filmPageServed, urls = testsupport.RootUrls.siteUrls)
     TestCityControllers(movie, filmPage, new MovieApiController(cc, cityRequests, service),
       new CrawlerController(cc, cityRequests, CrawlerFiles.live(servingCountry, service, readModel_)),
       new LegacyRedirectController(cc, cityRequests), readModel_)

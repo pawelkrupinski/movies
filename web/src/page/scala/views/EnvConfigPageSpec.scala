@@ -22,7 +22,7 @@ class EnvConfigPageSpec extends AnyFlatSpec with Matchers with ServedPageSuite {
   private val registry = new InMemoryEnvRegistryStore
   registry.publish("web", Seq(RegisteredKnob("web", "KINOWO_TICK", Env.Kind.Long, Some("60"), Some("60"))))
   private val controller = new EnvConfigController(Helpers.stubControllerComponents(), TestAdminAction(),
-    new EnvConfigAdmin(new InMemoryEnvOverrideStore, registry))
+    new EnvConfigAdmin(new InMemoryEnvOverrideStore, registry), urls = testsupport.RootUrls.siteUrls)
 
   private def routed(exchange: HttpExchange): Boolean = exchange.getRequestURI.getPath match {
     case "/admin/config/data" => TestHttpServer.respondWith(exchange, controller.data(TestAdminAction.request("GET", "/admin/config/data")))

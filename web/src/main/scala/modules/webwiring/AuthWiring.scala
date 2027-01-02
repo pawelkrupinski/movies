@@ -44,11 +44,11 @@ trait AuthWiring { self: Wiring =>
 
   /** The account a provider's profile signs in as. */
   lazy val oauthAccounts: OauthAccounts = new OauthAccounts(userRepository)
-  lazy val oauthSignInController = new OauthSignInController(controllerComponents, oauthProviders, oauthAccounts, authExchangeCodes, country, clock)
+  lazy val oauthSignInController = new OauthSignInController(controllerComponents, oauthProviders, oauthAccounts, authExchangeCodes, country, clock, urls = siteUrls)
   lazy val nativeSignInController = new NativeSignInController(controllerComponents, userRepository, oauthAccounts, authExchangeCodes, clock,
     new NativeTokenVerifier(nativeSignIns))
-  lazy val sessionController = new SessionController(controllerComponents, userRepository)
-  lazy val ssoController    = new SsoController(controllerComponents, userRepository, authExchangeCodes, country, clock)
+  lazy val sessionController = new SessionController(controllerComponents, userRepository, urls = siteUrls)
+  lazy val ssoController    = new SsoController(controllerComponents, userRepository, authExchangeCodes, country, clock, urls = siteUrls)
 
   /** The controllers the router serves the sign-in routes with ([[modules.AppComponents.router]]). */
   lazy val authRouted = (ssoController, oauthSignInController, nativeSignInController, sessionController)

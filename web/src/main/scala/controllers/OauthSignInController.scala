@@ -58,8 +58,9 @@ class OauthSignInController(
   // request: it is what a starting flow stamps into its `state`, and what tells
   // a finishing one whether it is home or standing in for a sibling.
   country:       models.Country,
-  clock:         Clock
-)(using urls: SiteUrls) extends AbstractController(cc) with Logging {
+  clock:         Clock,
+  urls: SiteUrls
+) extends AbstractController(cc) with Logging {
 
   // OAuth state cookie expires after this — long enough that the user
   // can take a couple of minutes on the provider's consent screen,

@@ -64,7 +64,7 @@ trait UsersWiring { self: Wiring =>
   lazy val userStateController = new UserStateController(controllerComponents, userStateRepository, userRepository, clock)
   lazy val accountController = new AccountController(controllerComponents, accountDeletion, userRepository)
   lazy val facebookDataDeletionController =
-    new FacebookDataDeletionController(controllerComponents, country, processConfiguration.facebookAppSecret, userRepository, accountDeletion)
+    new FacebookDataDeletionController(controllerComponents, country, processConfiguration.facebookAppSecret, userRepository, accountDeletion, urls = siteUrls)
 
   /** The controllers the router serves the account and per-user routes with ([[modules.AppComponents.router]]). */
   lazy val usersRouted = (userStateController, accountController, facebookDataDeletionController)

@@ -4,7 +4,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
-import testsupport.RootUrls.given
 
 /** `/support?lang=…` is the App Store's required support URL — one per listing
  *  locale, all resolving against whichever deployment serves that country. It
@@ -15,7 +14,7 @@ import testsupport.RootUrls.given
  */
 class SupportControllerSpec extends AnyFlatSpec with Matchers {
 
-  private val controller = new SupportController(Helpers.stubControllerComponents(), models.Country.Poland)
+  private val controller = new SupportController(Helpers.stubControllerComponents(), models.Country.Poland, urls = testsupport.RootUrls.siteUrls)
 
   private def support(lang: Option[String]): String =
     contentAsString(controller.support(lang).apply(FakeRequest("GET", "/support")))
@@ -78,7 +77,7 @@ class SupportControllerSpec extends AnyFlatSpec with Matchers {
 
   // A bare /support — an old link, or someone typing it — still has to answer.
   it should "fall back to the deployment's own language when no lang is given" in {
-    val spanish = new SupportController(Helpers.stubControllerComponents(), models.Country.Spain)
+    val spanish = new SupportController(Helpers.stubControllerComponents(), models.Country.Spain, urls = testsupport.RootUrls.siteUrls)
     val html = contentAsString(spanish.support(None)(FakeRequest(GET, "/support")))
     html should include ("""<html lang="es"""")
     html should include ("Showtimes")

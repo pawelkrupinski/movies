@@ -13,19 +13,21 @@ import play.api.mvc.*
 class ShareCardGalleryController(cc: ControllerComponents, environment: Mode,
                                  // The films each country is showing: its read model, from the local mirror in Dev.
                                  readModels: DebugReadModels,
-                                 files: ShareCardFiles)(using urls: SiteUrls) extends AbstractController(cc) {
+                                 files: ShareCardFiles, urls: SiteUrls) extends AbstractController(cc) {
+
+  private given SiteUrls = urls
 
   def cities(): Action[AnyContent] = Action { request =>
     DevMode.gate(environment) {
       val country = ShareCardGallery.countryOf(request)
-      Ok(views.html.shareCardCities(country, ShareCardGallery.cityPage(country, files), files.directoryOf(country)))
+      Ok(views.html.shareCardCities(country, ShareCardGallery.cityPage(country, files, urls), files.directoryOf(country)))
     }
   }
 
   def movies(limit: Option[Int]): Action[AnyContent] = Action { request =>
     DevMode.gate(environment) {
       val country = ShareCardGallery.countryOf(request)
-      ShareCardGallery.filmPage(readModels, country, limit, files).fold(NotFound(_), { case (cards, showing) =>
+      ShareCardGallery.filmPage(readModels, country, limit, files, urls).fold(NotFound(_), { case (cards, showing) =>
         Ok(views.html.shareCardMovies(country, cards, showing, files.directoryOf(country)))
       })
     }

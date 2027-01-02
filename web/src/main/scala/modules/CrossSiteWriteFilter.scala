@@ -47,13 +47,13 @@ import play.api.mvc.{Filter, RequestHeader, Result, Results}
  * where the leg was headed — the validated `next`, else the landing. The worst a
  * forged one achieves is a question or a redirect.
  */
-class CrossSiteWriteFilter()(using override val mat: Materializer, urls: controllers.SiteUrls) extends Filter {
+class CrossSiteWriteFilter(urls: controllers.SiteUrls)(using override val mat: Materializer) extends Filter {
 
   override def apply(next: RequestHeader => Future[Result])(request: RequestHeader): Future[Result] =
     if CrossSiteWriteFilter.UnsafeMethods(request.method) && CrossSiteWriteFilter.crossSite(request) then
       Future.successful(Results.Forbidden("Cross-site write refused."))
     else if CrossSiteWriteFilter.siteOnly(request) && !CrossSiteWriteFilter.fromOurPage(request) then
-      Future.successful(controllers.PerUserResponse(Results.Redirect(CrossSiteWriteFilter.refusedOnward(request))))
+      Future.successful(controllers.PerUserResponse(Results.Redirect(CrossSiteWriteFilter.refusedOnward(request, urls))))
     else next(request)
 }
 
@@ -86,11 +86,11 @@ object CrossSiteWriteFilter {
    *  the visitor: to the question "sign out here too?" when they are signed in
    *  here, since sent straight on they would believe themselves signed out on
    *  both domains; else on to where the leg was headed. */
-  private def refusedOnward(request: RequestHeader)(using urls: controllers.SiteUrls): String = {
+  private def refusedOnward(request: RequestHeader, urls: controllers.SiteUrls): String = {
     val next = request.getQueryString("next")
     if request.session.get(controllers.SignedInUser.UserIdKey).isDefined then
       urls.SsoController.ssoLogoutConfirm(controllers.SsoController.ssoLogoutNext(next)).url
-    else controllers.SsoController.ssoLogoutOnward(next)
+    else controllers.SsoController.ssoLogoutOnward(next, urls)
   }
 
   /** The origin of the page `request` says it came from: `Origin`, else the

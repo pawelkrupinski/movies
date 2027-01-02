@@ -13,8 +13,9 @@ import services.users.UserRepository
  */
 class SessionController(
   cc:             ControllerComponents,
-  userRepository: UserRepository
-)(using urls: SiteUrls) extends AbstractController(cc) with Logging {
+  userRepository: UserRepository,
+  urls: SiteUrls
+) extends AbstractController(cc) with Logging {
 
   /** Who is looking — the ONLY place this application names a visitor now.
    *

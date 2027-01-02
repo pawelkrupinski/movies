@@ -10,7 +10,6 @@ import services.readmodel.TestReadModel
 import settings.ShareCardDirectoryTemplate
 
 import java.nio.file.Files
-import testsupport.RootUrls.given
 
 /**
  * The dev-only share-card galleries (`/debug/share-cards/cities`, `/debug/share-cards/movies`) and the route serving
@@ -40,7 +39,7 @@ class ShareCardGalleryControllerSpec extends AnyFlatSpec with Matchers with tool
       }
     }
     new ShareCardGalleryController(Helpers.stubControllerComponents(), mode,
-      DebugReadModels.of(Country.Poland, store, mirror = None), new ShareCardFiles(ShareCardDirectoryTemplate(s"$root/{cc}")))
+      DebugReadModels.of(Country.Poland, store, mirror = None), new ShareCardFiles(ShareCardDirectoryTemplate(s"$root/{cc}")), urls = testsupport.RootUrls.siteUrls)
   }
 
   private def get(path: String) = FakeRequest(GET, path)

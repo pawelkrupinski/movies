@@ -12,7 +12,6 @@ import services.auth.{AuthExchangeCodes, InMemoryAuthExchangeCodeStore, OauthPro
 import services.users.InMemoryUserRepository
 
 import java.time.{Clock, Instant, ZoneOffset}
-import testsupport.RootUrls.given
 
 /**
  * ONE REGISTERED CALLBACK URL PER PROVIDER, for the whole project.
@@ -323,7 +322,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryUserRepository
     val store      = new InMemoryAuthExchangeCodeStore(fixedClk)
     def pod(country: Country) = new SsoController(
-      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk)
+      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk, urls = testsupport.RootUrls.siteUrls)
 
     val userId = signedIn(repository, "alice@example.com")
     val code   = new AuthExchangeCodes(store, fixedClk).mint(UserId(userId), fixedClk.instant(), Some("this-browser"))
@@ -345,7 +344,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
       Helpers.stubControllerComponents(), Map("google" -> new FakeProvider("google")), repository,
       new AuthExchangeCodes(store, fixedClk), country, clock = fixedClk)
     def ssoPod(country: Country) = new SsoController(
-      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk)
+      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk, urls = testsupport.RootUrls.siteUrls)
     def follow(result: scala.concurrent.Future[play.api.mvc.Result]) = {
       val url    = redirectLocation(result).value
       val origin = ForwardedUrl.originOf(url)

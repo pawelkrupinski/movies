@@ -12,7 +12,6 @@ import services.users.FailingReadUserRepository
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
-import testsupport.RootUrls.given
 
 /**
  * A session whose user row could not be READ is neither signed in nor signed out: every
@@ -27,7 +26,7 @@ class UnreadableSignedInUserSpec extends AnyFlatSpec with Matchers {
   private val auth  = AuthControllerFixture(Helpers.stubControllerComponents(), Map.empty, users,
     new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(clock), clock), Country.Poland, clock = clock)
   private val sso   = new SsoController(Helpers.stubControllerComponents(), users,
-    new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(clock), clock), Country.Poland, clock)
+    new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(clock), clock), Country.Poland, clock, urls = testsupport.RootUrls.siteUrls)
   private def signedIn(method: String, path: String) =
     FakeRequest(method, path).withSession(SignedInUser.UserIdKey -> "alice@example.com")
 

@@ -73,13 +73,13 @@ trait DebugWiring { self: Wiring =>
       stopwatch, debugSnapshotStore)(using debugSnapshotPool)
 
   private lazy val bootDebugListing = debugSnapshot(s"/debug listing ${country.code}", mirrorFreshnessOf(movieMirrorConnection))(
-    CorpusListing.read(movieListingReader, movieRepository.normalizer)(using services.evidence.LatestTitleYear.of(clock)))
+    CorpusListing.read(movieListingReader, movieRepository.normalizer, siteUrls)(using services.evidence.LatestTitleYear.of(clock)))
   private lazy val bootDebugCadence = debugSnapshot(s"/debug/cadence ${country.code}", mirrorFreshnessOf(movieMirrorConnection))(
     ratingCadenceReader.all())
   private lazy val bootDebugStack: DebugStack = new DebugStack(
     country, movieRepository, ratingCadenceReader, enrichmentAttemptReader,
     snapshots = DebugStack.Snapshots(mirrorFreshnessOf(movieMirrorConnection), corpusListing = Some(() => bootDebugListing.get()),
-      ratingCadenceSnapshot = Some(() => bootDebugCadence.get())), clock = clock)
+      ratingCadenceSnapshot = Some(() => bootDebugCadence.get())), clock = clock, urls = siteUrls)
   // One shared client for the extra countries: None in prod, when only one country
   // is deployed, or when MONGODB_URI is unset — then there are no extras and the
   // debug switch stays off. The root's `stop()` closes it.
@@ -102,14 +102,14 @@ trait DebugWiring { self: Wiring =>
         // Watched: the /debug live view streams the corpus's changes (its cursor position ephemeral).
         val stores     = movieStoreWiring.readOnly(conn.database, normalizer, services.movies.DecodeFailureMetrics.noop)
         val freshness  = mirrorFreshnessOf(conn)
-        val listing    = debugSnapshot(s"/debug listing ${country.code}", freshness)(CorpusListing.read(stores.listingReader, normalizer)(using services.evidence.LatestTitleYear.of(clock)))
+        val listing    = debugSnapshot(s"/debug listing ${country.code}", freshness)(CorpusListing.read(stores.listingReader, normalizer, siteUrls)(using services.evidence.LatestTitleYear.of(clock)))
         val cadence    = debugSnapshot(s"/debug/cadence ${country.code}", freshness)(
           new services.cadence.MongoRatingCadenceReader(conn.database).all())
         val stack = new DebugStack(country, stores.repository,
           new services.cadence.MongoRatingCadenceReader(conn.database),
           new services.attempts.MongoEnrichmentAttemptStore(conn.database),
           snapshots = DebugStack.Snapshots(freshness, corpusListing = Some(() => listing.get()), ratingCadenceSnapshot = Some(() => cadence.get())),
-          clock = clock)
+          clock = clock, urls = siteUrls)
         (country, conn, stack, Seq(listing, cadence))
       }
     }
@@ -156,25 +156,25 @@ trait DebugWiring { self: Wiring =>
       new controllers.MongoMirrorFreshness(Some(client.getDatabase(db)))))
 
   lazy val debugController  = { val _ = debugSnapshotTicker; new DebugController(controllerComponents, debugCountries, environmentMode,
-    cinemaSourceUrls = () => ServiceTags.cinemaUrls(uptimeMonitor.serviceTagsSnapshot()), clock = clock) }
-  lazy val cadenceController = { val _ = debugSnapshotTicker; new CadenceController(controllerComponents, debugCountries, environmentMode, clock) }
-  lazy val debugReadModelController = new DebugReadModelController(controllerComponents, environmentMode, debugReadModels, clock)
-  lazy val tuneController = new TuneController(controllerComponents, environmentMode, cityRequests)
+    cinemaSourceUrls = () => ServiceTags.cinemaUrls(uptimeMonitor.serviceTagsSnapshot()), clock = clock, urls = siteUrls) }
+  lazy val cadenceController = { val _ = debugSnapshotTicker; new CadenceController(controllerComponents, debugCountries, environmentMode, clock, urls = siteUrls) }
+  lazy val debugReadModelController = new DebugReadModelController(controllerComponents, environmentMode, debugReadModels, clock, urls = siteUrls)
+  lazy val tuneController = new TuneController(controllerComponents, environmentMode, cityRequests, urls = siteUrls)
   lazy val shareCardGalleryController = new controllers.ShareCardGalleryController(controllerComponents, environmentMode,
-    debugReadModels, new controllers.ShareCardFiles(processConfiguration.shareCardDirectory))
+    debugReadModels, new controllers.ShareCardFiles(processConfiguration.shareCardDirectory), urls = siteUrls)
   // The one /debug endpoint that runs in prod: admin-gated, it reloads the read-model caches.
   lazy val rehydrateController = new RehydrateController(controllerComponents, cityRequests, webReadModel, adminAction)
   // Dev-only SSE feed for the /debug live view; watches the SELECTED country's
   // `movies` via the same per-country stacks the /debug page
   // renders from. The live row's details cell ships empty (lazily fetched on
   // expand), so no cinema-URL snapshot is needed.
-  lazy val debugStreamController = new DebugStreamController(controllerComponents, debugCountries, environmentMode, clock)(using materializer)
+  lazy val debugStreamController = new DebugStreamController(controllerComponents, debugCountries, environmentMode, clock, urls = siteUrls)(using materializer)
 
   // Every country's identity staging (/debug/identity/staging): what each country's worker publishes to its own
   // database's `identity_staging`, read through the same per-country mirror connections the /debug stacks use.
   lazy val identityStagingController = new controllers.IdentityStagingController(controllerComponents, environmentMode,
     debugStores(conn => services.identity.staging.IdentityStaging.in(conn.database)),
-    country, clock)
+    country, clock, urls = siteUrls)
 
   /** The controllers the router serves the /debug routes with ([[modules.AppComponents.router]]). */
   lazy val debugRouted = (debugController, cadenceController, debugReadModelController, tuneController, shareCardGalleryController,

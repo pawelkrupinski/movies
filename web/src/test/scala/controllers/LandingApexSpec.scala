@@ -4,7 +4,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
-import testsupport.RootUrls.given
 
 /**
  * `/` serves two different screens depending on the HOST it was asked on, and
@@ -19,7 +18,7 @@ import testsupport.RootUrls.given
 class LandingApexSpec extends AnyFlatSpec with Matchers {
 
   private val controller = new LandingController(
-    Helpers.stubControllerComponents(messagesApi = testsupport.TestMessages.messagesApi), models.Country.Poland, PickerFragments.rendered())
+    Helpers.stubControllerComponents(messagesApi = testsupport.TestMessages.messagesApi), models.Country.Poland, PickerFragments.rendered(), urls = testsupport.RootUrls.siteUrls)
 
   private def bodyOn(host: String): String =
     contentAsString(controller.index().apply(
@@ -89,7 +88,7 @@ class LandingApexSpec extends AnyFlatSpec with Matchers {
   // decide. A deployment mounted under a country segment must never answer the
   // front door, or `showtimes.cc/uk/` replaces the UK homepage with a picker.
   it should "not be answered by a deployment mounted under a country segment" in {
-    val uk = new LandingController(Helpers.stubControllerComponents(), models.Country.UnitedKingdom, PickerFragments.rendered())
+    val uk = new LandingController(Helpers.stubControllerComponents(), models.Country.UnitedKingdom, PickerFragments.rendered(), urls = testsupport.RootUrls.siteUrls)
     val html = contentAsString(uk.index().apply(
       FakeRequest("GET", "/").withHeaders("X-Forwarded-Host" -> "showtimes.cc")))
     html should include ("""data-i18n="landing.chooseCity"""")
@@ -121,7 +120,7 @@ class LandingApexSpec extends AnyFlatSpec with Matchers {
   }
 
   "a returning visitor's city bounce" should "stay inside the deployment's mount point" in {
-    val uk = new LandingController(Helpers.stubControllerComponents(), models.Country.UnitedKingdom, PickerFragments.rendered())
+    val uk = new LandingController(Helpers.stubControllerComponents(), models.Country.UnitedKingdom, PickerFragments.rendered(), urls = testsupport.RootUrls.siteUrls)
     val res = uk.index().apply(FakeRequest("GET", "/")
       .withHeaders("X-Forwarded-Host" -> "showtimes.cc")
       .withCookies(play.api.mvc.Cookie("city", "canterbury")))

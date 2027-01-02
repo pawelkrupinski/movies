@@ -42,8 +42,9 @@ class SsoController(
   // The country THIS deployment serves (see [[OauthSignInController]]): where a finished
   // handoff lands, and the language of the logout question.
   country:        models.Country,
-  clock:          Clock
-)(using urls: SiteUrls) extends AbstractController(cc) with Logging {
+  clock:          Clock,
+  urls: SiteUrls
+) extends AbstractController(cc) with Logging {
 
   /** Hand this visitor's signed-in session to another country's deployment.
    *
@@ -174,7 +175,7 @@ class SsoController(
    *  `CrossSiteWriteFilter` sends it on to the same place WITHOUT signing out
    *  unless it came from one of our own pages. */
   def ssoLogout(): Action[AnyContent] = Action { request =>
-    PerUserResponse.signedOut(Redirect(SsoController.ssoLogoutOnward(request.getQueryString("next"))).withNewSession)
+    PerUserResponse.signedOut(Redirect(SsoController.ssoLogoutOnward(request.getQueryString("next"), urls)).withNewSession)
   }
 
   /** The question a refused far half of a logout asks a visitor still signed in
@@ -182,7 +183,7 @@ class SsoController(
    *  page, which `CrossSiteWriteFilter` can prove is ours — or go on signed in.
    *  Only a validated `next` is carried; one not signed in here is just sent on. */
   def ssoLogoutConfirm(next: Option[String]): Action[AnyContent] = Action { request =>
-    val onward    = SsoController.ssoLogoutOnward(next)
+    val onward    = SsoController.ssoLogoutOnward(next, urls)
     val validNext = SsoController.ssoLogoutNext(next)
     PerUserResponse(request.session.get(SignedInUser.UserIdKey) match {
       case None    => Redirect(onward)
@@ -226,7 +227,7 @@ object SsoController {
    *  of the deployed countries' base URLs, else this deployment's landing.
    *  Shared with `CrossSiteWriteFilter`, which sends a REFUSED far half to the
    *  same place, just without the sign-out. */
-  def ssoLogoutOnward(next: Option[String])(using urls: SiteUrls): String =
+  def ssoLogoutOnward(next: Option[String], urls: SiteUrls): String =
     ssoLogoutNext(next).map(_ + "/").getOrElse(urls.LandingController.index().url)
 
   /** A logout leg's `next`, when it is one of the deployed countries' base URLs —

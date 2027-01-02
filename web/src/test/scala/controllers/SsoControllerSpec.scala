@@ -13,7 +13,6 @@ import services.users.InMemoryUserRepository
 import java.time.{Clock, Instant, ZoneOffset}
 
 import SignedInVisitors.signedIn
-import testsupport.RootUrls.given
 
 class SsoControllerSpec extends AnyFlatSpec with Matchers {
 
@@ -327,7 +326,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryUserRepository
     val store      = new InMemoryAuthExchangeCodeStore(fixedClk)
     def pod(country: models.Country) = new SsoController(
-      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk)
+      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk, urls = testsupport.RootUrls.siteUrls)
     (pod(models.Country.Poland), pod(models.Country.UnitedKingdom), repository)
   }
 
@@ -362,7 +361,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryUserRepository
     val store      = new InMemoryAuthExchangeCodeStore(fixedClk)
     def pod(country: models.Country): SsoController = new SsoController(
-      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk)
+      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk, urls = testsupport.RootUrls.siteUrls)
 
     val mallory = signedIn(repository, "mallory@example.com", Now)
     val handoff = pod(models.Country.Poland).ssoStart()(

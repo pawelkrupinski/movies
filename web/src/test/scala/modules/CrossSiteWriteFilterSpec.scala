@@ -11,7 +11,6 @@ import play.api.mvc.Results
 import play.api.test.FakeRequest
 
 import scala.concurrent.{Await, Future}
-import testsupport.RootUrls.given
 
 /** Every state-changing route is `nocsrf`, so without this filter the ONLY thing
  *  keeping another site from driving them with a visitor's session cookie is the
@@ -26,7 +25,7 @@ class CrossSiteWriteFilterSpec extends AnyFlatSpec with Matchers with BeforeAndA
 
   override def afterAll(): Unit = sys.terminate()
 
-  private val filter = new CrossSiteWriteFilter()
+  private val filter = new CrossSiteWriteFilter(testsupport.RootUrls.siteUrls)
 
   private def status(method: String, path: String, headers: (String, String)*): Int =
     Await.result(

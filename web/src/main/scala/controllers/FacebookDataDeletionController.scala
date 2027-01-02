@@ -37,8 +37,11 @@ class FacebookDataDeletionController(
   country:         models.Country,
   appSecret:       Option[settings.FacebookAppSecret],
   userLookup:            UserLookup,
-  accountDeletion: AccountDeletion
-)(using urls: SiteUrls) extends AbstractController(cc) with Logging {
+  accountDeletion: AccountDeletion,
+  urls: SiteUrls
+) extends AbstractController(cc) with Logging {
+
+  private given SiteUrls = urls
 
   def callback(): Action[AnyContent] = Action { request =>
     (for

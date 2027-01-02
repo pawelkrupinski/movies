@@ -26,7 +26,6 @@ import services.auth.{AuthExchangeCodes, InMemoryAuthExchangeCodeStore}
 import java.util.concurrent.atomic.AtomicBoolean
 import scala.concurrent.Await
 import scala.util.Try
-import testsupport.RootUrls.given
 
 /**
  * Every route the application's router serves, and how each one that can change
@@ -119,7 +118,7 @@ class RouteProtectionMatrixSpec extends AnyFlatSpec with Matchers with BeforeAnd
   private val chain: Seq[EssentialFilter] = AppLoader.filterChain(
     metrics        = PassThrough,
     playDefaults   = Components.httpFilters,
-    crossSiteWrite = new CrossSiteWriteFilter(),
+    crossSiteWrite = new CrossSiteWriteFilter(testsupport.RootUrls.siteUrls),
     renamedCity    = new RenamedCityRedirectFilter(models.Country.Poland, services.metrics.web.SpecLegacyAddressMetrics.fresh())(using Components.materializer),
     frontDoor      = new FrontDoorRedirectFilter(models.Country.Poland, services.metrics.web.SpecLegacyAddressMetrics.fresh(), controllers.FrontDoorMessages(testsupport.TestMessages.messagesApi))(using Components.materializer),
     cors           = Components.corsFilter,
@@ -149,7 +148,7 @@ class RouteProtectionMatrixSpec extends AnyFlatSpec with Matchers with BeforeAnd
     val rehydrate   = new RehydrateController(cc, cityRoutes, null, adminAction)
     val codes       = new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(_root_.tools.SpecClock.Pinned), _root_.tools.SpecClock.Pinned)
     val auth        = AuthControllerFixture(cc, Map.empty, users, codes, models.Country.Poland, clock = _root_.tools.SpecClock.Pinned)
-    val sso         = new SsoController(cc, users, codes, models.Country.Poland, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC))
+    val sso         = new SsoController(cc, users, codes, models.Country.Poland, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC), urls = testsupport.RootUrls.siteUrls)
     val userState   = new UserStateController(cc, null,
       users, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC))
     val account     = new AccountController(cc, null, users)
@@ -157,8 +156,8 @@ class RouteProtectionMatrixSpec extends AnyFlatSpec with Matchers with BeforeAnd
     val uptimeFeed  = new UptimeStreamController(cc, adminAction, null, null)(using Components.materializer)
     val imageEvents = new ImageEventController(cc, null)
     val taskRuns    = new TaskRunController(cc, adminAction, null, clock = _root_.tools.SpecClock.Pinned)
-    val facebook    = new FacebookDataDeletionController(cc, models.Country.Poland, None, users, null)
-    val envConfig   = new EnvConfigController(cc, adminAction, null)
+    val facebook    = new FacebookDataDeletionController(cc, models.Country.Poland, None, users, null, urls = testsupport.RootUrls.siteUrls)
+    val envConfig   = new EnvConfigController(cc, adminAction, null, urls = testsupport.RootUrls.siteUrls)
     val review      = new ReviewAnswerController(cc, Mode.Prod, Map.empty, null, java.nio.file.Paths.get("labels.tsv"), _root_.tools.SpecClock.Pinned)
     // By type, so reordering the routes file leaves this alone; every controller not listed is null.
     _root_.tools.ConstructByType.partially[router.Routes](Components.httpErrorHandler, rehydrate, sso, auth.web, auth.native, auth.session, userState, account, uptime, uptimeFeed, imageEvents, taskRuns,

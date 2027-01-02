@@ -7,7 +7,6 @@ import services.review.{ReviewAnswers, ReviewSource, TmdbPosterLookup}
 
 import java.nio.file.Path
 import java.time.Clock
-import testsupport.RootUrls.given
 
 /** The review pages' controllers wired as `ReviewWiring` wires them, over one set of sources, answers and labels file,
  *  each route answered by the controller the routes file names. */
@@ -16,10 +15,10 @@ final class ReviewPages(cc: ControllerComponents, environment: Mode, sources: Ma
   private val reads  = new ReviewReads(sources)
   private val listingReads = new ReviewListingReads(reads)
   private val labels = new ReviewLabels(labelsPath)
-  private val cards  = new ReviewCardsPage(answers, reads, notices)
+  private val cards  = new ReviewCardsPage(answers, reads, notices, urls = testsupport.RootUrls.siteUrls)
   val queues      = new ReviewQueueController(cc, environment, new ReviewQueues(reads, labels, clock), cards)
-  val agentJudgedPages = { val judged = new AgentJudgedCards(new TmdbFilmNames(tmdbPosters)); new AgentJudgedController(cc, environment, new AgentJudgedTakes(answers, labels, judged), reads, judged, cards) }
-  val listings    = new ReviewListingController(cc, environment, listingReads, labels, notices)
+  val agentJudgedPages = { val judged = new AgentJudgedCards(new TmdbFilmNames(tmdbPosters)); new AgentJudgedController(cc, environment, new AgentJudgedTakes(answers, labels, judged), reads, judged, cards, urls = testsupport.RootUrls.siteUrls) }
+  val listings    = new ReviewListingController(cc, environment, listingReads, labels, notices, urls = testsupport.RootUrls.siteUrls)
   val posters     = new TmdbPosterController(cc, environment, tmdbPosters)
 
   def queue(country: Option[String], limit: Int, answered: AnsweredCards) = queues.queue(country, limit, answered)

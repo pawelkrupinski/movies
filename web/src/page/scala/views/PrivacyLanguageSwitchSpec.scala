@@ -20,7 +20,7 @@ import testsupport.RootUrls.given
 class PrivacyLanguageSwitchSpec extends AnyFlatSpec with Matchers with ServedPageSuite {
 
   private val Path       = "/uk/privacy-policy"
-  private val controller = new LegalController(Helpers.stubControllerComponents(), models.Country.UnitedKingdom)
+  private val controller = new LegalController(Helpers.stubControllerComponents(), models.Country.UnitedKingdom, urls = testsupport.RootUrls.siteUrls)
 
   private def render(lang: Option[String]): String =
     contentAsString(controller.privacy(lang)(FakeRequest("GET", Path)))

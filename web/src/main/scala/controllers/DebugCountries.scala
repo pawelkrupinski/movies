@@ -35,12 +35,13 @@ final class DebugStack(
   // straight from the source: prod, and every test that wires a stack by hand, have no copy that could be stale.
   snapshots:                  DebugStack.Snapshots = DebugStack.Snapshots(),
   // What the default listing's each read takes the latest title year off, once (CLAUDE.md, "Read once").
-  clock:                      java.time.Clock
-)(using urls: SiteUrls) {
+  clock:                      java.time.Clock,
+  urls: SiteUrls
+) {
   /** The `movies` corpus without showtimes — the `/debug` table, and the titles
    *  `/debug/cadence` names its films by. */
   val listing: () => DebugSnapshot[CorpusListing] =
-    snapshots.corpusListing.getOrElse(DebugSnapshot.readNow(snapshots.mirrorFreshness)(CorpusListing.read(movieRepository)(using services.evidence.LatestTitleYear.of(clock))))
+    snapshots.corpusListing.getOrElse(DebugSnapshot.readNow(snapshots.mirrorFreshness)(CorpusListing.read(movieRepository, urls)(using services.evidence.LatestTitleYear.of(clock))))
 
   /** Every `rating_cadence` record — `/debug/cadence`. */
   val ratingCadence: () => DebugSnapshot[Seq[(String, models.RatingChangeStats)]] =
@@ -66,11 +67,13 @@ object DebugStack {
 final case class DebugCorpusTable(size: Int, rows: String)
 
 object DebugCorpusTable {
-  def of(records: Seq[StoredMovieRecord], normalizer: services.titles.TitleNormalizer)(using city: models.City, latestYear: services.evidence.LatestTitleYear, urls: SiteUrls): DebugCorpusTable =
+  def of(records: Seq[StoredMovieRecord], normalizer: services.titles.TitleNormalizer, urls: SiteUrls)(using city: models.City, latestYear: services.evidence.LatestTitleYear): DebugCorpusTable = {
+    given SiteUrls = urls
     // Flattened to ONE string: a `fill`ed `Html` is a tree of thousands of fragments that
     // every page render walks again to rebuild the same text.
     DebugCorpusTable(records.size,
       play.twirl.api.HtmlFormat.fill(records.sortBy(_.title.toLowerCase(Locale.ROOT)).map(views.html._debugRow(_, normalizer, latestYear))).body)
+  }
 }
 
 /** One read of the corpus, in the two shapes the debug pages use it. */
@@ -79,15 +82,15 @@ final case class CorpusListing(table: DebugCorpusTable, titleByTmdb: Map[TmdbId,
 object CorpusListing {
   /** The listing of `movieRepository`, its showtimes stripped in-process ([[MovieListingReader.stripping]]): a store
    *  with no listing read of its own (the in-memory one). */
-  def read(movieRepository: MovieRepositoryReader)(using services.evidence.LatestTitleYear, SiteUrls): CorpusListing =
-    read(MovieListingReader.stripping(movieRepository), movieRepository.normalizer)
+  def read(movieRepository: MovieRepositoryReader, urls: SiteUrls)(using services.evidence.LatestTitleYear): CorpusListing =
+    read(MovieListingReader.stripping(movieRepository), movieRepository.normalizer, urls)
 
   /** The listing `listing` reads, its rows titled under `normalizer`, the rules they were keyed by. */
-  def read(listing: MovieListingReader, normalizer: services.titles.TitleNormalizer)(using latestYear: services.evidence.LatestTitleYear, urls: SiteUrls): CorpusListing = {
+  def read(listing: MovieListingReader, normalizer: services.titles.TitleNormalizer, urls: SiteUrls)(using latestYear: services.evidence.LatestTitleYear): CorpusListing = {
     val records = listing.findAllForListing()
     // The table is the global corpus; its only use for a city is the /movie fallback
     // link on a row with no live showtimes anywhere — the default city, as before.
-    CorpusListing(DebugCorpusTable.of(records, normalizer)(using models.Poznan, latestYear, urls),
+    CorpusListing(DebugCorpusTable.of(records, normalizer, urls)(using models.Poznan, latestYear),
       records.flatMap(r => r.record.tmdbId.map(_ -> r.title)).toMap)
   }
 }

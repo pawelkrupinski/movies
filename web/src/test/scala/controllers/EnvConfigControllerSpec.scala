@@ -9,7 +9,6 @@ import play.api.test.{FakeRequest, Helpers}
 import play.api.test.Helpers.*
 import services.config.{EnvConfigAdmin, EnvOverrideStore, InMemoryEnvOverrideStore, InMemoryEnvRegistryStore, MongoEnvOverrideStore, RegisteredKnob}
 import tools.Env
-import testsupport.RootUrls.given
 
 /**
  * The /admin/config page serves a static shell and exposes the knobs via
@@ -33,7 +32,7 @@ class EnvConfigControllerSpec extends AnyFlatSpec with Matchers {
 
   private def controller(over: EnvOverrideStore, reg: InMemoryEnvRegistryStore,
                          gate: AdminAction = TestAdminAction()) =
-    new EnvConfigController(Helpers.stubControllerComponents(), gate, serviceWith(over, reg))
+    new EnvConfigController(Helpers.stubControllerComponents(), gate, serviceWith(over, reg), urls = testsupport.RootUrls.siteUrls)
 
   private val adminSession = FakeRequest().withSession("userId" -> TestAdminAction.AdminUserId)
   private def jsonReq(body: JsObject, session: Boolean = true) =

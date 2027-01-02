@@ -33,4 +33,23 @@ class NoProcessRoutesPrefixSpec extends AnyFlatSpec with Matchers {
     }
     offenders shouldBe empty
   }
+
+  /** A `using` / `implicit` parameter clause naming `SiteUrls`, on one line or several. */
+  private val ImplicitParameter = """\(\s*(using|implicit)\b[^()]*\bSiteUrls\b""".r
+  private val Given            = """\bgiven\b.*\bSiteUrls\b""".r
+  /** The one given allowed: the value a class or method was handed, put in scope for the templates it renders, whose
+   *  `(implicit urls: controllers.SiteUrls)` takes it. */
+  private val TemplateScope = """(private )?given SiteUrls = urls"""
+
+  "The web's Scala" should "take SiteUrls as an ordinary parameter, given only to the templates it renders" in {
+    val sources = SourceTrees("web/src/main").scalaFiles.distinct
+    sources should not be empty
+    val offenders = sources.flatMap { path =>
+      val code = new String(Files.readAllBytes(path), StandardCharsets.UTF_8).linesIterator.filterNot(isComment).toSeq
+      val implicitly = ImplicitParameter.findAllIn(code.mkString("\n")).map(clause => s"$path: $clause")
+      val givens     = code.map(_.trim).filter(line => Given.findFirstIn(line).isDefined && !line.matches(TemplateScope))
+      implicitly ++ givens.map(line => s"$path: $line")
+    }
+    offenders shouldBe empty
+  }
 }

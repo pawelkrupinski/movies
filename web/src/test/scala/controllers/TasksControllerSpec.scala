@@ -13,7 +13,6 @@ import models.TaskType
 
 import java.time.Instant
 import scala.concurrent.duration.*
-import testsupport.RootUrls.given
 
 /**
  * The /tasks monitor page serves a static shell and exposes the live queue via
@@ -29,7 +28,7 @@ class TasksControllerSpec extends AnyFlatSpec with Matchers {
 
   private def controller(queue: InMemoryTaskQueue, gate: AdminAction = TestAdminAction(),
                          results: BulkTaskResultStore = new InMemoryBulkTaskResultStore) =
-    new TasksController(Helpers.stubControllerComponents(), gate, queue, results, models.Country.Poland, specClock)
+    new TasksController(Helpers.stubControllerComponents(), gate, queue, results, models.Country.Poland, specClock, urls = testsupport.RootUrls.siteUrls)
 
   // The server time the controller reports, a minute after the tasks are submitted.
   private val specClock = java.time.Clock.fixed(t0.plusSeconds(60), java.time.ZoneOffset.UTC)

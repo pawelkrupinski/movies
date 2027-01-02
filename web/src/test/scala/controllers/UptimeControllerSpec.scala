@@ -15,7 +15,6 @@ import services.fallback.{FallbackEvent, FallbackState, InMemoryFallbackStore}
 
 import java.time.Instant
 import scala.concurrent.Await
-import testsupport.RootUrls.given
 
 /**
  * The /uptime page groups a cinema's deferred-detail enrichment health
@@ -35,7 +34,7 @@ class UptimeControllerSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
     val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     new UptimeController(Helpers.stubControllerComponents(), TestAdminAction(), monitor,
       new UptimeBars(monitor, country.zone, _root_.tools.SpecClock.Pinned), new UptimeTriage(country),
-      new UptimePage(fallbackStore, closures, country))
+      new UptimePage(fallbackStore, closures, country, urls = testsupport.RootUrls.siteUrls))
   }
   private val controller = controllerFor(models.Country.Poland)
   private val triage     = new UptimeTriage(models.Country.Poland)
@@ -376,7 +375,7 @@ class UptimeControllerSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
     val outsider = new UptimeController(Helpers.stubControllerComponents(),
       TestAdminAction(allow = Set("someone-else@example.com")), monitor,
       new UptimeBars(monitor, models.Country.Poland.zone, _root_.tools.SpecClock.Pinned), new UptimeTriage(models.Country.Poland),
-      new UptimePage(fallbackStore, closures, models.Country.Poland))
+      new UptimePage(fallbackStore, closures, models.Country.Poland, urls = testsupport.RootUrls.siteUrls))
     status(outsider.index(adminSession)) shouldBe FORBIDDEN
   }
 
@@ -390,7 +389,7 @@ class UptimeControllerSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
     monitor.recordSuccess("TMDB", 100L)
     val page = new UptimeController(Helpers.stubControllerComponents(), TestAdminAction(), monitor,
       new UptimeBars(monitor, models.Country.Poland.zone, clock), new UptimeTriage(models.Country.Poland),
-      new UptimePage(fallbackStore, closures, models.Country.Poland))
+      new UptimePage(fallbackStore, closures, models.Country.Poland, urls = testsupport.RootUrls.siteUrls))
     val before = clock.readCount
 
     status(page.index(adminSession)) shouldBe OK

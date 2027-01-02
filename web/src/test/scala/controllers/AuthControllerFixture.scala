@@ -5,7 +5,6 @@ import java.time.Clock
 import play.api.mvc.ControllerComponents
 import services.auth.{AuthExchangeCodes, NativeTokenVerifier, OauthAccounts, OauthProvider}
 import services.users.UserRepository
-import testsupport.RootUrls.given
 
 /** The three sign-in controllers one deployment serves, over the same users, codes and clock; a spec reaches the
  *  route it exercises on the real controller (`pod.web.callback`, `pod.native.exchange`, `pod.session.me`). */
@@ -19,8 +18,8 @@ object AuthControllerFixture {
             nativeTokens: NativeTokenVerifier = NativeTokenVerifier.Unconfigured): SignInControllers = {
     val accounts = new OauthAccounts(userRepository)
     SignInControllers(
-      new OauthSignInController(cc, providers, accounts, exchangeCodes, country, clock),
+      new OauthSignInController(cc, providers, accounts, exchangeCodes, country, clock, urls = testsupport.RootUrls.siteUrls),
       new NativeSignInController(cc, userRepository, accounts, exchangeCodes, clock, nativeTokens),
-      new SessionController(cc, userRepository))
+      new SessionController(cc, userRepository, urls = testsupport.RootUrls.siteUrls))
   }
 }

@@ -26,7 +26,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with ServedPageS
   private val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
   private val staging = new IdentityStaging(new InMemoryStagingDocuments)
   private val controller = new IdentityStagingController(Helpers.stubControllerComponents(), play.api.Mode.Dev, Seq(staging),
-    models.Country.Poland, clock, pollMillis = 100)
+    models.Country.Poland, clock, pollMillis = 100, urls = testsupport.RootUrls.siteUrls)
   private def admin(path: String) = FakeRequest("GET", path)
 
   private def question(text: String, outcome: String, attempts: Int = 0) =

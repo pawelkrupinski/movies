@@ -11,7 +11,9 @@ import play.api.mvc.*
  *  Same shape as [[LegalController]]: static content per language, chosen by
  *  the link rather than by the deployment.
  */
-class SupportController(cc: ControllerComponents, country: models.Country)(using urls: SiteUrls) extends AbstractController(cc) {
+class SupportController(cc: ControllerComponents, country: models.Country, urls: SiteUrls) extends AbstractController(cc) {
+
+  private given SiteUrls = urls
 
   /** `/support?lang=pl|en|de|es` — see [[PublishedLanguages]] for why the
    *  language comes from the link and how an unknown one falls back. */

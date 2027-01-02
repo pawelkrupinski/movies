@@ -14,7 +14,6 @@ import models.User
 import services.users.InMemoryUserRepository
 
 import java.time.Instant
-import testsupport.RootUrls.given
 
 /** The two places a one-shot code turns into a session, checked over EVERY
  *  combination of what the code was minted with and what the redeemer holds —
@@ -49,7 +48,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
 
   private def ssoFixture(): (SsoController, AuthExchangeCodes) = {
     val (users, codes) = stores()
-    (new SsoController(Helpers.stubControllerComponents(), users, codes, models.Country.Poland, _root_.tools.SpecClock.Pinned), codes)
+    (new SsoController(Helpers.stubControllerComponents(), users, codes, models.Country.Poland, _root_.tools.SpecClock.Pinned, urls = testsupport.RootUrls.siteUrls), codes)
   }
 
   private val Bindings: Seq[Option[String]] = Seq(None, Some("browser-A"), Some("browser-B"))

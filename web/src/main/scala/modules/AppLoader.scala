@@ -175,7 +175,7 @@ class AppComponents(applicationContext: Context, val env: Env, val country: Coun
     new RenamedCityRedirectFilter(country, legacyAddressMetrics)(using materializer)
   lazy val frontDoorRedirectFilter: FrontDoorRedirectFilter = new FrontDoorRedirectFilter(country, legacyAddressMetrics, _root_.controllers.FrontDoorMessages(messagesApi))(using materializer)
   lazy val httpMetricsFilter: HttpMetricsFilter = new HttpMetricsFilter(webHttpMetrics, webRouteUsageMetrics, stopwatch)(using executionContext)
-  lazy val crossSiteWriteFilter: CrossSiteWriteFilter = new CrossSiteWriteFilter()(using materializer, siteUrls)
+  lazy val crossSiteWriteFilter: CrossSiteWriteFilter = new CrossSiteWriteFilter(urls = siteUrls)(using materializer)
   // Metrics FIRST (outermost) so the latency it records is the whole chain —
   // including gzip of a multi-MB body — and so a request rejected by Play's own
   // allowed-hosts/CSRF filters still lands on the error-rate panel. Any inner

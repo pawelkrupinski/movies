@@ -33,12 +33,12 @@ trait CityPagesWiring { self: Wiring =>
     // Read per render, so an `/admin/config` change reaches the page.
     pageTags = () => controllers.PageTags.from(processConfiguration),
     filmCards = filmCards,
-    recordRender = webRenderMetrics.record)
+    recordRender = webRenderMetrics.record, siteUrls = siteUrls)
   // The film pages, read per render like the listing.
   lazy val filmPageController = new FilmPageController(controllerComponents, cityRequests,
     new controllers.FilmDeepLinks(webReadModel, movieControllerService),
     oauthProviders.keySet, minifier, pageTags = () => controllers.PageTags.from(processConfiguration),
-    filmPageServed = (userAgent, url) => facebookFetchRecorder.foreach(_.served(userAgent, url)))
+    filmPageServed = (userAgent, url) => facebookFetchRecorder.foreach(_.served(userAgent, url)), urls = siteUrls)
   // The per-city JSON the mobile apps read (`/{city}/api/*`).
   lazy val movieApiController = new MovieApiController(controllerComponents, cityRequests, movieControllerService)
   // robots.txt and the sitemaps, cut from the live schedules and each city's own stamp.

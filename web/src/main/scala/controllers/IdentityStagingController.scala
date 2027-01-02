@@ -18,8 +18,11 @@ import services.identity.staging.IdentityStaging
  */
 class IdentityStagingController(cc: ControllerComponents, environment: play.api.Mode, stores: Seq[IdentityStaging],
                                 country: models.Country, clock: java.time.Clock,
-                                pollMillis: Int = IdentityStagingController.PollMillis)(using urls: SiteUrls) extends AbstractController(cc) {
+                                urls: SiteUrls,
+                                pollMillis: Int = IdentityStagingController.PollMillis) extends AbstractController(cc) {
   import IdentityStagingController.*
+
+  private given SiteUrls = urls
 
   def index: Action[AnyContent] = Action {
     DevMode.gate(environment)(Ok(views.html.admin.identityStaging(country, pollMillis)))

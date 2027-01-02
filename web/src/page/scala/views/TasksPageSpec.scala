@@ -27,7 +27,7 @@ class TasksPageSpec extends AnyFlatSpec with Matchers with ServedPageSuite {
   queue.enqueue(TaskType.ScrapeCinema, "scrape|kino-x", submittedAt = submitted)
   private val serverClock = Clock.fixed(submitted.plusSeconds(60), ZoneOffset.UTC)
   private val controller  = new TasksController(Helpers.stubControllerComponents(), TestAdminAction(), queue,
-    new InMemoryBulkTaskResultStore, models.Country.Poland, serverClock)
+    new InMemoryBulkTaskResultStore, models.Country.Poland, serverClock, urls = testsupport.RootUrls.siteUrls)
   private val runs = new TaskRunController(Helpers.stubControllerComponents(), TestAdminAction(), queue, serverClock)
 
   private def routed(exchange: HttpExchange): Boolean = exchange.getRequestURI.getPath match {

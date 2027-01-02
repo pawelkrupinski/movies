@@ -11,7 +11,6 @@ import services.auth.{AuthExchangeCodes, InMemoryAuthExchangeCodeStore, OauthPro
 import services.users.InMemoryUserRepository
 
 import java.time.Instant
-import testsupport.RootUrls.given
 
 /** Every auth response that names a person or hands out / withholds a session
  *  is `PerUserResponse` (`private, no-store`) — including the ones that were
@@ -32,7 +31,7 @@ class AuthNoStoreSpec extends AnyFlatSpec with Matchers {
   private val ctl   = AuthControllerFixture(Helpers.stubControllerComponents(), Map("google" -> Google), users, codes,
     models.Country.Poland, clock = _root_.tools.SpecClock.Pinned,
     nativeTokens = services.auth.NativeTokenVerifier.codeExchangeOnly(Map("google" -> Google)))
-  private val sso   = new SsoController(Helpers.stubControllerComponents(), users, codes, models.Country.Poland, _root_.tools.SpecClock.Pinned)
+  private val sso   = new SsoController(Helpers.stubControllerComponents(), users, codes, models.Country.Poland, _root_.tools.SpecClock.Pinned, urls = testsupport.RootUrls.siteUrls)
 
   "POST /auth/token" should "forbid keeping a copy of a successful sign-in" in {
     val result = ctl.native.token()(FakeRequest("POST", "/auth/token")
