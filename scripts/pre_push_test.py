@@ -16,12 +16,22 @@ from typing import List, Mapping, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import pre_push  # noqa: E402
-from pre_push_fixture import FILES, HOOK, PlanCase, lines  # noqa: E402
+from pre_push_fixture import FILES, HOOK, PlanCase, lines, template_checkout  # noqa: E402
 
 ALL_COMPILES = ["common/Test/compile", "common/It/compile", "identity/Test/compile", "identity/It/compile", "testkit/Test/compile", "scrapers/Test/compile",
                 "repochecks/Test/compile", "worker/Test/compile", "worker/It/compile", "web/Test/compile",
                 "web/It/compile", "web/Page/compile", "e2e/Test/compile"]
 WORKER_REST = "worker/testOnly * -services.identity.* -scripts.* -tools.* -services.movies.HeavyRestSpec"
+
+
+class TemplateTest(PlanCase):
+    """The scratch checkout is made once a process; a case writes to its own copy."""
+
+    def test_a_case_starts_from_a_copy_of_the_one_made_checkout(self) -> None:
+        template = template_checkout()
+        self.assertEqual(template, template_checkout())
+        self.assertNotEqual(template, self.checkout)
+        self.assertEqual(self.git(template, "rev-parse", "HEAD"), self.git(self.checkout, "rev-parse", "HEAD~1"))
 
 
 class PlanTest(PlanCase):

@@ -6,9 +6,13 @@ this file, never off the repository's own tables. The tests hold the hook to its
 exit status only: they passed unchanged on the shell hook and on its Python rewrite (scripts/hooks/pre-push)."""
 from __future__ import annotations
 
+import atexit
+import functools
 import os
 import re
+import shutil
 import sys
+import tempfile
 from fnmatch import fnmatchcase
 from typing import Dict, List, Mapping, Optional, Sequence
 
@@ -164,14 +168,26 @@ def plain(text: str) -> str:
     return re.sub(r"\x1b\[[0-9;]*m", "", text)
 
 
+@functools.lru_cache(maxsize=None)
+def template_checkout() -> str:
+    """The checkout every case starts from -- the hook copied and committed -- made ONCE a process and copied per case:
+    copying 250 files and committing them in every case was 12-17% of the two specs' CPU (2027-01-02)."""
+    made = tempfile.mkdtemp(prefix="pre-push-template.")
+    atexit.register(shutil.rmtree, made, True)
+    checkout = cli_harness.scratch_repo(f"{made}/repo", "-b", "main")
+    copy_hook(checkout)
+    cli_harness.commit_all(checkout, "the scratch checkout")
+    return checkout
+
+
 class PlanCase(cli_harness.ToolCase):
     """A scratch checkout per case, read-only: the plan modes ask it which checks a list of paths selects."""
     EXTRA: Dict[str, str] = {}  # a class's own files over the fixture's
 
     def setUp(self) -> None:
         super().setUp()
-        self.checkout = self.repo("repo", "-b", "main")
-        copy_hook(self.checkout)
+        self.checkout = self.path("repo")
+        shutil.copytree(template_checkout(), self.checkout, symlinks=True)
         write_files(self.checkout, {
             "scripts/a-tool": "#!/usr/bin/env bash\necho a shell tool\n",
             "scripts/a-python-tool": "#!/usr/bin/env python3\nprint(1)\n",
@@ -201,9 +217,9 @@ class PushCase(cli_harness.ToolCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.checkout = self.repo("repo", "-b", "main")
-        copy_hook(self.checkout)
-        self.base = self.commit_tree(self.checkout, "the scratch checkout")
+        self.checkout = self.path("repo")
+        shutil.copytree(template_checkout(), self.checkout, symlinks=True)
+        self.base = self.git(self.checkout, "rev-parse", "HEAD")
         self.fakes.program("gh", FAKE_GH)
 
     def change(self, message: str, files: Mapping[str, str]) -> str:
