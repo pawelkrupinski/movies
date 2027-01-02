@@ -153,6 +153,13 @@ jobs:
               uses: ./.github/actions/hook-tools
               with:
                   checks: ${{ steps.share.outputs.checks }}
+            # The `ios` check is the shared mobile-tools' compile-check (public), a checkout only the laptop had: without
+            # it every landing check of an iOS change failed in 0 s (run 53229730918). Outside the tree the hook reads.
+            - name: Fetch the shared mobile tools, for the ios check
+              if: contains(format(' {0} ', steps.share.outputs.checks), ' ios ')
+              run: |
+                  git clone --quiet --depth 1 https://github.com/pawelkrupinski/mobile-tools.git "$RUNNER_TEMP/mobile-tools"
+                  echo "MOBILE_TOOLS_ROOT=$RUNNER_TEMP/mobile-tools" >> "$GITHUB_ENV"
             - name: Wait for MongoDB, started in the background above
               if: steps.share.outputs.mongo == 'true'
               run: scripts/ci/in-background.sh wait mongo-start 240

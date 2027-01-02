@@ -154,6 +154,17 @@ class PrecommitShareTest(cli_harness.ToolCase):
                 self.assertEqual([], [c for c in area if c not in AREA.split()], "a share-area check that is no area check")
                 self.assertEqual(sorted(self.selection()), sorted(rest + sbt + area))
 
+    def test_the_job_running_the_ios_check_has_the_shared_mobile_tools(self) -> None:
+        """compile-check lives in pawelkrupinski/mobile-tools, which a runner does not have."""
+        with open(os.path.join(cli_harness.ROOT, ".github/workflows/precommit-check.yml")) as f:
+            job = f.read()
+        fetched = job.split("- name: Fetch the shared mobile tools", 1)
+        self.assertEqual(2, len(fetched), "no step fetches mobile-tools")
+        step = fetched[1].split("- name:", 1)[0]
+        self.assertIn("' ios '", step)
+        self.assertIn("MOBILE_TOOLS_ROOT=", step)
+        self.assertLess(len(fetched[0]), job.index("- name: The pre-push hook's checks of the change"))
+
     def test_unknown_shares_and_commands_are_refused(self) -> None:
         for what, share in (("checks", "oldrefs"), ("checks", "page"), ("checks", "everything"), ("env", "heavy"),
                             ("everything", "rest")):
