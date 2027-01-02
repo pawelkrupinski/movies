@@ -13,13 +13,17 @@ class HtmlScriptsOnePassSpec extends AnyFlatSpec with Matchers {
   // The regex's lazy body tried its closing at every character after every opening: a page whose
   // openings never close cost each opening a scan to the end of the page, so 30,000 of them took tens
   // of seconds. One pass over 300 kB is milliseconds of CPU; the bound leaves two orders of magnitude.
-  "the script readers" should "read a page whose scripts never close in one pass, not one pass per opening" taggedAs MeasuresPerformance in {
-    val html = "<script>x " * 30000
-    JsonLdBlocks.scripts(html) shouldBe empty
-    RottenTomatoesScorecard.criticsScore(html) shouldBe None
+  private val unclosed = "<script>x " * 30000
+
+  "the script readers" should "find nothing on a page whose scripts never close" in {
+    JsonLdBlocks.scripts(unclosed) shouldBe empty
+    RottenTomatoesScorecard.criticsScore(unclosed) shouldBe None
+  }
+
+  it should "read such a page in one pass, not one pass per opening" taggedAs MeasuresPerformance in {
     tools.costs.CpuMeter.fastest(runs = 1) {
-      JsonLdBlocks.scripts(html)
-      RottenTomatoesScorecard.criticsScore(html)
+      JsonLdBlocks.scripts(unclosed)
+      RottenTomatoesScorecard.criticsScore(unclosed)
     } should be < 1.second
   }
 }

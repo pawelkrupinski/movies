@@ -64,12 +64,17 @@ class BannerBillingsSpec extends AnyFlatSpec with Matchers {
     listings.flatMap(l => films.flatMap(f => StageRelays.billings(l, f))) should not be empty
   }
 
-  it should "read no film's works for a listing that bills none under a banner" taggedAs MeasuresPerformance in {
-    val plain = MeasuredListing("Hamlet")
+  private def bannerless = MeasuredListing("Hamlet") -> Film("National Theatre Live: Hamlet", alternativeTitles = (1 to 30).map(n => s"National Theatre Live $n: Hamlet"))
+
+  it should "bill nothing for a listing that bills no work under a banner" in {
+    val (plain, film) = bannerless
     plain.banneredWorks shouldBe empty
-    val film  = Film("National Theatre Live: Hamlet", alternativeTitles = (1 to 30).map(n => s"National Theatre Live $n: Hamlet"))
     StageRelays.billings(plain, film) shouldBe empty
     StageRelays.stageBilling(plain, film) shouldBe empty
+  }
+
+  it should "read no film's works for a listing that bills none under a banner" taggedAs MeasuresPerformance in {
+    val (plain, film) = bannerless
     assume(tools.ThreadAllocation.supported, "this JVM cannot say what a thread allocates")
     // each billing against a fresh copy of the record, as the corpus context copies it for a billing pass
     def allocated(bill: (MeasuredListing, Film) => Any): Long = {

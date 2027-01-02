@@ -44,13 +44,20 @@ class MovieRecordCitiesSpec extends AnyFlatSpec with Matchers {
   // millisecond bound measured the machine's load as much as the code, and failed
   // a loaded CI runner (52 ms against 50) with the fix in place. Rebuilding per city
   // allocates ~800 `cinemaData` builds; the bound is 10.
-  it should "resolve a nationwide venue list without rebuilding cinemaData per city" taggedAs MeasuresPerformance in {
+  private def nationwide = {
     val venues = City.all.filter(_.country == Country.UnitedStates).flatMap(_.cinemas).distinct.take(1000)
+    venues -> MovieRecord(data = venues.map(c => (c: Source) -> SourceData(title = Some("Wide Release"))).toMap)
+  }
+
+  it should "resolve a nationwide venue list to every city holding one of its venues" in {
+    val (venues, record) = nationwide
     venues.size should be >= 500
-    val record = MovieRecord(data = venues.map(c => (c: Source) -> SourceData(title = Some("Wide Release"))).toMap)
-
     record.cities shouldBe City.all.filter(c => venues.exists(c.cinemaSet.contains))
+  }
 
+  it should "resolve a nationwide venue list without rebuilding cinemaData per city" taggedAs MeasuresPerformance in {
+    val (venues, record) = nationwide
+    record.cities   // the city index and its catalog are built before the measure
     assume(tools.ThreadAllocation.supported, "this JVM cannot say what a call allocated")
     given services.evidence.LatestTitleYear =
       services.evidence.LatestTitleYear.of(java.time.Clock.fixed(java.time.Instant.parse("2026-06-01T00:00:00Z"), java.time.ZoneOffset.UTC))

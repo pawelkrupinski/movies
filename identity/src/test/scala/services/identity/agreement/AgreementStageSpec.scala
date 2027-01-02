@@ -591,21 +591,33 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.apply(model, listingOf, version = 2).decisions.head should be theSameInstanceAs first
   }
 
-  // prod 2026-11-30: a scoped tick's agreement phase took every kept verdict again, parsing each cluster's billings for
-  // the posters they show and the pieces they name — the most of the 200-330 MB each tick allocated (DE, UK). A
-  // filing elsewhere moves the version; the clusters it reached none of stand, and are read off what was kept. Here
-  // ~48 KB a standing cluster before (its billing parsed for posters and pieces), ~4.4 KB after.
-  it should "parse no stood cluster's billing again on an apply a filing elsewhere moved the version of" taggedAs MeasuresPerformance in {
+  /** 150 venues' listings of one billing, undecided by the model, and the stage agreeing on them while filings elsewhere
+   *  move the version. */
+  private def stoodClusters = {
     val venues   = models.Cinema.all.filter(c => models.City.forCinema(c).exists(_.country == models.Country.Poland)).take(150)
     val listings = venues.map(listing(_, "Klondike - Frauen heilen die Welt"))
     val model    = ModelResolution.of(listings.map(l => ResolverDecision(Seq(l.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())*)
     val of       = listings.map(l => l.key -> l).toMap.get
     val stage    = PinnedStage(agreeing(), NoFilmLookups, new InMemoryAgreementVerdicts, tmdbOf = klondikeOf, changes = _ => Some(Set("filmweb|title|another film")))
-    val first    = stage.apply(model, of, version = 1)
+    (model, of, stage)
+  }
+
+  it should "decide a stood cluster the same on an apply a filing elsewhere moved the version of" in {
+    val (model, of, stage) = stoodClusters
+    val first = stage.apply(model, of, version = 1)
     first.decisions.map(_.explanation.last).distinct.map(_.contains("one piece of the billing")) shouldBe Seq(true)
+    stage.apply(model, of, version = 2).decisions shouldBe first.decisions
+  }
+
+  // prod 2026-11-30: a scoped tick's agreement phase took every kept verdict again, parsing each cluster's billings for
+  // the posters they show and the pieces they name — the most of the 200-330 MB each tick allocated (DE, UK). A
+  // filing elsewhere moves the version; the clusters it reached none of stand, and are read off what was kept. Here
+  // ~48 KB a standing cluster before (its billing parsed for posters and pieces), ~4.4 KB after.
+  it should "parse no stood cluster's billing again on an apply a filing elsewhere moved the version of" taggedAs MeasuresPerformance in {
+    val (model, of, stage) = stoodClusters
+    stage.apply(model, of, version = 1)
     var version  = 1L
     val bytes    = tools.costs.AllocationMeter.median() { version += 1; stage.apply(model, of, version) }
-    stage.apply(model, of, version + 1).decisions shouldBe first.decisions
     info(tools.costs.PerformanceBudgets.AgreementStandingClusters.render(bytes))
     thePoint { tools.costs.PerformanceBudgets.AgreementStandingClusters.check(bytes) }
   }

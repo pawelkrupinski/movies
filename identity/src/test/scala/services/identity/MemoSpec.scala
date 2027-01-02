@@ -84,14 +84,24 @@ class MemoSpec extends AnyFlatSpec with Matchers {
   // id. Made afresh each time -- a search's id through a regex, a family question's by concatenation -- it was a quarter
   // of a DE agreement tick (~25 of 104 MB, the cost probe's allocation profile). Here a receipt of 20 searches and 20
   // family answers checked against a filing it does not read: ~18 KB a check made afresh, under 1 KB once held.
-  it should "check a receipt against a filing it does not read without making its reads' filing ids again" taggedAs MeasuresPerformance in {
+  private def unfiledReceipt = {
     val searches = (1 to 20).map(n => Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer,
       Question.Candidate(services.identity.vocabulary.CandidateQuery.Title(s"film $n"))) -> n.toLong)
     val answers  = (1 to 20).map(n => Dependency.Answer(Question.Family(VoterFamily.Wiki, s"title|film $n")) -> n.toLong)
     val receipt  = Cached(1, (searches ++ answers).toMap)
     val memo     = new Memo[String, Cached](_.reads, _.readsTmdb)
     val elsewhere: Long => Option[Set[String]] = _ => Some(Set("filmweb|title|another film"))
+    (memo, receipt, elsewhere)
+  }
+
+  it should "leave a receipt unfiled by a filing it does not read" in {
+    val (memo, receipt, elsewhere) = unfiledReceipt
     memo.unfiled(receipt, 0L, elsewhere) shouldBe true
+  }
+
+  it should "check a receipt against a filing it does not read without making its reads' filing ids again" taggedAs MeasuresPerformance in {
+    val (memo, receipt, elsewhere) = unfiledReceipt
+    memo.unfiled(receipt, 0L, elsewhere)
     val bytes = tools.costs.AllocationMeter.median()((1 to 100).foreach(_ => memo.unfiled(receipt, 0L, elsewhere)))
     info(tools.costs.PerformanceBudgets.AgreementReceiptFilingCheck.render(bytes))
     thePoint {

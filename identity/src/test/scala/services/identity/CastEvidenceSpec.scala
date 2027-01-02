@@ -243,12 +243,18 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
       org.openjdk.jol.info.ClassLayout.parseClass(classOf[FilmCast]).instanceSize() + Footprint.of(new Array[Int](20)).totalSize()
   }
 
-  it should "count the names a listing names, and hash, walking its array: no collection per call" taggedAs MeasuresPerformance in {
-    val cast   = FilmCast.ofPairs((1 to 10).map(name => Seq(name * 100 + 1, name * 100 + 2))).get
-    val listed = ListedCast.ofHashes(Seq(101, 102, 501, 502))
+  private def tenNamedCast = FilmCast.ofPairs((1 to 10).map(name => Seq(name * 100 + 1, name * 100 + 2))).get -> ListedCast.ofHashes(Seq(101, 102, 501, 502))
+
+  it should "count the names a listing names, and hash" in {
+    val (cast, listed) = tenNamedCast
+    (cast.namedBy(listed) + cast.hashCode) should not be 0
+  }
+
+  it should "count and hash walking its array: no collection per call" taggedAs MeasuresPerformance in {
+    val (cast, listed) = tenNamedCast
     var sink   = 0
     val bytes  = tools.costs.AllocationMeter.once { var call = 0; while call < 2000 do { sink += cast.namedBy(listed) + cast.hashCode; call += 1 } }
-    sink should not be 0
+    info(s"named and hashed to $sink")
     bytes / 2000 should be < 16L
   }
 

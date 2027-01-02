@@ -136,16 +136,26 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "a question reading a key it already read" should "file nothing, allocating nothing" taggedAs MeasuresPerformance in {
+  private def readingOnce = {
+    val reads   = new ObservationReads
+    val reading = reads.reading(Question.Candidate(CandidateQuery.Title("lalka")))
+    reading("tmdb_films:603")
+    reads -> reading
+  }
+
+  "a question reading a key it already read" should "file nothing" in {
+    val (reads, reading) = readingOnce
+    reading("tmdb_films:603")
+    reads.keys shouldBe 1
+  }
+
+  it should "allocate nothing" taggedAs MeasuresPerformance in {
     // every store read of a model passes through `read`: a re-read of a held key is most of them, and what it built
     // (an option, three closures, a copy of the question's keys) was noise enough to cross the index's heap budget
     // (SearchFilingsSpec, Main #3158 and #3162: 14.06 MB of 14.00)
-    val reads = new ObservationReads
-    val reading = reads.reading(Question.Candidate(CandidateQuery.Title("lalka")))
-    reading("tmdb_films:603")
+    val (_, reading) = readingOnce
     val bytes = tools.costs.AllocationMeter.median(warmups = 3, runs = 5)((1 to 10000).foreach(_ => reading("tmdb_films:603")))
     bytes should be < 10000L
-    reads.keys shouldBe 1
   }
 
   // The allocation budget above catches a re-read that files again only while the JIT has not scalar-replaced the filing's

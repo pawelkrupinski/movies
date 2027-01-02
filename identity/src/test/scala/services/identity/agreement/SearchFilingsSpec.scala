@@ -87,22 +87,31 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  it should "hold the largest country's (document, search) pairs within its heap budget" taggedAs MeasuresPerformance in {
-    val films    = IndexedSeq.tabulate(10000)(i => s"tmdb_films:${100000 + i}")
-    val random   = new scala.util.Random(7)
-    val searches = IndexedSeq.tabulate(7000) { i =>
+  /** The largest country's searches, each reading six documents. */
+  private def countrySearches = {
+    val films  = IndexedSeq.tabulate(10000)(i => s"tmdb_films:${100000 + i}")
+    val random = new scala.util.Random(7)
+    IndexedSeq.tabulate(7000) { i =>
       Question.Candidate(CandidateQuery.Title(s"title number $i")) -> (s"tmdb_queries:movie|en-GB|title number $i" +: Seq.fill(5)(films(random.nextInt(films.size))))
     }
-    // each read names its document afresh, as the store builds its key on every read: the index keeps one string a
-    // document. What building it allocates on this thread bounds what it holds from above, and reads alike whatever else
-    // the test JVM does meanwhile (a used-heap reading after collections did not: 3.6 MB alone, 6.7 MB beside the other specs)
-    var index: ObservationReads = null
-    val bytes = tools.costs.AllocationMeter.medianFrom(warmups = 2, runs = 3)(new ObservationReads) { reads =>
-      searches.foreach { case (question, documents) => { val reading = reads.reading(question); documents.foreach(document => reading(new String(document))) } }
-      index = reads
-    }
+  }
+
+  // each read names its document afresh, as the store builds its key on every read: the index keeps one string a document
+  private def filed(reads: ObservationReads, searches: Seq[(Question, Seq[String])]): Unit =
+    searches.foreach { case (question, documents) => val reading = reads.reading(question); documents.foreach(document => reading(new String(document))) }
+
+  it should "file the largest country's (document, search) pairs" in {
+    val reads = new ObservationReads
+    filed(reads, countrySearches)
+    reads.keys should be > 15000
+  }
+
+  it should "hold the largest country's (document, search) pairs within its heap budget" taggedAs MeasuresPerformance in {
+    val searches = countrySearches
+    // What building it allocates on this thread bounds what it holds from above, and reads alike whatever else the test
+    // JVM does meanwhile (a used-heap reading after collections did not: 3.6 MB alone, 6.7 MB beside the other specs)
+    val bytes = tools.costs.AllocationMeter.medianFrom(warmups = 2, runs = 3)(new ObservationReads)(filed(_, searches))
     info(tools.costs.PerformanceBudgets.AgreementSearchIndexHeap.render(bytes))
-    index.keys should be > 15000
     tools.costs.PerformanceBudgets.AgreementSearchIndexHeap.check(bytes)
   }
 }

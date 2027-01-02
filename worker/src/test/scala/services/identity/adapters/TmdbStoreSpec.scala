@@ -658,26 +658,37 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
 
   // A family weighs each of its listings against the films a prefetch holds: decoded afresh for each, every copy worked
   // its titles, tokens and credits out again (worker-pl's identity model, JFR 2026-10-05).
-  "a film the prefetch holds" should "be one record object for the prefetch, the same record, and let go with it" taggedAs MeasuresPerformance in {
+  /** A store holding a recorded film, prefetched by lookups of it. */
+  private def prefetchedFilm = {
     val w = new World
     w.readRecordedFilm()
     // untracked: naming each ask's reads to an index is the tracking's own cost (TrackedLookups' before the batch
     // adapter, the same per ask), not the record's
     val lookups = new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, ObservationReads.Untracked)
     lookups.prefetch(Nil, Seq(TmdbId(film)), Nil)
+    w -> lookups
+  }
+
+  "a film the prefetch holds" should "be one record object for the prefetch, the same record, and let go with it" in {
+    val (w, lookups) = prefetchedFilm
     val first = lookups.film(TmdbId(film)).answered.flatten.get
     lookups.film(TmdbId(film)).answered.flatten.get should be theSameInstanceAs first
     first shouldBe w.lookups.film(TmdbId(film)).answered.flatten.get
+    lookups.prefetchAnswered()
+    thePoint {
+      lookups.film(TmdbId(film)).answered.flatten.get should not be theSameInstanceAs(first)
+    }
+  }
+
+  it should "be answered again without decoding its record per ask" taggedAs MeasuresPerformance in {
+    val (_, lookups) = prefetchedFilm
+    lookups.film(TmdbId(film))
     // The first run of the measured block links its lambda and loads its classes, ~38k of one-time allocation (a cold
     // 100 asks measured 56k, a second 18k) that varies with what the suite has already loaded: run it once unmeasured.
     def hundredAsks() = (1 to 100).foreach(_ => lookups.film(TmdbId(film)))
     hundredAsks()
     val (_, bytes) = tools.ThreadAllocation.of(hundredAsks())
     withClue(s"$bytes bytes for 100 asks: ")(bytes should be < 30000L)   // was 239,216 (a record decoded per ask); 18,448 once linked
-    lookups.prefetchAnswered()
-    thePoint {
-      lookups.film(TmdbId(film)).answered.flatten.get should not be theSameInstanceAs(first)
-    }
   }
 
   /** The Met's "Samson et Dalila" relay as TMDB's localized record states it (recorded 2026-10-05:

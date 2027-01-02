@@ -85,9 +85,17 @@ class FilmIdCountersSpec extends AnyFlatSpec with Matchers {
 /** A projection asks `nextCounter` of every film it drafts (~2,250 US) over a map as large as the
  *  country's history: answered by a walk of the map each time, that was seconds of every projection. */
 class FilmIdCountersCostSpec extends AnyFlatSpec with Matchers {
-  "nextCounter" should "be answered without walking the whole map on every ask" taggedAs MeasuresPerformance in {
-    val counters = FilmIdCounters.of((1 to 200000).map(i => FilmIdCounter(FilmId(s"f$i"), i.toLong))).toOption.get
+  private def manyCounters = FilmIdCounters.of((1 to 200000).map(i => FilmIdCounter(FilmId(s"f$i"), i.toLong))).toOption.get
+
+  "nextCounter" should "be one past the highest counter held, on every ask" in {
+    val counters = manyCounters
+    counters.nextCounter shouldBe 200001L
+    counters.nextCounter shouldBe 200001L
+  }
+
+  it should "be answered without walking the whole map on every ask" taggedAs MeasuresPerformance in {
+    val counters = manyCounters
     // A walk per ask is 4e9 steps — tens of seconds of CPU; once, it is microseconds per ask.
-    tools.costs.CpuMeter.fastest(runs = 1)((1 to 20000).foreach(_ => counters.nextCounter shouldBe 200001L)) should be < 5.seconds
+    tools.costs.CpuMeter.fastest(runs = 1)((1 to 20000).foreach(_ => counters.nextCounter)) should be < 5.seconds
   }
 }

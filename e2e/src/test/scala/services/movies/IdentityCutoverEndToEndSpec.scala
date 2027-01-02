@@ -134,7 +134,14 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
    *  production log. A quiet tick over the settled fixture corpus is held to its allocation on the
    *  projecting thread (the median of several, so the periodic whole reads and reconciles fall to
    *  either side), and to building no venue slot and writing nothing. */
-  "A quiet projection of the settled corpus" should "stay within its allocation budget and rebuild no venue slot" taggedAs MeasuresPerformance in {
+  "A quiet projection of the settled corpus" should "refuse nothing and write nothing" in {
+    val (w, _) = booted
+    val ticks  = Seq.fill(3)(w.identityProjection.tick()) :+ w.identityProjection.tickWhole()
+    ticks.foreach(t => withClue(s"${t.phases.map(_.render).mkString(", ")}: ")(t.refused shouldBe None))
+    ticks.map(_.written).sum shouldBe 0
+  }
+
+  it should "stay within its allocation budget and rebuild no venue slot" taggedAs MeasuresPerformance in {
     val (w, _) = booted
     val ticks  = Vector.newBuilder[ProjectionTick]
     // A tick runs on the projection's writer thread, its caller only waiting: each reports what it allocated there.
@@ -144,8 +151,6 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
     val all    = ticks.result()
     info(tools.costs.PerformanceBudgets.QuietProjectionTick.render(quiet))
     info(tools.costs.PerformanceBudgets.WholeProjectionTick.render(whole))
-    all.foreach(t => withClue(s"${t.phases.map(_.render).mkString(", ")}: ")(t.refused shouldBe None))
-    all.map(_.written).sum shouldBe 0
     tools.costs.PerformanceBudgets.QuietProjectionSlotsBuilt.check(all.map(_.slotsBuilt.toLong).sum, s"over ${all.size} ticks")
     tools.costs.PerformanceBudgets.QuietProjectionTick.check(quiet)
     tools.costs.PerformanceBudgets.WholeProjectionTick.check(whole)
