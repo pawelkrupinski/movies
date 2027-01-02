@@ -318,14 +318,14 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
                      titlesOf: collection.Map[Set[ListingKey], TitleFormInputs]): Unit = {
     val removed = replaced.flatMap(id => families.get(id).map(_.storeId)).toSet
     replaced.foreach(forget)
-    // shared by the regions resolved side by side: a concurrent map, each cleaned title's tiers read once (or, raced, alike)
-    val byClean = scala.collection.concurrent.TrieMap.empty[String, Seq[String]]
+    // shared by the regions resolved side by side, each cleaned title's tiers read once across them
+    val fired = normalizer.firedRulesBatch()
     val traced = settled.map { family =>
       val id     = StoredFamily.idOf(family.listings)
       val titled = family.listings.iterator.flatMap(key => heldListing(key).map(listing => key -> (listing.cinema, listing.rawTitle))).toMap
       SettledFamily(id, family, key =>
         titled.get(key).fold(Seq.empty[String]) { case (cinema, raw) =>
-          normalizer.firedRules(cinema, raw, byClean) }, Some(calibration))
+          fired(cinema, raw) }, Some(calibration))
     }
     clock.slices(settled.foreach(family => remember(family.copy(decisions = family.decisions.map(_.withTraceKept)),
       context.slice(family.reads).digest)))

@@ -507,7 +507,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     model.batch(seen = Seq(held))
     val family = settled.loneElement
     thePoint {
-      family.titleRules(held.key) shouldBe normalizer.firedRules(held.cinema, held.rawTitle, scala.collection.concurrent.TrieMap.empty[String, Seq[String]])
+      family.titleRules(held.key) shouldBe normalizer.firedRules(held.cinema, held.rawTitle)
       family.titleRules(listing(models.Helios, "Not held").key) shouldBe Nil
     }
   }

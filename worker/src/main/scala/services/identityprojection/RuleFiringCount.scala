@@ -40,12 +40,12 @@ final class RuleFiringCount(normalizer: TitleNormalizer, report: (Map[RuleId, In
 
   /** Count `resolution`'s rule firings among `listings` (every listing it decided) and report them, on this thread. */
   def apply(resolution: Resolution, listings: Seq[Listing]): Unit = {
-    val byClean = mutable.HashMap.empty[String, Seq[String]]
-    val kept    = titleRules.get
-    val now     = mutable.HashMap.empty[(String, String), Seq[RuleId]]
+    val fired  = normalizer.firedRulesBatch()
+    val kept   = titleRules.get
+    val now    = mutable.HashMap.empty[(String, String), Seq[RuleId]]
     val counts  = RuleFiringCount.count(resolution, listings, listing => {
       val key = (listing.key.venue, listing.rawTitle)
-      now.getOrElseUpdate(key, kept.getOrElse(key, normalizer.firedRules(listing.cinema, listing.rawTitle, byClean).map(RuleId(_))))
+      now.getOrElseUpdate(key, kept.getOrElse(key, fired(listing.cinema, listing.rawTitle).map(RuleId(_))))
     })
     titleRules.set(now.toMap)
     report(counts, listings.size)

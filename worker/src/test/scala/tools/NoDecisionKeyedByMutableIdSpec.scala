@@ -110,8 +110,6 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
     s"${I}TitleRuleChange.scala#searched"          -> Pass("a field of RecordingTitleForms, built per region: the titles whose search form it read"),
     s"${I}TitleRuleChange.scala#keyAlike"          -> Pass("a field of TitleRuleChange, built per restore: by title, whether its key form reads alike under both rules"),
     s"${I}TitleRuleChange.scala#searchAlike"       -> Pass("a field of TitleRuleChange, built per restore: by title, whether its search form reads alike under both rules"),
-    s"${I}TitleRuleChange.scala#firedWas"          -> Pass("a field of TitleRuleChange, built per restore: firedRules' memo of the cleaned titles' tiers under the old rules"),
-    s"${I}TitleRuleChange.scala#firedNow"          -> Pass("a field of TitleRuleChange, built per restore: firedRules' memo of the cleaned titles' tiers under the new rules"),
     s"${I}TakeFlips.scala#last"          -> Name("a replay's record of each listing's last served take: it watches takes, decides none"),
     s"${I}TakeFlips.scala#changes"       -> Name("a replay's record of each listing's served takes, the flip check's input: it decides no take"),
     s"${I}LiveCorpus.scala#listings"     -> Name("each listing's node, moved as it arrives and leaves"),

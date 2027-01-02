@@ -86,17 +86,30 @@ open class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRul
   /** What the title rules did to a venue's `raw` title, as rule ids: the venue's own cleanup and the format
    *  tags it peeled (`format:<tag>`), then the canonical and search tiers over what that leaves (`title:<id>`).
    *  The identity trace's — uncached, and never asked on the pipeline's path. */
-  def firedRules(cinema: Cinema, raw: String): Seq[String] = firedRules(cinema, raw, scala.collection.mutable.HashMap.empty)
+  def firedRules(cinema: Cinema, raw: String): Seq[String] = fired(cinema, raw, tiersOf)
 
-  /** [[firedRules]], each cleaned title's canonical and search tiers read once into `byClean`: those see only the
-   *  cleaned title, which the venues listing one film share, while a batch of traces asked them per listing (half the
-   *  trace writer's CPU in a us re-resolve, JFR 2026-10-03). The venue's own cleanup stays per listing. */
-  def firedRules(cinema: Cinema, raw: String, byClean: scala.collection.mutable.Map[String, Seq[String]]): Seq[String] =
+  /** [[firedRules]] over one batch of listings: a new reader, which reads each cleaned title's canonical and search
+   *  tiers once. Those see only the cleaned title, which the venues listing one film share, while a batch of traces
+   *  asked them per listing (half the trace writer's CPU in a us re-resolve, JFR 2026-10-03). The venue's own cleanup
+   *  stays per listing. */
+  def firedRulesBatch(): FiredRulesBatch = new FiredRulesBatch
+
+  /** One batch's [[firedRules]] ([[firedRulesBatch]]). Safe on any thread: a cleaned title raced for is read alike. */
+  final class FiredRulesBatch {
+    private val byClean = scala.collection.concurrent.TrieMap.empty[String, Seq[String]]
+    def apply(cinema: Cinema, raw: String): Seq[String] = fired(cinema, raw, clean => byClean.getOrElseUpdate(clean, tiersOf(clean)))
+    /** How many cleaned titles' tiers it has read. */
+    private[services] def cleanTitlesRead: Int = byClean.size
+  }
+
+  /** The canonical and search tiers' rules fired on a cleaned title. */
+  private def tiersOf(clean: String): Seq[String] = rules.firedCanonical(clean) ++ rules.firedSearch(recase(clean))
+
+  private def fired(cinema: Cinema, raw: String, tiers: String => Seq[String]): Seq[String] =
     seen("firedRules", Array(cinema.displayName, raw)) {
-      val key             = TitleRuleKey.of(cinema.displayName)
+      val key              = TitleRuleKey.of(cinema.displayName)
       val (clean, formats) = listingTitle(cinema, raw)
-      val tiers           = byClean.getOrElseUpdate(clean, rules.firedCanonical(clean) ++ rules.firedSearch(recase(clean)))
-      (rules.firedPerCinema(key, peeledFacts(raw).title) ++ tiers).map("title:" + _).distinct ++ formats.map("format:" + _)
+      (rules.firedPerCinema(key, peeledFacts(raw).title) ++ tiers(clean)).map("title:" + _).distinct ++ formats.map("format:" + _)
     }
 
   /** How many titles [[listingTitle]] holds cleaned: one per distinct title, however many venues list it. */

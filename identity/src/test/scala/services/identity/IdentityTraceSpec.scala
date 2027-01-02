@@ -174,9 +174,9 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
   it should "read a title's canonical and search tiers once for every venue that lists it" in {
     val title  = "Klub Filmowy: pokaz filmu \"Mira\""
     val venues = Seq(Rialto, Multikino, KinoApollo)
-    val shared = mutable.HashMap.empty[String, Seq[String]]
-    venues.map(normalizer.firedRules(_, title, shared)) shouldBe venues.map(normalizer.firedRules(_, title))
-    shared should have size 1
+    val batch  = normalizer.firedRulesBatch()
+    venues.map(batch(_, title)) shouldBe venues.map(normalizer.firedRules(_, title))
+    batch.cleanTitlesRead shouldBe 1
   }
 
   "the incremental model" should "file each re-resolved family's traces, drop a removed family's, and keep none in memory" in {

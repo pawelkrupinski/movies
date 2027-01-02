@@ -39,9 +39,9 @@ private[identity] final class TitleRuleChange(was: TitleNormalizer, now: TitleNo
   // words by many.
   private val keyAlike    = new ConcurrentHashMap[String, java.lang.Boolean]()
   private val searchAlike = new ConcurrentHashMap[String, java.lang.Boolean]()
-  // concurrent: the families are read side by side, each cleaned title's tiers read once (or, raced, alike)
-  private val firedWas = scala.collection.concurrent.TrieMap.empty[String, Seq[String]]
-  private val firedNow = scala.collection.concurrent.TrieMap.empty[String, Seq[String]]
+  // shared by the families read side by side, each cleaned title's tiers read once across them
+  private val firedWas = was.firedRulesBatch()
+  private val firedNow = now.firedRulesBatch()
 
   /** Does a family that read `inputs` over `members` (as the model holds them now) read the title rules as it did? */
   def readsAlike(inputs: TitleFormInputs, members: Iterable[Listing]): Boolean =
@@ -53,7 +53,7 @@ private[identity] final class TitleRuleChange(was: TitleNormalizer, now: TitleNo
 
   /** Does each of `members` fire the same rules under both, as its decision trace names them? */
   private def firesAlike(members: Iterable[Listing]): Boolean =
-    members.forall(l => was.firedRules(l.cinema, l.rawTitle, firedWas) == now.firedRules(l.cinema, l.rawTitle, firedNow))
+    members.forall(l => firedWas(l.cinema, l.rawTitle) == firedNow(l.cinema, l.rawTitle))
 }
 
 /** What the model reads of a title-rule change, in one place: the rules it records, how they moved since its store's
