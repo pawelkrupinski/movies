@@ -62,6 +62,13 @@ class QualityExceptionRowsTest(unittest.TestCase):
             self.assertEqual(1, code, said)
             self.assertIn("no `Complexity:` trailer", said)
 
+    def test_a_source_rules_row_is_kept_under_design(self) -> None:
+        row = ("loop-query\ta/src/server.ts\t2027-01-02\tprocess start-up: builds each local asset once in turn, no query to"
+               " batch behind the loop\t2\n")
+        with committed(row, "keep the start-up loop\n\nDesign: nothing to batch\nCo-Authored-By: x <x@x>"):
+            code, said = run("HEAD~1..HEAD")
+        self.assertEqual(0, code, said)
+
     def test_a_generic_why_a_missing_date_or_an_unknown_kind_is_refused(self) -> None:
         for row, expected in (("cognitive\tscripts/x.py:f\t2026-12-16\tneeded for now\t14\n", "is generic"),
                               (SPECIFIC.replace("2026-12-16", "today"), "no YYYY-MM-DD date"),

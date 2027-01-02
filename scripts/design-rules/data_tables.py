@@ -21,6 +21,7 @@ from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
 import table_cli  # noqa: E402  (puts the engine and the seams on the path)
 import exemptions  # noqa: E402
+from ratchets import source_kinds  # noqa: E402  (the JS/TS, Swift and Kotlin source rules a row may keep a key past)
 from ratchets.seams import tool_files  # noqa: E402  (the library's: table_cli hands it its checkout)
 
 DATA_TABLES = "quality/baselines/quality-data-tables.tsv"
@@ -31,7 +32,8 @@ TABLE = exemptions.Table(DATA_TABLES, trailers={"Length": (KIND,)}, limited=Fals
 # THE QUALITY EXCEPTIONS (scripts/ci/quality_ratchet.py's QUALITY_EXCEPTIONS, 2026-12-16): the data tables' sibling, a key past a
 # quality limit kept on purpose in any language; its rows are checked by quality_exception_rows.py, its limits by the ratchets
 QUALITY_TABLE = exemptions.Table("test/resources/quality-exceptions.tsv", trailers={
-    "Complexity": ("cognitive", "cyclomatic", "inner-defs"), "Length": ("method-lines", "file-lines", "test-method-lines"), "Duplication": ("copies",),
+    "Complexity": ("cognitive", "cyclomatic", "inner-defs") + source_kinds.TRAILERS["Complexity"],
+    "Design": source_kinds.TRAILERS["Design"], "Length": ("method-lines", "file-lines", "test-method-lines"), "Duplication": ("copies",),
     "Coupling": ("cycle", "ce", "module-edge", "databag", "datafanout", "logic-fanout", "collaborator-distance"), "Typing": ("pyright",)}, standing="Functions, files, clone groups and cycles kept past a quality limit")
 
 
