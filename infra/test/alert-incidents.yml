@@ -1901,3 +1901,29 @@ incidents:
     end: 2027-01-01T13:20:00Z
     grace: 10m
     expect_firing: [WorkerErrorLogRate]
+
+  - id: us-wayne-lists-canton-majestic-sessions-2026-12-28
+    description: >-
+      flicks.us filed the programme of Canton, Illinois's "Majestic Theatre of Canton" under "Majestic Theater
+      Wayne" (Nebraska): three films booked through Canton's own sessions, beside Wayne's own. A real copied feed,
+      twice: 12-28 19:17Z to 12-29 07:02Z, and from 12-31 01:02Z to Wayne's 01-01 21:17Z scrape, which was clean,
+      as was the next one (01-02 11:16Z). Nothing to fix here while Flicks lists Wayne right. Were it to come back,
+      Wayne's own site (majesticonmain.org) is a hand-typed page with its days and times.
+    source: VictoriaLogs worker-us WARN lines "copied feed (us)", 3 of 3 listings; Record scrape fixtures run 53057461549's us corpus, both venues booking internet-ticketing.com/websales/sales/MAJCAN (Canton's box office); kinowo_worker_copied_feed_pairs{country="us"} 1 to 01-01T21:15Z, 0 from 22:15Z; ALERTS{alertname="DuplicateVenueListing",country="us"} 12-29T01:18Z..07:33Z and 12-31T23:20Z..01-01T20:00Z, the window's end (Alert backtest #174)
+    start: 2026-12-28T19:17:00Z
+    end: 2027-01-01T22:15:00Z
+    grace: 10m
+    expect_firing: [DuplicateVenueListing]
+
+  - id: uk-indy-systems-blocked-a-day-2026-12-31
+    description: >-
+      ScrapeSourceBlocked on the block of uk-indy-systems-403-2026-12-30, twenty-four hours in: every request to
+      api-uk.indy.systems, the one API of 29 uk venues, answered 403. Still so at the time of writing (this end).
+      The API answered check-host.net's London, US, Canada and Singapore nodes on 01-02 and refused the rest of
+      Europe, so it looks geo-fenced. Retiring the source (docs/scrape-source-policy.md) is a person's decision, not
+      taken yet: set the end to the deploy that retires it or reads it another way.
+    source: increase(kinowo_worker_source_http_total{source="api-uk.indy.systems"}[1h]) http_403 only, 27-61 an hour, no success since 12-30T17Z; ALERTS{alertname="ScrapeSourceBlocked",country="uk"} 12-31T21:31Z..01-02T14:15Z, still firing (Alert backtest #174); docs/white-cinema-investigations.md, 2027-01-02
+    start: 2026-12-31T21:20:00Z
+    end: 2027-01-02T14:15:00Z
+    grace: 10m
+    expect_firing: [ScrapeSourceBlocked]
