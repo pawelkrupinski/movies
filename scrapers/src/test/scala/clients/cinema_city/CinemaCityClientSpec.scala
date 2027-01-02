@@ -9,7 +9,7 @@ import services.cinemas.common.{DetailFetchOutcome, FilmDetail}
 import services.cinemas.pl.{CinemaCityClient, CinemaCityId, CinemaCityScraper}
 import tools.HttpStatusException
 
-import java.time.LocalDateTime
+import java.time.{LocalDate, LocalDateTime}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
@@ -226,6 +226,17 @@ class CinemaCityClientSpec extends AnyFlatSpec with Matchers {
       .flatMap(_.ageRating) shouldBe Some("12")
     agedClient.fetchFilmDetail("https://www.cinema-city.pl/filmy/niesamowite-przygody-skarpetek/7251d2r")
       .flatMap(_.ageRating) shouldBe Some("5")
+  }
+
+  // ─── The day list past New Year ───────────────────────────────────────────
+  //
+  // Captured 2027-01-02, when every Cinema City venue had read empty since the last show of 01-01: the client asked
+  // for days `until/2027-01-01`, a fixed "far future" that had arrived, and the API answers that with no day at all.
+
+  "CinemaCityClient.dates" should "list the days on sale past the New Year its old bound stopped at" in {
+    val venue = new CinemaCityClient(new FakeHttpFetch("cinema-city-new-year-2027"), titles = titleNormalizer)
+    venue.dates(CinemaCityId("1078")) shouldBe
+      (2 to 10).map(LocalDate.of(2027, 1, _)) :+ LocalDate.of(2027, 1, 12)
   }
 
   // ─── A detail page the chain has taken down ───────────────────────────────

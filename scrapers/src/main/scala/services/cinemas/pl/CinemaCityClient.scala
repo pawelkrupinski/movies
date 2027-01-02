@@ -20,7 +20,10 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
   // film's detail page is fetched once per chain per TTL instead of once per
   // location per pass. The live day-listing fetch stays on `http`.
   private val detailFetch: HttpFetch = detailHttp.getOrElse(http)
-  private val FarFuture  = "2027-01-01"
+  // The day list's `until` bound, which asks for every day on sale: a day that never comes. It was 2027-01-01, and that
+  // day the API listed no day for any venue (an answer like a dormant cinema's). Fixed rather than counted from today,
+  // so the request, and the recording that answers it, is the same every day.
+  private val OpenEnded  = "2099-12-31"
 
   // Returns BARE movies (showtimes + listing fields + the per-film detail-page
   // URL as filmUrl); the per-venue CinemaCityScraper enqueues an EnrichDetails
@@ -34,7 +37,7 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
    *  failed fetch or an unparseable body THROWS, so the planner publishes the
    *  scrape as failed (red, with its cause) instead of as empty. */
   def dates(cinemaId: CinemaCityId): Seq[LocalDate] = {
-    val datesUrl = s"$BaseApiUrl/dates/in-cinema/$cinemaId/until/$FarFuture?attr=&lang=pl_PL"
+    val datesUrl = s"$BaseApiUrl/dates/in-cinema/$cinemaId/until/$OpenEnded?attr=&lang=pl_PL"
     Json.parse(HttpRead.page(http, datesUrl)).as[CinemaCityWire.DatesResponse].dates
       .flatMap(ScrapeClock.isoDate)
   }

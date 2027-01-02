@@ -46,7 +46,7 @@ class CinemaCityWireSpec extends AnyFlatSpec with Matchers {
   }
 
   "DatesResponse reads" should "decode the recorded dates" in {
-    val dates = Json.parse(recorded.get(s"$base/dates/in-cinema/1081/until/2027-01-01?attr=&lang=pl_PL")).as[DatesResponse]
+    val dates = Json.parse(recorded.get(s"$base/dates/in-cinema/1081/until/2099-12-31?attr=&lang=pl_PL")).as[DatesResponse]
     dates.dates.headOption.map(LocalDate.parse) shouldBe Some(LocalDate.of(2026, 5, 13))
   }
 
